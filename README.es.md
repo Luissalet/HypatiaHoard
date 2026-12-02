@@ -54,7 +54,7 @@ Instala paquetes de asignaturas desde el Marketplace o desde un archivo. Los reg
 - Sistemas lineales de hasta 12 ecuaciones y 8 incógnitas, con editor de matrices, clasificación de la solución (única, infinita, incompatible), soluciones exactas, rangos y verificación. Las operaciones con matrices incluyen inversa, determinante, forma escalonada reducida, producto, potencias, transpuesta y núcleo.
 - Teoría de números: congruencias lineales y sistemas de congruencias, MCD/MCM/Bézout, conversión de enteros entre bases, fracciones continuas finitas.
 - División y MCD de polinomios, fracciones parciales, series de Taylor racionales, interpolación exacta.
-- Los resultados incluyen formas exactas y en LaTeX cuando procede, además de aproximaciones para resultados numéricos finitos. Los cálculos no modifican datos de estudio.
+- Los resultados incluyen formas exactas y en LaTeX cuando procede, además de aproximaciones para resultados numéricos finitos. Los cálculos se ejecutan sin leer ni modificar los datos de estudio.
 
 ## Cómo ejecutarlo
 
@@ -107,7 +107,7 @@ Declara su relevo de práctica oral, con el requisito de registrar la objeción 
   - Matemáticas: `math_compute`, `math_values`, `math_linear_system`, `math_statistics`, `math_matrix`, `math_polynomial_division`, `math_polynomial_gcd`, `math_partial_fractions`, `math_rational_taylor`, `math_continued_fraction`, `math_linear_congruence`, `math_congruence_system`, `math_integer_pair` y otras.
   - Alias de tarjetas del primer Hypatia: `cards_add`, `decks_list`. Las tarjetas importadas pueden conservar una referencia a la fuente.
 - El panel común de Faustus está en todas las vistas principales y recibe la vista actual, los ids reales de los objetos, la selección y los campos del editor sin guardar. Las conversaciones del cuaderno se pueden continuar en Faustus.
-- Servicios de la familia: Prospero's Hoard pone la voz. Para transcribir en el repaso oral se prueba primero Funes's Hoard, después Prospero's Hoard y por último `faster_whisper` local si está instalado. `GET /api/family/agenda` devuelve fechas de examen, entregas pendientes, tarjetas por repasar y días del plan de estudio. Las tareas de profesor publican eventos en el bus de la familia.
+- Servicios de la familia: Prospero's Hoard pone la voz. Para transcribir en el repaso oral se prueba primero Funes's Hoard. Si falla, se prueba Prospero's Hoard salvo que la petición indique que el Hub no está disponible. Si aún hace falta transcribir, se puede recurrir a `faster_whisper` local cuando esté disponible. `GET /api/family/agenda` devuelve fechas de examen, entregas pendientes, tarjetas por repasar y días del plan de estudio. Las tareas de profesor publican eventos en el bus de la familia.
 - El manifiesto declara `exam-study-plan`, `hoard-study-cards` y `notes-from-templates` de la biblioteca de skills de la familia. Usa `skills_list` y `skill_read` para consultar y leer las skills disponibles.
 - Referencia de la API HTTP y de registros: [docs/API.md](docs/API.md).
 

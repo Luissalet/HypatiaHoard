@@ -54,7 +54,7 @@ Install subject packages from the Marketplace or from a file. Local study record
 - Linear systems up to 12 equations and 8 unknowns, with a matrix editor, solution classification (unique, infinite, inconsistent), exact solutions, ranks and verification. Matrix operations include inverse, determinant, reduced row echelon form, product, powers, transpose and nullspace.
 - Number theory: linear congruences and congruence systems, gcd/lcm/Bézout, integer base conversion, finite continued fractions.
 - Polynomial division and gcd, partial fractions, rational Taylor series, exact interpolation.
-- Results give exact and LaTeX forms where applicable, plus numerical approximations for finite numeric results. Calculations leave study data untouched.
+- Results give exact and LaTeX forms where applicable, plus numerical approximations for finite numeric results. Calculations run without reading or changing study data.
 
 ## How to run it
 
@@ -73,7 +73,7 @@ Open http://127.0.0.1:5187 or the URL printed at startup. The server listens on 
 Subjects:
 - From the app, open Marketplace and install with the package password, or use **Import ZIP** for an unencrypted package.
 - From a file: `python -m hypatia import-package "<file>.examcoach.enc" --password "..."` (or `--passwords-file` with a JSON `{"<package id>": "<password>"}`, or `HYPATIA_PACKAGE_PASSWORD`). An unencrypted `.examcoach.zip` needs no password.
-- From another Exam Coach installation, use **Settings → Sync across devices → Download changes** with its configured sync source, or run `python -m hypatia import-backup examcoach-backup.json` with a full backup.
+- From another Exam Coach installation, use **Ajustes → Sincronización entre dispositivos → Descargar cambios** (Settings → Sync across devices → Download changes) with its configured sync source, or run `python -m hypatia import-backup examcoach-backup.json` with a full backup.
 - From the first Hypatia (flashcards), run `python -m hypatia migrate-hypatia "<legacy-database>"`. Each deck becomes a subject.
 
 | Variable | Default | Meaning |
@@ -107,7 +107,7 @@ Declares its oral-practice handoff with the requirement to register an objection
   - Math: `math_compute`, `math_values`, `math_linear_system`, `math_statistics`, `math_matrix`, `math_polynomial_division`, `math_polynomial_gcd`, `math_partial_fractions`, `math_rational_taylor`, `math_continued_fraction`, `math_linear_congruence`, `math_congruence_system`, `math_integer_pair` and others.
   - Flashcard aliases for the first Hypatia: `cards_add`, `decks_list`. Card imports can keep a source reference.
 - The shared Faustus panel is on every main view and receives the current view, real object ids, selection and unsaved editor fields. Notebook conversations can be continued in Faustus.
-- Family services: Prospero's Hoard speaks. Oral review tries Funes's Hoard, then Prospero's Hoard, then optional local `faster_whisper` for transcription. `GET /api/family/agenda` reports exam dates, pending deliverables, due reviews and study-plan days. Teacher jobs publish events on the family bus.
+- Family services: Prospero's Hoard speaks. Oral review tries Funes's Hoard for transcription. If Funes fails, it tries Prospero's Hoard unless the request reports that the Hub is unavailable. If transcription is still needed, it can fall back to local `faster_whisper` when available. `GET /api/family/agenda` reports exam dates, pending deliverables, due reviews and study-plan days. Teacher jobs publish events on the family bus.
 - The manifest declares `exam-study-plan`, `hoard-study-cards` and `notes-from-templates` from the family skill library. Use `skills_list` and `skill_read` to discover and read the available skills.
 - HTTP and record API reference: [docs/API.md](docs/API.md).
 
