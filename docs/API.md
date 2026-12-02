@@ -31,6 +31,16 @@ Kinds are the native study tables: subject, topic, question, session, pdfAnchor,
 
 For a form, keep its initial snapshot, compute differences against the draft, and submit those differences. Sending a complete stale object can still overwrite fields by explicitly changing them. Same-field concurrent changes follow the latest submitted patch. The existing question_update tool also reads the latest question inside its write transaction.
 
+## Teacher jobs and sync
+
+`POST /api/teacher/jobs` and MCP `exam_generate` save the exam's job id before starting generation. Read the status with `GET /api/teacher/jobs/{job_id}` or MCP `teacher_job`. When generation reaches the draft write and the exam has been deleted, the job is cancelled and the deletion is preserved.
+
+Teacher sync keeps the newest deletion timestamp per record. A newer deletion advances the revision and stale edits are rejected. Replaying a deletion with the same timestamp is idempotent.
+
+## Notebook and package files
+
+`GET /api/notebook/sources` reports `status: "error"` for a source whose file disappears during indexing. Reimporting a subject package from the command line updates a resource when its bytes change, including when its length stays the same.
+
 ## Shared copilot transport
 
 GET `/api/copilot/info` returns the app and data-space identity, the panel URL and the settings URL when a destination is known. Add `?recheck=1` to refresh destination discovery. GET `/api/copilot/panel.js` serves the configured Faustus panel. POST `/api/copilot/proxy` accepts `{path, method, body?, raw_body?, content_type?, headers?}`; binary/multipart bodies use base64 raw_body. The relay forwards the shared Faustus chat, session, copilot and upload routes. JSON and multipart context origin always uses this server's app/data-space identity. Streaming responses, upstream status and run ids pass through. No credentials are returned to the browser.

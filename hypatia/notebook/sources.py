@@ -387,6 +387,7 @@ def index_source(services: Any, source_id: str, *, embed: bool = True) -> dict[s
         pages, chunks = extract_chunks(path, src["kind"] or file_kind(path) or "txt")
         if not chunks:
             raise SourceError("No se pudo extraer texto (¿PDF escaneado sin OCR?)")
+        size = path.stat().st_size
     except Exception as exc:  # noqa: BLE001 - recorded on the source row
         with services.db.tx() as conn:
             conn.execute("UPDATE sources SET status='error', error=? WHERE id=?", (str(exc)[:500], source_id))
@@ -400,7 +401,7 @@ def index_source(services: Any, source_id: str, *, embed: bool = True) -> dict[s
                          (cur.lastrowid, ch["text"], ch["heading"] or ""))
         conn.execute("UPDATE sources SET status='indexed', error=NULL, pages=?, sha256=?, bytes=?, indexed_at=?,"
                      " index_version=? WHERE id=?",
-                     (pages or None, digest, path.stat().st_size, services.now_iso(), INDEX_VERSION, source_id))
+                     (pages or None, digest, size, services.now_iso(), INDEX_VERSION, source_id))
     if embed:
         embed_source(services, source_id)
     return row(services, "SELECT * FROM sources WHERE id=?", (source_id,)) or {}

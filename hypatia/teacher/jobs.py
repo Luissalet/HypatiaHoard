@@ -99,12 +99,13 @@ def create(services: Any, kind: str, params: dict[str, Any], *, submit: bool = T
                      (job_id, kind, "queued", json.dumps(params, ensure_ascii=False),
                       json.dumps({"done": 0, "total": 0}), services.now_iso()))
     if submit:
-        _submit(services, job_id)
+        enqueue(services, job_id)
     familyevents.job_event(services, "queued", {"id": job_id, "kind": kind}, params)
     return get(services, job_id)
 
 
-def _submit(services: Any, job_id: str) -> None:
+def enqueue(services: Any, job_id: str) -> None:
+    """Start an already-persisted job on the shared worker."""
     try:
         from ..notebook import worker
     except ImportError:  # pragma: no cover - the notebook ships with the server
@@ -121,7 +122,7 @@ def requeue(services: Any) -> list[str]:
             "SELECT id FROM teacher_jobs WHERE status IN ('queued','running') ORDER BY created_at").fetchall()]
     for job_id in ids:
         _update(services, job_id, status="queued")
-        _submit(services, job_id)
+        enqueue(services, job_id)
     return ids
 
 

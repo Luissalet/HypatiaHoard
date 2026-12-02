@@ -160,6 +160,7 @@ def extract_resources(zip_bytes: bytes, dest: Path) -> int:
     """Copy the package's Temas/Examenes/Resumenes/Practica files to resources/<subject slug>/,
     where the notebook indexes them and the PWA's /resources/ reads them. Local only
     (resources/ is gitignored). Never writes outside `dest`."""
+    import hashlib
     import io
     import zipfile
 
@@ -176,7 +177,9 @@ def extract_resources(zip_bytes: bytes, dest: Path) -> int:
             target.parent.mkdir(parents=True, exist_ok=True)
             data = zf.read(info)
             if target.is_file() and target.stat().st_size == len(data):
-                continue
+                with target.open("rb") as existing:
+                    if hashlib.file_digest(existing, "sha256").digest() == hashlib.sha256(data).digest():
+                        continue
             target.write_bytes(data)
             count += 1
     return count

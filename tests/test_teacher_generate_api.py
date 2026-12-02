@@ -12,6 +12,7 @@ from fakes import FakeLink
 from hypatia.agent_tools import call_tool
 from hypatia.notebook import init_schema, sources
 from hypatia.notebook import worker as nb_worker
+from hypatia.teacher import generate, jobs
 from hypatia.teacher.store import teacher_store
 
 MATERIAL = """# Astros ficticios
@@ -181,3 +182,77 @@ def test_student_data_never_reaches_the_study_sync(client):
     assert set(state["counts"]) == {"subjects", "topics", "questions", "sessions", "pdfAnchors", "keyConcepts", "exams",
                                     "deliverables", "gradingConfigs", "installedPackages"}
     assert teacher_store(svc).counts()["submission"] == 1
+
+
+def run_generation_before_request_continues(monkeypatch, services):
+    original_put = nb_worker.Worker.put
+
+    def put(worker, priority, op, job_id):
+        if op != "teacher":
+            return original_put(worker, priority, op, job_id)
+        job = jobs.run(services, job_id)
+        assert job["status"] == "done"
+        assert job["result"]["generated"] == 2
+
+    monkeypatch.setattr(nb_worker.Worker, "put", put)
+
+
+def test_mcp_keeps_drafts_when_generation_finishes_before_response(indexed, monkeypatch):
+    run_generation_before_request_continues(monkeypatch, indexed)
+    response = call(indexed, "exam_generate", subject="Ciencias", topics=["1"],
+                    counts={"TEST": 1, "DESARROLLO": 1}, source="generate")
+    exam = call(indexed, "exam_get", exam=response["exam"]["id"])
+    assert exam["exam"]["jobId"] == response["job"]["id"]
+    assert [draft["type"] for draft in exam["exam"]["drafts"]] == ["TEST", "DESARROLLO"]
+
+
+def test_http_keeps_drafts_when_generation_finishes_before_response(indexed, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from hypatia.main import create_app
+
+    app = create_app(indexed.config, services=indexed)
+    app.state.services = indexed
+    exam = generate.create_exam(indexed, {"subjectId": "s1", "topicIds": ["t1"], "counts": {"TEST": 1}})["exam"]
+    run_generation_before_request_continues(monkeypatch, indexed)
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        response = client.post("/api/teacher/jobs", json={
+            "kind": "exam_generate",
+            "params": {"examId": exam["id"], "counts": {"TEST": 1, "DESARROLLO": 1}},
+        })
+        assert response.status_code == 200
+        stored = call(indexed, "exam_get", exam=exam["id"])["exam"]
+        assert stored["jobId"] == response.json()["id"]
+        assert [draft["type"] for draft in stored["drafts"]] == ["TEST", "DESARROLLO"]
+
+
+def test_generation_does_not_restore_exam_deleted_while_model_runs(indexed):
+    store = teacher_store(indexed)
+    exam = generate.create_exam(indexed, {"subjectId": "s1", "topicIds": ["t1"], "counts": {"TEST": 1}})["exam"]
+
+    def delete_then_reply(messages, **kwargs):
+        assert store.delete("teacherExam", exam["id"])
+        return gen_reply(messages, **kwargs)
+
+    indexed.link = lambda: FakeLink(chat_handler=delete_then_reply)
+    job = jobs.create(indexed, "exam_generate", {"examId": exam["id"], "counts": {"TEST": 1}}, submit=False)
+    finished = jobs.run(indexed, job["id"])
+    assert store.get("teacherExam", exam["id"]) is None
+    assert finished["status"] == "cancelled"
+
+
+def test_repeated_newer_deletion_prevents_stale_teacher_record_restoration(client):
+    def push(record):
+        return client.post("/api/teacher/sync/push", json={"records": [record]}).json()
+
+    earlier = "2026-09-24T10:00:00.000Z"
+    between = "2026-09-25T10:00:00.000Z"
+    later = "2026-09-26T10:00:00.000Z"
+    first_delete = push(rec("class", "c1", earlier, deleted=True))
+    latest_delete = push(rec("class", "c1", later, deleted=True))
+    stale_edit = push(rec("class", "c1", between, {"name": "Stale class"}))
+    assert stale_edit["stale"] == [{"kind": "class", "id": "c1"}]
+    assert latest_delete["applied"] == 1 and latest_delete["rev"] > first_delete["rev"]
+    assert push(rec("class", "c1", later, deleted=True))["rev"] == latest_delete["rev"]
+    changed = client.get(f"/api/teacher/sync/pull?since={first_delete['rev']}").json()
+    assert changed["records"] == [rec("class", "c1", later, deleted=True)]

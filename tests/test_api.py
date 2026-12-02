@@ -5,6 +5,8 @@ import json
 from fakes import FakeLink
 
 from hypatia import ai
+from hypatia.notebook import sources
+from hypatia.notebook import worker as nb_worker
 
 
 def test_health(client):
@@ -209,3 +211,24 @@ def test_resource_upload_rejects_bad_names(client):
         else:
             assert r.status_code == 400, params
     assert client.services.config.token_path.read_text().strip() == client.services.token
+
+
+def test_source_disappearing_during_indexing_reports_error(client, monkeypatch):
+    svc = client.services
+    svc.store.put("subject", {"id": "test-subject", "name": "Synthetic subject"})
+    extract = sources.extract_chunks
+
+    def extract_then_remove(path, kind):
+        result = extract(path, kind)
+        path.unlink()
+        return result
+
+    monkeypatch.setattr(sources, "extract_chunks", extract_then_remove)
+    upload = client.put("/api/sources/upload",
+                        params={"subject": "test-subject", "filename": "notes.txt"},
+                        content=b"Synthetic study material for indexing.")
+    assert upload.status_code == 200
+    assert nb_worker.get_worker(svc).wait_idle(5)
+    found = client.get("/api/notebook/sources", params={"subject": "test-subject"}).json()["sources"]
+    assert found[0]["status"] == "error"
+    assert found[0]["error"]

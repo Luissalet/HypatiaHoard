@@ -21,7 +21,7 @@ def test_import_backup_cli(tmp_path, monkeypatch):
     assert main(["import-backup", str(bad)]) == 2
 
 
-def _package(tmp_path, package_id="vision-artificial"):
+def _package(tmp_path, package_id="vision-artificial", *, pdf=b"%PDF-1.4 fake"):
     import zipfile
 
     ts = "2026-08-29T10:00:00.000Z"
@@ -39,7 +39,7 @@ def _package(tmp_path, package_id="vision-artificial"):
         zf.writestr("manifest.json", json.dumps(manifest))
         zf.writestr("bank.json", json.dumps(bank))
         zf.writestr("Temas/index.json", "[]")
-        zf.writestr("Temas/Tema 1.pdf", b"%PDF-1.4 fake")
+        zf.writestr("Temas/Tema 1.pdf", pdf)
         zf.writestr("../evil.txt", "nope")
     return pkg
 
@@ -107,3 +107,15 @@ def test_import_encrypted_package(tmp_path, monkeypatch):
     table.write_text(json.dumps({"vision-artificial": "s3creta"}), encoding="utf-8")
     assert main(["import-package", str(enc), "--passwords-file", str(table)]) == 0
     _check_installed(tmp_path)
+
+
+def test_import_package_updates_resources_with_the_same_size(tmp_path, monkeypatch):
+    monkeypatch.setenv("HYPATIA_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("HYPATIA_RESOURCES_DIR", str(tmp_path / "res"))
+    pkg = _package(tmp_path, pdf=b"%PDF-1.4 first")
+    assert main(["import-package", str(pkg)]) == 0
+    target = tmp_path / "res" / "vision-artificial" / "Temas" / "Tema 1.pdf"
+    assert target.read_bytes() == b"%PDF-1.4 first"
+    pkg = _package(tmp_path, pdf=b"%PDF-1.4 newer")
+    assert main(["import-package", str(pkg)]) == 0
+    assert target.read_bytes() == b"%PDF-1.4 newer"

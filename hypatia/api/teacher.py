@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from ..teacher import assess, jobs, rubrics
+from ..teacher import assess, generate, jobs, rubrics
 from ..teacher.store import teacher_store
 from .deps import services
 
@@ -77,8 +77,10 @@ def job_create(request: Request, body: JobBody):
                   if k in ("TEST", "DESARROLLO", "COMPLETAR", "PRACTICO") and int(v) > 0}
         if not counts:
             raise HTTPException(400, "Nothing to generate.")
-        job = jobs.create(svc, "exam_generate", {"examId": exam["id"], "counts": counts})
-        store.put("teacherExam", {**exam, "jobId": job["id"]})
+        try:
+            _, job = generate.queue_generation(svc, exam["id"], counts)
+        except LookupError as error:
+            raise HTTPException(404, "The exam is not on the server yet: sync and try again.") from error
         return job
     batch = store.get("gradingBatch", str(body.params.get("batchId") or ""))
     if batch is None:

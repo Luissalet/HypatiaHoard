@@ -167,7 +167,7 @@ class TeacherStore:
                     stale.append({"kind": kind, "id": rid})
                     continue
                 if rec.get("deleted"):
-                    if row is not None and row["deleted"]:
+                    if row is not None and row["deleted"] and row["updated_at"] == updated:
                         continue
                     self.delete(kind, rid, updated)
                     applied += 1

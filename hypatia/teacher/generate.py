@@ -111,6 +111,19 @@ def refresh(services: Any, exam: dict) -> dict:
     return exam
 
 
+def queue_generation(services: Any, exam_id: str, counts: dict[str, int]) -> tuple[dict, dict]:
+    """Persist the job and its exam link before the worker can write any drafts."""
+    store = teacher_store(services)
+    with services.db.tx():
+        exam = store.get("teacherExam", exam_id)
+        if exam is None:
+            raise LookupError("The exam no longer exists.")
+        job = jobs.create(services, "exam_generate", {"examId": exam_id, "counts": counts}, submit=False)
+        exam = store.put("teacherExam", {**exam, "jobId": job["id"]})
+    jobs.enqueue(services, job["id"])
+    return exam, job
+
+
 def create_exam(services: Any, spec: dict[str, Any], *, title: Optional[str] = None, header: Optional[dict] = None,
                 class_id: Optional[str] = None) -> dict:
     """Build the exam record and fill it from the bank; queue a generation job for what
@@ -149,8 +162,7 @@ def create_exam(services: Any, spec: dict[str, Any], *, title: Optional[str] = N
     exam = store.put("teacherExam", exam)
     job = None
     if sum(to_generate.values()):
-        job = jobs.create(services, "exam_generate", {"examId": exam_id, "counts": to_generate})
-        exam = store.put("teacherExam", {**exam, "jobId": job["id"]})
+        exam, job = queue_generation(services, exam_id, to_generate)
     try:
         from ..hoard_link import family
 
@@ -542,9 +554,12 @@ def run_generation(services: Any, params: dict, ctx: jobs.Context) -> tuple[str,
                            "citations": a["cites"], "answerCitations": a["answerCites"],
                            "status": "pending", "model": reply.model, "createdAt": services.now_iso()})
     ctx.progress(len(materials), len(materials), "Hecho")
-    exam = store.get("teacherExam", params["examId"]) or exam
-    exam = store.put("teacherExam", {**exam, "drafts": (exam.get("drafts") or []) + drafts,
-                                     "notes": (exam.get("notes") or []) + notes})
+    with services.db.tx():
+        exam = store.get("teacherExam", params["examId"])
+        if exam is None:
+            return "cancelled", {"examId": params["examId"], "generated": 0}, None
+        exam = store.put("teacherExam", {**exam, "drafts": (exam.get("drafts") or []) + drafts,
+                                         "notes": (exam.get("notes") or []) + notes})
     reasons: dict[str, int] = {}
     for d in drops:
         reasons[d["reason"]] = reasons.get(d["reason"], 0) + 1
