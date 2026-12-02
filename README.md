@@ -6,25 +6,26 @@ A local study app with spaced repetition, a notebook over your own sources, exac
 
 ## What it is
 
-Hypatia's Hoard takes the whole of Exam Coach, a PWA for students, and runs it on your own PC with a local Python server (`hypatia/`) at `http://127.0.0.1:5187`. The server keeps your study data in SQLite and syncs it with the app's IndexedDB. On top of the original app it adds assistant control over MCP, a teacher role (Profesor), a notebook over your sources and an exact-math engine.
+Hypatia's Hoard runs the Exam Coach study app as a PWA with a local Python server (`hypatia/`) at `http://127.0.0.1:5187` by default. The server keeps study data in SQLite and syncs it with the app's IndexedDB. It adds assistant control over MCP, a teacher role, a notebook over your sources and an exact-math engine. The study interface is primarily in Spanish.
 
-All AI features use local models through Hoard Link (vendored in `hypatia/hoard_link/`). With no model running, every AI feature says so instead of inventing results. The podcast speaks through Prospero's Hoard, notebook embeddings come from Borges's Hoard and scanned PDFs are read by Kafka's Hoard, all through the family hub.
+The server uses the configured models through Hoard Link (vendored in `hypatia/hoard_link/`) and reports when a required model is unavailable. The browser's question extraction also supports separately configured providers. Prospero's Hoard provides podcast voices, Borges's Hoard supplies notebook embeddings and Kafka's Hoard reads scanned PDFs for the notebook. Notebook search can use text matching when embeddings are unavailable.
 
-No course content lives in the repository. Subjects arrive as password-protected packages (`.examcoach.enc`) from the marketplace or from a file; their questions, PDFs and your progress stay in `data/` and `resources/` on your PC, both ignored by git.
+Install subject packages from the Marketplace or from a file. Local study records and extracted subject resources use `data/` and `resources/` by default. Git ignores those folders and `.examcoach.enc` and `.examcoach.zip` packages.
 
 ## What it does
 
-### Study (everything Exam Coach did)
+### Study
 - Subjects, topics and four question types (test, open answer, fill-in, practical) with Markdown and LaTeX.
-- Practice sessions: random, failed, by topic, smart spaced repetition and timed exam; flashcards.
+- Practice sessions: random, all questions, missed questions, by topic, smart spaced repetition and timed exams. Flashcards and mixed practice across subjects.
 - Spaced repetition with SM-2 or FSRS-5 (desired retention 70-97 %); cards keep their SM-2 history and the assistant grades with the same scheduler.
 - Statistics, weak topics, key concepts, activities and deliverables.
-- Lessons from a document: pasted text or a file (PDF, DOCX, EPUB...) is split into sections, key concepts are extracted and one question per concept is stored, with a reading flow and mastery per concept.
+- Guided lessons split a document into sections and create a question per key concept, with a reading flow and mastery per concept. In the notebook, paste text or upload a PDF with selectable text, plain text or Markdown. `lesson_from_document` also accepts local file paths such as DOCX and EPUB. Lessons can extract concepts by rule when the model is unavailable.
 - Page cards: sanitised HTML lessons graded like any card.
-- Study calendar: preview and download an ICS snapshot of deliverables and exams.
+- Study calendar: filter deliverables and exams by date range, subject and completion, then preview and download the selection as an iCalendar (`.ics`) file.
+- Read or listen to a topic's PDF from the subject. PDF tools can merge, split, extract or rotate pages, turn images into a PDF, add a watermark and edit metadata.
 
 ### Oral review
-- The due cards are asked aloud and answered by voice; the answer is transcribed and compared by meaning with the expected one, so paraphrases and synonyms count.
+- Due cards are read aloud. Answer with a microphone, an audio file or typed text. When the language model is available, it grades by meaning, including paraphrases and synonyms.
 - Feedback is spoken, the grade is recorded in the schedule and the next card follows by itself. Keyboard and voice commands (repeat, next, stop, "I don't know") work without the mouse.
 - Without a language model, test and fill-in cards are graded by rule and open cards ask you for the grade.
 
@@ -36,27 +37,28 @@ No course content lives in the repository. Subjects arrive as password-protected
 - A day-by-day plan until the exam: scheduled reviews, new cards spread by topic, a weekly timed mock and one before the exam, weighted to weak topics, and a final review. Set the exam date, daily minutes, rest days and mock size; overloaded days are flagged. No model is involved.
 
 ### Notebook over your sources
-- Cited answers from your PDFs, study guides, briefings, FAQs, glossaries, timelines, a mind map, a two-voice audio overview and a Socratic tutor. A finished FAQ can be promoted to the practice bank.
+- Search PDF, Markdown, plain-text and DOCX sources. Ask for cited answers, generate study guides, briefings, FAQs, glossaries, timelines, a mind map or a two-voice audio overview, and practise with a Socratic tutor.
+- Turn a finished FAQ into practice questions, a glossary into key concepts, or a guide, briefing or timeline into a review page.
 
 ### Teacher role (Profesor)
 - Switch it on in the header or in Settings; student mode stays as it is.
-- Classes and students (alias, optional email, nothing else), pasted or CSV lists.
+- Classes and student rosters with a display name and optional email. Paste a list or a CSV roster.
 - Exam generation from your bank and your own material, with citations: questions per type, points, difficulty mix, versions A-D, header and PDF export; drafts are reviewed before use.
-- Rubrics per question or per exam, proposed by the local model and always editable; grade scale 0-10.
-- Submissions per exam and class: objective answers in a grid or CSV, open answers by text, PDF or recording; batch correction with model proposals you confirm.
+- Editable rubrics per question or exam, with model proposals or a preset template when the model is unavailable. Grades default to a 0–10 scale.
+- Submissions per exam and class. Enter objective answers in a grid or import a CSV. Open answers can use typed text, a PDF with selectable text or a photo transcribed by a vision model. The teacher confirms proposed grades.
 - Class analysis: success per question and topic, common wrong options, weak criteria, grade distribution, and a "reinforce" practice exam built from the weak topics.
-- Student data stays on your PC. Without a model, generation and grading end in an explicit `no_model` state.
+- Teacher records use separate local storage and sync. Drafting questions from sources and grading open answers can return `no_model`, while exams can still be assembled from the question bank and objective answers can be scored by rule.
 
 ### Exact math
 - Calculator on the home page and `math_*` tools: exact arithmetic, polynomial equations up to degree 4, differentiation, integration (primitives and definite), limits, polynomial expand and factor, tables of values, exact descriptive statistics.
-- Linear systems up to 12 equations and 8 unknowns with classification (unique, infinite, inconsistent), exact solutions, ranks and verification; matrix products, powers, transpose and nullspace.
+- Linear systems up to 12 equations and 8 unknowns, with a matrix editor, solution classification (unique, infinite, inconsistent), exact solutions, ranks and verification. Matrix operations include inverse, determinant, reduced row echelon form, product, powers, transpose and nullspace.
 - Number theory: linear congruences and congruence systems, gcd/lcm/Bézout, integer base conversion, finite continued fractions.
 - Polynomial division and gcd, partial fractions, rational Taylor series, exact interpolation.
-- Results come with exact, approximate and LaTeX forms. Nothing reads or changes study data.
+- Results give exact and LaTeX forms where applicable, plus numerical approximations for finite numeric results. Calculations leave study data untouched.
 
 ## How to run it
 
-Python 3.11+ with FTS5 in SQLite (the official builds have it); Node 22 only to build the app.
+Use Python 3.11+ with SQLite FTS5. Use Node.js 22 to build the PWA or run frontend checks. The build writes `dist-hoard/`, which the Python server serves.
 
 ```bat
 python -m venv venv
@@ -66,46 +68,48 @@ npm run build
 venv\Scripts\python -m hypatia
 ```
 
-Open http://127.0.0.1:5187. The server listens on 127.0.0.1 only; a request guard rejects foreign hosts and cross-site requests. Starting it a second time reports that it is already running.
+Open http://127.0.0.1:5187 or the URL printed at startup. The server listens on `127.0.0.1` and checks host names and request origins. A second start on the same preferred port detects an existing Hypatia instance and reports that it is already running.
 
 Subjects:
-- From the app: Marketplace, install, type the package password.
+- From the app, open Marketplace and install with the package password, or use **Import ZIP** for an unencrypted package.
 - From a file: `python -m hypatia import-package "<file>.examcoach.enc" --password "..."` (or `--passwords-file` with a JSON `{"<package id>": "<password>"}`, or `HYPATIA_PACKAGE_PASSWORD`). An unencrypted `.examcoach.zip` needs no password.
-- From another Exam Coach install: Settings → Sync and pull, or `python -m hypatia import-backup examcoach-backup.json`.
-- From the first Hypatia (flashcards): `python -m hypatia migrate-hypatia "data\legacy-v1\hypatia-hoard.db"`; each deck becomes a subject.
+- From another Exam Coach installation, use **Settings → Sync across devices → Download changes** with its configured sync source, or run `python -m hypatia import-backup examcoach-backup.json` with a full backup.
+- From the first Hypatia (flashcards), run `python -m hypatia migrate-hypatia "<legacy-database>"`. Each deck becomes a subject.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `HYPATIA_DATA_DIR` | `data/` | Database, token, `backend.json`, uploads, studio output, logs |
 | `HYPATIA_RESOURCES_DIR` | `resources/` | Per-subject PDFs, served at `/resources/` and indexed by the notebook |
-| `HYPATIA_PORT` / `PORT`, `PORT_STRICT=1` | `5187` | Port; strict fails instead of moving |
-| `HYPATIA_ALLOWED_HOSTS` | | Extra host names (a tunnel to your phone) |
+| `HYPATIA_PORT` / `PORT`, `PORT_STRICT` | `5187`, strict mode off | `HYPATIA_PORT` takes precedence. The server tries higher ports if the preferred port is in use. Set `PORT_STRICT=1` to require the configured port. |
+| `HYPATIA_ALLOWED_HOSTS` | empty | Comma-separated extra host names or wildcard suffixes such as `*.example.org` |
 | `HYPATIA_LLM_TIMEOUT_S` | `900` | Longest a model call may take |
 | `HYPATIA_LLM_THINKING` / `HYPATIA_LLM_EFFORT` | `0` / unset | Reasoning level for model calls |
-| `SCRIBE_URL`, `SCRIBE_TOKEN` | Funes audio endpoint | Questions from recorded classes |
-| Hoard Link (`data/backend.json`, `HOARD_*`) | | Model resolution and podcast voices |
+| `HYPATIA_NOTEBOOK_AUTOSCAN` | `1` | Set to `0` to skip scanning subjects' resources when the notebook starts. |
+| `SCRIBE_URL` / `FUNES_URL` | Funes audio endpoint | Override the audio API base URL (`SCRIBE_URL`) or the Funes app URL (`FUNES_URL`) for questions from recorded classes. |
+| `SCRIBE_TOKEN` / `SCRIBE_TOKEN_FILE` / `FUNES_AUDIO_TOKEN_FILE` | Funes audio token file | Override the credential for the Funes audio API. |
+| Hoard Link (`backend.json` in `HYPATIA_DATA_DIR`, `HOARD_*`) | | Model and Faustus configuration. The `podcast` settings in `backend.json` select the voices. |
 
-The app and the server stay in sync: the server stores every app table as JSON records with a global revision and tombstones, and each cycle pushes the app's changes and pulls the server's.
+The PWA and local server push and pull changes to the study bank, including deletions, using revisions. Teacher records have a separate sync stream and stay out of study backups.
 
-The donation menu reads `VITE_DONATION_PAYPAL_URL` and `VITE_DONATION_COFFEE_URL` from the project’s local build environment. Add the public donation URLs to `.env.local` or the deployment’s build settings and rebuild. When rebuilding an existing local installation, unset variables inherit the corresponding links from its previous build. Set a variable to an empty value to disable that link. Each provider remains listed.
+The donation menu reads `VITE_DONATION_PAYPAL_URL` and `VITE_DONATION_COFFEE_URL` from the build environment. Set the public URLs in `.env.local` or the deployment's build settings and rebuild. For an unset variable, `npm run build` looks for a matching provider URL in the previous local build. An empty value disables the link and leaves its provider visible.
 
 ## Connection with Faustus and Hoard Hub
 
 Declares its oral-practice handoff with the requirement to register an objection as a question with a reference answer in a subject, and the objection rehearsal that takes an editable deck and returns slide defects to Cicero.
 
-- `faustus-plugin.json` is the manifest (`id: hypatia`, `HYPATIA_DIR` = this folder). The MCP bridge (`python mcp_server.py`) proxies every call to `POST /api/agent/call` with the token in `data/mcp-token`, starts the server when nothing answers and never opens the database.
-- Tools by group:
+- `faustus-plugin.json` is the manifest (`id: hypatia`, `HYPATIA_DIR` = this folder). The stdio bridge (`python mcp_server.py`) reads the catalog from `GET /api/agent/tools` and forwards app calls to `POST /api/agent/call` with the app's Bearer token. It uses the HTTP API for all app data. `HYPATIA_URL` sets the local HTTP address (default `http://127.0.0.1:5187`), and `HYPATIA_BRIDGE_AUTOSTART=0` disables its standalone autostart. Set `HYPATIA_TOKEN` or `HYPATIA_TOKEN_FILE` to override the token or its location (default `mcp-token` in `HYPATIA_DATA_DIR`).
+- App tools by group (see the [full catalog](docs/API.md#agent-tools-and-integration-endpoints)):
   - Study: subjects, topics, questions (search, get, add, update, delete, suggest), `cards_due`, `card_review`, `answer_grade`, `weak_topics`, `exam_mock`, `study_stats`, key concepts, lessons (`lesson_from_document`, `lesson_get`, `concept_mastery`), pages, deliverables, `study_plan`, `study_calendar_export`, `record_get`, `record_patch`.
   - Oral review: `oral_card_next`, `oral_card_answer`, `oral_speak`.
   - Objection rehearsal: `rehearsal_prepare`, `rehearsal_check`, `rehearsal_get`, `rehearsal_undo`.
   - Notebook: `notebook_sources`, `source_add`, `notebook_search`, `notebook_ask`, `studio_generate`, `studio_get`, `studio_to_questions`, `studio_list`, `tutor_turn`.
   - Teacher: classes, students, `exam_generate` (job), exam review and PDF export, rubrics, grading batches and submissions, class analysis.
   - Math: `math_compute`, `math_values`, `math_linear_system`, `math_statistics`, `math_matrix`, `math_polynomial_division`, `math_polynomial_gcd`, `math_partial_fractions`, `math_rational_taylor`, `math_continued_fraction`, `math_linear_congruence`, `math_congruence_system`, `math_integer_pair` and others.
-  - Flashcard aliases for the first Hypatia: `cards_add`, `decks_list` (Links Hoard sends highlights here, in the deck "Lecturas").
+  - Flashcard aliases for the first Hypatia: `cards_add`, `decks_list`. Card imports can keep a source reference.
 - The shared Faustus panel is on every main view and receives the current view, real object ids, selection and unsaved editor fields. Notebook conversations can be continued in Faustus.
-- Family services through the hub: Prospero's Hoard speaks, Funes's Hoard transcribes (with `faster_whisper` as a local fallback), Borges's Hoard embeds, Kafka's Hoard reads scans. `GET /api/family/agenda` serves exam dates and exam deadlines, and teacher jobs post job events on the family bus.
-- The app carries skills from the family library for connected agents (`exam-study-plan`, `hoard-study-cards`, `notes-from-templates`), available through the skills tools and the Hub's Skills tab.
-- Record API: [docs/API.md](docs/API.md).
+- Family services: Prospero's Hoard speaks. Oral review tries Funes's Hoard, then Prospero's Hoard, then optional local `faster_whisper` for transcription. `GET /api/family/agenda` reports exam dates, pending deliverables, due reviews and study-plan days. Teacher jobs publish events on the family bus.
+- The manifest declares `exam-study-plan`, `hoard-study-cards` and `notes-from-templates` from the family skill library. Use `skills_list` and `skill_read` to discover and read the available skills.
+- HTTP and record API reference: [docs/API.md](docs/API.md).
 
 ## Project layout
 
@@ -113,6 +117,7 @@ Declares its oral-practice handoff with the requirement to register an objection
 | --- | --- |
 | `hypatia/` | Python server: API, bank, scheduling, grading, notebook, teacher, math, sync |
 | `src/` | React/TypeScript app (Vite) |
+| `dist-hoard/` | Built PWA served by the Python server (ignored by Git) |
 | `mcp_server.py` | MCP stdio bridge |
 | `faustus-plugin.json` | Faustus plugin manifest |
 | `resources/` | Per-subject PDFs (ignored by git) |
@@ -122,7 +127,7 @@ Declares its oral-practice handoff with the requirement to register an objection
 
 ## Development
 
-Run `npm ci` before pytest so the frontend parity checks have their dependencies. The migration tests build a legacy database from a local fixture.
+Run `npm ci` before pytest so the frontend parity checks have their dependencies. The migration tests build a legacy database from a schema in the tests.
 
 ```bat
 venv\Scripts\pip install pytest reportlab
@@ -130,4 +135,4 @@ venv\Scripts\python -m pytest -q tests
 npx tsc --noEmit
 ```
 
-Tests never reach the network or a sibling app. Licence: MIT, Luis María Salete Cuartero.
+The app fixtures use temporary storage and test doubles. Some model-client tests use a mock HTTP server on loopback. See [LICENSE](LICENSE) for the MIT licence.
