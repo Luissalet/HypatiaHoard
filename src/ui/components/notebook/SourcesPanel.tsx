@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Badge, EmptyState } from '@/ui/components';
-import { listSources, uploadSource, rescanSources, deleteSource, locateItem, type LocatedPassage, type NotebookSource } from '@/data/hoardClient';
+import { listSources, uploadSource, rescanSources, deleteSource, reindexSource, locateItem, type LocatedPassage, type NotebookSource } from '@/data/hoardClient';
 import { uploadMissingPdfs, type PdfUploadProgress } from '@/data/hoardSync';
 import { useNotebook } from './NotebookContext';
 import { FamilyRelated } from './FamilyRelated';
@@ -185,6 +185,15 @@ export function SourcesPanel({ onSources, focusSource, focusChunk }: SourcesPane
     }
   };
 
+  const onRetry = async (s: NotebookSource) => {
+    try {
+      await reindexSource(s.id);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   const indexed = sources?.filter((s) => s.status === 'indexed').length ?? 0;
 
   return (
@@ -268,6 +277,12 @@ export function SourcesPanel({ onSources, focusSource, focusChunk }: SourcesPane
                     {findLocalPdf(s.filename) && <span className="text-sage-400">· PDF en este dispositivo</span>}
                   </div>
                   {s.status === 'error' && s.error && <p className="text-xs text-rose-400 mt-1 break-words">{s.error}</p>}
+                  {s.status === 'error' && (
+                    <button type="button" onClick={() => void onRetry(s)}
+                      className="mt-1 text-xs text-amber-300 underline hover:text-amber-200">
+                      Reintentar
+                    </button>
+                  )}
                 </div>
                 <button
                   type="button"

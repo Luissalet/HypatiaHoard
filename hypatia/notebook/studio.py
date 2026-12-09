@@ -17,6 +17,7 @@ from ..hashing import compute_concept_hash, compute_content_hash
 from ..hoard_link import atomic, waiting
 from . import llm, mindmap, podcast, retrieval
 from .schema import row, rows
+from .textsafe import safe_json, safe_text, safe_values
 
 KINDS: dict[str, str] = {
     "study_guide": "Guía de estudio",
@@ -154,8 +155,8 @@ def _update(services: Any, item_id: str, **fields: Any) -> None:
     if not fields:
         return
     cols = ", ".join(f"{k}=?" for k in fields)
-    with services.db.tx() as conn:
-        conn.execute(f"UPDATE studio_items SET {cols} WHERE id=?", (*fields.values(), item_id))
+    with services.db.tx() as conn:  # model output can carry lone surrogates (JSON escapes): made safe here
+        conn.execute(f"UPDATE studio_items SET {cols} WHERE id=?", (*safe_values(fields.values()), item_id))
 
 
 def degraded_material(passages: list[dict[str, Any]], limit: int = DEGRADED_MATERIAL_CHARS
@@ -205,7 +206,7 @@ def create(services: Any, subject_ref: str, kind: str, *, topic: Optional[str] =
     with services.db.tx() as conn:
         conn.execute("INSERT INTO studio_items(id, subject_id, kind, title, scope, status, created_at)"
                      " VALUES(?,?,?,?,?,?,?)",
-                     (item_id, sid, kind, title or f"{KINDS[kind]} · {label}", json.dumps(scope, ensure_ascii=False),
+                     (item_id, sid, kind, safe_text(title or f"{KINDS[kind]} · {label}"), safe_json(scope),
                       "queued", services.now_iso()))
     from . import worker
 

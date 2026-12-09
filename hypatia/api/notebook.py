@@ -104,9 +104,8 @@ def reindex_source(request: Request, source_id: str):
     found = row(svc, "SELECT id FROM sources WHERE id=?", (source_id,))
     if not found:
         raise HTTPException(404, "Fuente no encontrada")
-    with svc.db.tx() as conn:
-        conn.execute("UPDATE sources SET status='pending', sha256=NULL WHERE id=?", (source_id,))
-    worker.submit_index(svc, [source_id])
+    sources.reset_for_retry(svc, source_id)  # also clears a failure the worker gave up on
+    worker.submit_index(svc, [source_id], fresh=True)
     return {"queued": True}
 
 

@@ -7,6 +7,7 @@ import uuid
 from typing import Any, Optional
 
 from .schema import row, rows
+from .textsafe import safe_json, safe_text
 from . import lesson
 
 
@@ -32,7 +33,8 @@ def get_or_create(services: Any, chat_id: Optional[str], subject_id: str, mode: 
     cid = chat_id or "chat_" + uuid.uuid4().hex[:16]
     with services.db.tx() as conn:
         conn.execute("INSERT INTO chats(id, subject_id, mode, title, topic_id, state, created_at, updated_at)"
-                     " VALUES(?,?,?,?,?,?,?,?)", (cid, subject_id, mode, title[:120], topic_id, "{}", now, now))
+                     " VALUES(?,?,?,?,?,?,?,?)",
+                     (cid, subject_id, mode, (safe_text(title) or "")[:120], topic_id, "{}", now, now))
     created = row(services, "SELECT * FROM chats WHERE id=?", (cid,)) or {}
     created["state"] = {}
     return created
@@ -51,11 +53,9 @@ def add_message(services: Any, chat_id: str, role: str, content: Optional[str],
     with services.db.tx() as conn:
         conn.execute("INSERT INTO chat_messages(chat_id, role, content, citations, meta, created_at)"
                      " VALUES(?,?,?,?,?,?)",
-                     (chat_id, role, content, json.dumps(citations or [], ensure_ascii=False),
-                      json.dumps(meta or {}, ensure_ascii=False), now))
+                     (chat_id, role, safe_text(content), safe_json(citations or []), safe_json(meta or {}), now))
         if state is not None:
-            conn.execute("UPDATE chats SET updated_at=?, state=? WHERE id=?",
-                         (now, json.dumps(state, ensure_ascii=False), chat_id))
+            conn.execute("UPDATE chats SET updated_at=?, state=? WHERE id=?", (now, safe_json(state), chat_id))
         else:
             conn.execute("UPDATE chats SET updated_at=? WHERE id=?", (now, chat_id))
 

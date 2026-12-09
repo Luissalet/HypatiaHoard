@@ -240,6 +240,11 @@ export async function deleteSource(id: string): Promise<void> {
   await hoardJson(`/notebook/sources/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
+/** Index a source again from scratch (also after the worker gave up on it). */
+export async function reindexSource(id: string): Promise<void> {
+  await hoardJson(`/notebook/sources/${encodeURIComponent(id)}/reindex`, { method: 'POST' });
+}
+
 // ─── Ask / tutor / chats ─────────────────────────────────────────────────────
 
 export interface Passage extends Citation {}

@@ -25,6 +25,7 @@ from ..hoard_link.docs import chunking, readers_lite, textclean, vecmath
 from ..hoard_link.docs.chunking import Unit
 from . import llm
 from .schema import row, rows
+from .textsafe import safe_text
 
 SUPPORTED = {".pdf": "pdf", ".md": "md", ".markdown": "md", ".txt": "txt", ".docx": "docx"}
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
@@ -108,11 +109,14 @@ def _chunk_dicts(units: list[Unit]) -> list[dict[str, Any]]:
 
 def extract_chunks(path: Path, kind: str) -> tuple[int, list[dict[str, Any]]]:
     """(pages, [{page, heading, text}]) for a file. The page is the citation unit of a PDF: chunks never cross it."""
+    # Every extractor's output is made safe before chunking: a surrogate pair split into two code points is rebuilt
+    # while its halves are still neighbours (the chunker could put them in two chunks), lone halves and control
+    # characters never reach the INSERT.
     if kind == "pdf":
         pages = _pdf_pages(path)
         if _is_scan(pages):
             pages = _ocr_pages(path, pages)
-        pages = textclean.strip_repeated_lines(pages)
+        pages = textclean.strip_repeated_lines([safe_text(p) or "" for p in pages])
         units = [Unit("page", i, "", textclean.clean_text(page)) for i, page in enumerate(pages, start=1)]
         return len(pages), _chunk_dicts(units)
     if kind == "docx":
@@ -120,9 +124,10 @@ def extract_chunks(path: Path, kind: str) -> tuple[int, list[dict[str, Any]]]:
             found = readers_lite.read_docx(path)
         except (ValueError, OSError) as exc:  # damaged file, zip bomb
             raise SourceError(f"DOCX no válido: {exc}") from exc
-        return 0, _chunk_dicts([Unit("section", u["number"], (u.get("title") or "")[:200], u["text"]) for u in found])
+        return 0, _chunk_dicts([Unit("section", u["number"], (safe_text(u.get("title")) or "")[:200],
+                                     safe_text(u["text"]) or "") for u in found])
     # md / txt: sections by markdown headings
-    text = textclean.decode_text(path.read_bytes())
+    text = safe_text(textclean.decode_text(path.read_bytes())) or ""
     units: list[Unit] = []
     heading: Optional[str] = None
     buf: list[str] = []
@@ -222,10 +227,15 @@ def register_file(services: Any, subject_id: str, path: Path, origin: str,
         raise SourceError(f"Tipo de archivo no soportado: {path.name} (PDF, MD, TXT o DOCX)")
     if not path.is_file():
         raise SourceError(f"No existe el archivo: {path}")
+    try:
+        str(path).encode("utf-8")
+    except UnicodeEncodeError as exc:  # a file name with a lone surrogate (possible on NTFS) cannot be stored
+        raise SourceError(f"Nombre de archivo con caracteres no válidos: {safe_text(path.name)}") from exc
+    title = safe_text(title)
     digest = sha256_file(path)
     sid = source_id_for(subject_id, path)
     existing = row(services, "SELECT * FROM sources WHERE id=?", (sid,))
-    if existing and existing["sha256"] == digest and existing["status"] != "error":
+    if existing and existing["sha256"] == digest and (existing["status"] != "error" or _gave_up(existing)):
         return existing, "unchanged"
     dup = row(services, "SELECT * FROM sources WHERE subject_id=? AND sha256=? AND id<>?", (subject_id, digest, sid))
     if dup and not existing:
@@ -236,7 +246,7 @@ def register_file(services: Any, subject_id: str, path: Path, origin: str,
             _drop_index(conn, sid)
             conn.execute(
                 "UPDATE sources SET sha256=?, bytes=?, status='pending', error=NULL, indexed_at=NULL, pages=NULL,"
-                " origin=?, title=COALESCE(?, title) WHERE id=?",
+                " fail_count=NULL, origin=?, title=COALESCE(?, title) WHERE id=?",
                 (digest, path.stat().st_size, origin, title, sid),
             )
         else:
@@ -249,6 +259,28 @@ def register_file(services: Any, subject_id: str, path: Path, origin: str,
     src = row(services, "SELECT * FROM sources WHERE id=?", (sid,))
     assert src is not None
     return src, ("changed" if existing else "new")
+
+
+def _gave_up(src: dict[str, Any]) -> bool:
+    """The worker gave up on this content under the current rules (see :func:`mark_failed`): a rescan leaves it
+    alone until the file changes, the rules change (``INDEX_VERSION``) or the user asks to retry."""
+    return (src.get("fail_count") or 0) > 0 and (src.get("index_version") or 1) == INDEX_VERSION
+
+
+def mark_failed(services: Any, source_id: str, reason: str, attempts: int) -> None:
+    """Record that indexing kept failing: status 'error' with the reason, shown with «Reintentar»."""
+    msg = safe_text(f"No se pudo indexar tras {attempts} intentos: {reason}") or ""
+    with services.db.tx() as conn:
+        conn.execute("UPDATE sources SET status='error', error=?, fail_count=?, index_version=? WHERE id=?",
+                     (msg[:500], attempts, INDEX_VERSION, source_id))
+
+
+def reset_for_retry(services: Any, source_id: str) -> bool:
+    """«Reintentar»: forget the failure and the digest so the next index run rebuilds the source."""
+    with services.db.tx() as conn:
+        cur = conn.execute("UPDATE sources SET status='pending', sha256=NULL, error=NULL, fail_count=NULL WHERE id=?",
+                           (source_id,))
+        return cur.rowcount > 0
 
 
 def _stale_index(src: dict[str, Any]) -> bool:
@@ -390,16 +422,19 @@ def index_source(services: Any, source_id: str, *, embed: bool = True) -> dict[s
         size = path.stat().st_size
     except Exception as exc:  # noqa: BLE001 - recorded on the source row
         with services.db.tx() as conn:
-            conn.execute("UPDATE sources SET status='error', error=? WHERE id=?", (str(exc)[:500], source_id))
+            conn.execute("UPDATE sources SET status='error', error=? WHERE id=?",
+                         ((safe_text(str(exc)) or "")[:500], source_id))
         return row(services, "SELECT * FROM sources WHERE id=?", (source_id,)) or {}
     with services.db.tx() as conn:
         _drop_index(conn, source_id)
         for ord_, ch in enumerate(chunks):
+            text, heading = safe_text(ch["text"]) or "", safe_text(ch["heading"])  # last guard before the INSERT
             cur = conn.execute("INSERT INTO chunks(source_id, ord, page, heading, text) VALUES(?,?,?,?,?)",
-                               (source_id, ord_, ch["page"], ch["heading"], ch["text"]))
+                               (source_id, ord_, ch["page"], heading, text))
             conn.execute("INSERT INTO chunks_fts(rowid, text, heading) VALUES(?,?,?)",
-                         (cur.lastrowid, ch["text"], ch["heading"] or ""))
-        conn.execute("UPDATE sources SET status='indexed', error=NULL, pages=?, sha256=?, bytes=?, indexed_at=?,"
+                         (cur.lastrowid, text, heading or ""))
+        conn.execute("UPDATE sources SET status='indexed', error=NULL, fail_count=NULL, pages=?, sha256=?, bytes=?,"
+                     " indexed_at=?,"
                      " index_version=? WHERE id=?",
                      (pages or None, digest, size, services.now_iso(), INDEX_VERSION, source_id))
     if embed:
