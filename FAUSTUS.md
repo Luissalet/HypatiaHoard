@@ -7,3 +7,5 @@ Hypatia reúne asignaturas, preguntas, repaso espaciado y un cuaderno de fuentes
 La interfaz ofrece esta búsqueda en **Pasajes**, en el inicio. La API la expone como `GET /api/notebook/library/search?q=...`, con filtro opcional `subject` por identificador. Los resultados abren el pasaje en el cuaderno.
 
 `notebook_passage_card` crea una tarjeta a partir de los identificadores `sourceId` y `chunkId` devueltos por la búsqueda transversal. Recibe `source_id`, `chunk_id`, `prompt` y una respuesta opcional. En la interfaz, el control **Crear tarjeta** aparece junto al pasaje. La API ofrece la misma acción en `POST /api/notebook/library/passage-card`.
+
+`notebook_bookmark_save` guarda un pasaje y una nota opcional. `notebook_bookmarks` lista los pasajes guardados y sus direcciones. `notebook_bookmark_remove` retira una referencia. La interfaz los muestra en **Guardados** y la API los gestiona en `/api/notebook/library/bookmarks`.

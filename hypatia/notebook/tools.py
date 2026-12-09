@@ -12,7 +12,7 @@ from .. import bank
 from ..hoard_link import waiting
 from ..tooling import Tool, ann
 from . import ask as ask_mod
-from . import locate, retrieval, sources, studio, tutor, worker
+from . import bookmarks, locate, retrieval, sources, studio, tutor, worker
 from .llm import NoModel
 from .schema import rows
 
@@ -42,11 +42,26 @@ class NotebookSearchArgs(BaseModel):
     k: int = Field(8, ge=1, le=20, description="How many passages.")
 
 
-class PassageCardArgs(BaseModel):
+class PassageArgs(BaseModel):
     source_id: str = Field(..., min_length=1, max_length=200)
     chunk_id: int = Field(..., gt=0)
+
+
+class PassageCardArgs(PassageArgs):
     prompt: str = Field(..., min_length=1, max_length=2000)
     answer: Optional[str] = Field(None, max_length=8000, description="Defaults to the selected passage text.")
+
+
+class BookmarkSaveArgs(PassageArgs):
+    note: Optional[str] = Field(None, max_length=2000)
+
+
+class BookmarkListArgs(BaseModel):
+    subject: Optional[str] = Field(None, description=SUBJECT_DESC)
+
+
+class BookmarkRemoveArgs(BaseModel):
+    id: str
 
 
 class NotebookAskArgs(BaseModel):
@@ -158,6 +173,19 @@ def run_passage_card(services: Any, args: PassageCardArgs) -> dict[str, Any]:
     return {"questionId": question["id"], "sourceRef": question["sourceRef"], "existing": existing}
 
 
+def run_bookmark_save(services: Any, args: BookmarkSaveArgs) -> dict[str, Any]:
+    return {"bookmark": bookmarks.save(services, args.source_id, args.chunk_id, args.note)}
+
+
+def run_bookmark_list(services: Any, args: BookmarkListArgs) -> dict[str, Any]:
+    subject_id = services.resolve_subject(args.subject)["id"] if args.subject else None
+    return {"bookmarks": bookmarks.list_saved(services, subject_id)}
+
+
+def run_bookmark_remove(services: Any, args: BookmarkRemoveArgs) -> dict[str, Any]:
+    return {"removed": bookmarks.remove(services, args.id)}
+
+
 def run_notebook_ask(services: Any, args: NotebookAskArgs) -> dict[str, Any]:
     return ask_mod.ask(services, args.subject, args.question, topic=args.topic, source_ids=args.source_ids,
                        chat_id=args.chat_id)
@@ -234,6 +262,27 @@ NOTEBOOK_TOOLS: list[Tool] = [
         "or taken from the saved passage. Returns the question id and its source address.\n"
         "Sinónimos: tarjeta con cita, crear pregunta desde pasaje, añadir al repaso, card from passage.",
         PassageCardArgs, ann(False, False, True), run_passage_card,
+    ),
+    Tool(
+        "notebook_bookmark_save",
+        "Save a notebook passage for later, with an optional note.\n"
+        "Use source_id and chunk_id from notebook_search. Repeating the save updates the note.\n"
+        "Sinónimos: guardar pasaje, marcar fragmento, guardar para después, bookmark passage.",
+        BookmarkSaveArgs, ann(False, False, True), run_bookmark_save,
+    ),
+    Tool(
+        "notebook_bookmarks",
+        "List saved notebook passages and their optional notes.\n"
+        "Omit subject for all bookmarks. A missing address means the original passage changed or disappeared.\n"
+        "Sinónimos: pasajes guardados, marcadores de lectura, saved passages, bookmarks.",
+        BookmarkListArgs, ann(True), run_bookmark_list,
+    ),
+    Tool(
+        "notebook_bookmark_remove",
+        "Remove the saved reference to a notebook passage.\n"
+        "Use its bookmark id. The original source and passage stay in the notebook.\n"
+        "Sinónimos: quitar marcador, eliminar pasaje guardado, remove bookmark.",
+        BookmarkRemoveArgs, ann(False, True, True), run_bookmark_remove,
     ),
     Tool(
         "notebook_ask",

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { hoardJson } from '@/data/hoardClient';
+import { PassageBookmarkForm } from './PassageBookmarks';
 
 interface Passage {
   chunkId: number;
@@ -107,7 +108,7 @@ export function LibrarySearch({ query, subjects, english }: {
   const labels = english ? copy.en : copy.es;
   const [subject, setSubject] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const [editing, setEditing] = useState<number>();
+  const [editing, setEditing] = useState<{ chunkId: number; action: 'card' | 'bookmark' }>();
   const [result, setResult] = useState<SearchResult>();
   const request = JSON.stringify([query, subject, attempt]);
   const passages = result?.request === request ? result.passages : undefined;
@@ -160,13 +161,24 @@ export function LibrarySearch({ query, subjects, english }: {
                   </span>
                   <span className="mt-1 block break-words text-sm text-ink-300">{passage.snippet}</span>
                 </Link>
-                {editing === passage.chunkId ? (
-                  <PassageCardForm passage={passage} labels={labels} onCancel={() => setEditing(undefined)} />
+                {editing?.chunkId === passage.chunkId ? (
+                  editing.action === 'card' ? (
+                    <PassageCardForm passage={passage} labels={labels} onCancel={() => setEditing(undefined)} />
+                  ) : (
+                    <PassageBookmarkForm sourceId={passage.sourceId} chunkId={passage.chunkId} english={english}
+                      onCancel={() => setEditing(undefined)} />
+                  )
                 ) : (
-                  <button type="button" onClick={() => setEditing(passage.chunkId)}
-                    className="mb-1 rounded-md px-2 py-2 text-sm text-amber-400 hover:bg-ink-700">
-                    {labels.create}
-                  </button>
+                  <div className="mb-1 flex flex-wrap gap-x-1">
+                    <button type="button" onClick={() => setEditing({ chunkId: passage.chunkId, action: 'card' })}
+                      className="rounded-md px-2 py-2 text-sm text-amber-400 hover:bg-ink-700">
+                      {labels.create}
+                    </button>
+                    <button type="button" onClick={() => setEditing({ chunkId: passage.chunkId, action: 'bookmark' })}
+                      className="rounded-md px-2 py-2 text-sm text-ink-300 hover:bg-ink-700">
+                      {english ? 'Save passage' : 'Guardar pasaje'}
+                    </button>
+                  </div>
                 )}
               </li>
             ))}

@@ -17,6 +17,7 @@ import { useHoardMode } from '@/data/hoardMode';
 import { useRole } from '@/data/role';
 import { RoleSwitch } from '@/ui/components/RoleSwitch';
 import { LibrarySearch } from '@/ui/components/LibrarySearch';
+import { PassageBookmarks } from '@/ui/components/PassageBookmarks';
 
 // Chip de sincronización con Hypatia's Hoard: solo se descarga en modo hoard.
 const HoardChip = import.meta.env.VITE_HOARD === '1' ? lazy(() => import('@/ui/components/HoardChip')) : null;
@@ -56,8 +57,9 @@ export function Dashboard() {
 
   // Global search state
   const [globalSearch, setGlobalSearch] = useState('');
-  const [searchMode, setSearchMode] = useState<'questions' | 'passages'>('questions');
+  const [searchMode, setSearchMode] = useState<'questions' | 'passages' | 'saved'>('questions');
   const searchPassages = hoard && searchMode === 'passages';
+  const showBookmarks = hoard && searchMode === 'saved';
   const [globalSearchResults, setGlobalSearchResults] = useState<Array<{
     questionId: string;
     subjectId: string;
@@ -212,7 +214,7 @@ export function Dashboard() {
 
   // ── Global search ─────────────────────────────────────────────────────────
   useEffect(() => {
-    if (searchPassages || !globalSearch.trim()) {
+    if (searchPassages || showBookmarks || !globalSearch.trim()) {
       setGlobalSearching(false);
       setGlobalSearchResults([]);
       return;
@@ -247,7 +249,7 @@ export function Dashboard() {
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [globalSearch, subjects, searchPassages]);
+  }, [globalSearch, subjects, searchPassages, showBookmarks]);
 
   // ── PWA install prompt ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -689,16 +691,18 @@ export function Dashboard() {
             {/* Global search */}
             {hoard && (
               <div role="group" aria-label={english ? 'Search in' : 'Buscar en'} className="mb-1 flex gap-1">
-                {(['questions', 'passages'] as const).map((mode) => (
+                {(['questions', 'passages', 'saved'] as const).map((mode) => (
                   <button type="button" key={mode} aria-pressed={searchMode === mode} onClick={() => setSearchMode(mode)}
                     className={`rounded-lg px-3 py-2 text-sm transition-colors ${searchMode === mode
                       ? 'bg-ink-800 text-amber-400' : 'text-ink-300 hover:bg-ink-800'}`}>
-                    {mode === 'questions' ? (english ? 'Questions' : 'Preguntas') : (english ? 'Passages' : 'Pasajes')}
+                    {mode === 'questions' ? (english ? 'Questions' : 'Preguntas')
+                      : mode === 'passages' ? (english ? 'Passages' : 'Pasajes') : (english ? 'Saved' : 'Guardados')}
                   </button>
                 ))}
               </div>
             )}
             <div className="mb-6">
+            {showBookmarks ? <PassageBookmarks english={english} /> : <>
             <div className="relative">
               <input
                 type="search"
@@ -756,6 +760,7 @@ export function Dashboard() {
             {searchPassages && globalSearch.trim() && (
               <LibrarySearch query={globalSearch.trim()} subjects={subjects} english={english} />
             )}
+            </>}
             </div>
 
             {/* Mensajes de estado */}

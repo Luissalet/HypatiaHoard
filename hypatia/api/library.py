@@ -3,7 +3,8 @@
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from ..notebook.retrieval import search_library
-from ..notebook.tools import PassageCardArgs, run_passage_card
+from ..notebook import bookmarks
+from ..notebook.tools import BookmarkSaveArgs, PassageCardArgs, run_passage_card
 from .deps import services
 
 
@@ -24,3 +25,21 @@ def passage_card(request: Request, body: PassageCardArgs):
         raise HTTPException(404, str(error)) from error
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
+
+
+@router.get("/bookmarks")
+def list_bookmarks(request: Request, subject: str | None = None):
+    return {"bookmarks": bookmarks.list_saved(services(request), subject)}
+
+
+@router.post("/bookmarks")
+def save_bookmark(request: Request, body: BookmarkSaveArgs):
+    try:
+        return {"bookmark": bookmarks.save(services(request), body.source_id, body.chunk_id, body.note)}
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+@router.delete("/bookmarks/{bookmark_id}")
+def remove_bookmark(request: Request, bookmark_id: str):
+    return {"removed": bookmarks.remove(services(request), bookmark_id)}

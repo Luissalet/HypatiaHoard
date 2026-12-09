@@ -52,3 +52,22 @@ def test_create_review_card_from_exact_passage(client):
     assert f"?chunk={hit['chunkId']}" in saved["explanation"]
     repeated = call_tool(svc, "notebook_passage_card", args)
     assert repeated["questionId"] == created["questionId"] and repeated["existing"]
+
+
+def test_save_and_reopen_a_bookmarked_passage(client):
+    svc = client.services
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics", "createdAt": "x", "updatedAt": "x"})
+    source, _ = sources.save_upload(svc, "sub1", "Blue prism.md", b"# Invented concept\nThe prism splits light.")
+    sources.index_source(svc, source["id"])
+    hit = call_tool(svc, "notebook_search", {"query": "prism"})["passages"][0]
+
+    args = {"source_id": hit["sourceId"], "chunk_id": hit["chunkId"], "note": "Summarize for next review"}
+    saved = client.post("/api/notebook/library/bookmarks", json=args).json()["bookmark"]
+    [listed] = call_tool(svc, "notebook_bookmarks", {"subject": "sub1"})["bookmarks"]
+    assert listed["id"] == saved["id"] and listed["note"] == args["note"]
+    assert listed["uri"] == hit["uri"] and listed["chunkId"] == hit["chunkId"]
+    assert sources.delete_source(svc, source["id"])
+    [missing] = client.get("/api/notebook/library/bookmarks").json()["bookmarks"]
+    assert missing["uri"] is None and missing["snippet"] == listed["snippet"]
+    assert call_tool(svc, "notebook_bookmark_remove", {"id": saved["id"]})["removed"]
+    assert client.get("/api/notebook/library/bookmarks").json() == {"bookmarks": []}
