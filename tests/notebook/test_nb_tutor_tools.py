@@ -11,7 +11,7 @@ EXPECTED_TOOLS = {"notebook_sources", "source_add", "notebook_search", "notebook
                   "studio_get", "studio_to_questions", "studio_list", "tutor_turn",
                   "notebook_passage_card", "notebook_bookmark_save", "notebook_bookmarks",
                   "notebook_bookmark_remove", "notebook_bookmarks_to_source", "notebook_family_search", "notebook_family_add_excerpt",
-                  "notebook_studio_publish", "notebook_family_add_document"}
+                  "notebook_studio_publish", "notebook_studio_archive", "notebook_family_add_document"}
 
 
 def _questions(svc):

@@ -8,6 +8,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/ui/components';
+import { openFamilyAddress } from '@/data/familyOpen';
 import {
   hoardJson, studioAudioUrl, studioToConcepts, studioToPage, studioToQuestions, normalizeCitations,
   type StudioItem, type StudioKind, type Citation,
@@ -95,9 +96,36 @@ export function StudioItemView({ item, onDelete }: StudioItemViewProps) {
   const { caps, showCitation } = useNotebook();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [archive, setArchive] = useState<{ itemId: string; uri?: string; busy?: boolean; error?: string }>();
+  const archived = archive?.itemId === item.id ? archive : undefined;
+  const archivedUri = archived?.uri;
   const english = navigator.language.toLowerCase().startsWith('en');
   const label = english ? 'Publish in central memory' : 'Publicar en la memoria central';
   const unavailable = english ? 'Central memory is unavailable.' : 'La memoria central no responde.';
+
+  const archiveItem = async () => {
+    const unavailable = english ? 'The document could not be archived.' : 'No se ha podido archivar el documento.';
+    setArchive({ itemId: item.id, busy: true });
+    try {
+      const result = await hoardJson<{ uri?: string }>(
+        `/notebook/library/studio/${encodeURIComponent(item.id)}/archive`, { method: 'POST' },
+      );
+      setArchive({ itemId: item.id, uri: result.uri, error: result.uri ? undefined : unavailable });
+    } catch {
+      setArchive({ itemId: item.id, error: unavailable });
+    }
+  };
+
+  const openArchived = async (uri: string) => {
+    setArchive({ itemId: item.id, uri, busy: true });
+    try {
+      await openFamilyAddress(uri);
+      setArchive({ itemId: item.id, uri });
+    } catch {
+      setArchive({ itemId: item.id, uri,
+        error: english ? 'The archived document could not be opened.' : 'No se ha podido abrir el documento archivado.' });
+    }
+  };
 
   const publish = async () => {
     setBusy(true);
@@ -212,7 +240,19 @@ export function StudioItemView({ item, onDelete }: StudioItemViewProps) {
       )}
       {item.status === 'done' && ['study_guide', 'glossary'].includes(item.kind) && !!item.content && (
         <div lang={english ? 'en' : 'es'}>
-          <Button size="sm" variant="secondary" onClick={() => void publish()} loading={busy}>{label}</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" onClick={() => void publish()} loading={busy}>{label}</Button>
+            {archivedUri ? (
+              <Button size="sm" variant="secondary" onClick={() => void openArchived(archivedUri)} loading={archived?.busy}>
+                {english ? 'Open archived document' : 'Abrir documento archivado'}
+              </Button>
+            ) : (
+              <Button size="sm" variant="secondary" onClick={() => void archiveItem()} loading={archived?.busy}>
+                {english ? 'Archive in Kafka' : 'Archivar en Kafka'}
+              </Button>
+            )}
+          </div>
+          {archived?.error && <p role="alert" className="mt-1 text-xs text-ink-300">{archived.error}</p>}
         </div>
       )}
       {msg && <p role="status" className={`text-xs ${msg.ok ? 'text-sage-400' : 'text-rose-400'}`}>{msg.text}</p>}

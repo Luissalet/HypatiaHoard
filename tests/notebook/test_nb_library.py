@@ -175,3 +175,29 @@ def test_import_document_pages_with_original_addresses(client, monkeypatch):
     indexed = sources.index_source(svc, source_id, embed=False)
     text = Path(indexed["path"]).read_text(encoding="utf-8")
     assert all(value in text for value in ("brass lamp", "movable holder", ref + "#page:2", ref + "#page:5"))
+
+
+def test_archive_study_material_with_a_link_back(client, monkeypatch):
+    from hypatia.notebook import family_library
+
+    svc = client.services
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    with svc.db.tx() as conn:
+        conn.execute(
+            "INSERT INTO studio_items(id, subject_id, kind, status, title, content, created_at) VALUES (?,?,?,?,?,?,?)",
+            ("qa-guide", "sub1", "study_guide", "done", "Prism guide", "This invented prism refracts light.", "x"),
+        )
+    calls = []
+
+    def store_document(app, tool, args, *, timeout):
+        assert (app, tool) == ("kafka", "doc_add_text")
+        calls.append(args)
+        return {"ok": True, "result": {"documents": [{"id": "d_qa_guide"}], "created": len(calls) == 1}}
+
+    monkeypatch.setattr(family_library.family, "call", store_document)
+    first = client.post("/api/notebook/library/studio/qa-guide/archive")
+    assert first.status_code == 200 and first.json()["created"]
+    second = call_tool(svc, "notebook_studio_archive", {"id": "qa-guide"})
+    assert not second["created"] and first.json()["uri"] == second["uri"] == "hoard://kafka/document/d_qa_guide"
+    assert calls[0] == calls[1]
+    assert calls[0]["text"].endswith("hoard://hypatia/citation/studio%3Aqa-guide")

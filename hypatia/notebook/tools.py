@@ -226,6 +226,10 @@ def run_family_excerpt(services: Any, args: FamilyExcerptArgs) -> dict[str, Any]
     return family_library.add_excerpt(services, **args.model_dump())
 
 
+def run_archive_studio(services: Any, args: StudioGetArgs) -> dict[str, Any]:
+    return family_library.archive_studio(services, args.id)
+
+
 def run_publish_studio(services: Any, args: StudioGetArgs) -> dict[str, Any]:
     return family_library.publish_studio(services, args.id)
 
@@ -355,6 +359,13 @@ NOTEBOOK_TOOLS: list[Tool] = [
         "Use the uri, title, locator and snippet from notebook_family_search. It becomes a local indexed source.\n"
         "Sinónimos: añadir extracto, incorporar material de la familia, import family excerpt.",
         FamilyExcerptArgs, ann(False, False, True), run_family_excerpt,
+    ),
+    Tool(
+        "notebook_studio_archive",
+        "Archive a finished study guide or glossary as a family document.\n"
+        "Returns the archived document address and preserves the link back to the original material.\n"
+        "Sinónimos: archivar guía, archivar glosario, enviar al archivo documental, archive study material.",
+        StudioGetArgs, ann(False, False, True), run_archive_studio,
     ),
     Tool(
         "notebook_studio_publish",

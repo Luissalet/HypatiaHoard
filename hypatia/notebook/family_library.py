@@ -69,13 +69,35 @@ def add_document(services, subject: str, uri: str) -> dict:
     return {"sourceId": source["id"], "sourceRef": ref, "status": source["status"], "change": change, "pages": len(pages)}
 
 
-def publish_studio(services, item_id: str) -> dict:
+def _finished_studio(services, item_id: str) -> tuple[dict, str]:
     item = studio.get_item(services, item_id)
     if item is None:
         raise LookupError("Studio item not found.")
     if item["status"] != "done" or item["kind"] not in ("study_guide", "glossary") or not item["content"]:
         raise ValueError("Select a finished study guide or glossary.")
-    uri = f"hoard://hypatia/citation/{quote(f'studio:{item_id}', safe='')}"
+    return item, f"hoard://hypatia/citation/{quote(f'studio:{item_id}', safe='')}"
+
+
+def archive_studio(services, item_id: str) -> dict:
+    item, source_ref = _finished_studio(services, item_id)
+    title = item["title"] or studio.KINDS[item["kind"]]
+    result = family.call("kafka", "doc_add_text", {
+        "title": title[:160], "text": f"{item['content']}\n\n{source_ref}", "kind": "other",
+        "reason": "Archivar material de estudio desde el cuaderno.",
+    }, timeout=25)
+    if not result.get("ok"):
+        return {"status": "unavailable"}
+    payload = result["result"]
+    documents = payload.get("documents") or []
+    doc_id = documents[0]["id"] if documents else payload.get("duplicate_of")
+    if not doc_id:
+        return {"status": "unavailable"}
+    return {"status": "archived", "created": bool(payload.get("created")), "uri": f"hoard://kafka/document/{quote(doc_id, safe='')}",
+            "sourceRef": source_ref}
+
+
+def publish_studio(services, item_id: str) -> dict:
+    item, uri = _finished_studio(services, item_id)
     record = {
         "uri": uri, "kind": "citation", "title": item["title"] or studio.KINDS[item["kind"]],
         "text": item["content"], "scope": scope_of(item["subjectId"]), "by_app": "hypatia",

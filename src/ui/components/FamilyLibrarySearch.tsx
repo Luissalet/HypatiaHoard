@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { hoardJson } from '@/data/hoardClient';
+import { openFamilyAddress } from '@/data/familyOpen';
 
 interface FamilyItem {
   uri: string;
@@ -81,12 +82,7 @@ function FamilyResult({ item, subject, labels }: {
     setOpening(true);
     setError('');
     try {
-      const opened = await hoardJson<{ ok: boolean }>('/family/open', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ uri: item.uri, locator: item.locator, start: true }),
-      });
-      if (!opened.ok) setError(labels.openError);
+      await openFamilyAddress(item.uri, item.locator);
     } catch {
       setError(labels.openError);
     } finally {
