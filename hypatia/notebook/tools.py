@@ -332,6 +332,12 @@ def run_tutor_turn(services: Any, args: TutorTurnArgs) -> dict[str, Any]:
 
 NOTEBOOK_TOOLS: list[Tool] = [
     Tool(
+        "study_evidence_publish",
+        "Publish an evidence report with its exact address and source citations to family memory.\n"
+        "Sinónimos: publicar informe en memoria central, compartir evidencias, publish evidence.",
+        evidence.EvidenceGetArgs, ann(False, False, True), evidence.publish,
+    ),
+    Tool(
         "study_evidence_review_card",
         "Save a pending evidence question as a study card with a reference answer and a link back.\n"
         "Sinónimos: practicar preguntas del informe, tarjeta de evidencia, evidence review card.",

@@ -36,6 +36,11 @@ export interface EvidenceReport extends Summary {
   sent?: EvidenceReceipt[];
   reviewCards?: Record<string, string>;
   reportRef: EvidenceRef;
+  publication?: Publication;
+}
+
+interface Publication extends EvidenceRef {
+  status: 'published' | 'pending' | 'unavailable';
 }
 
 interface Bookmark {
@@ -60,6 +65,8 @@ const copy = {
     openError: 'No se ha podido abrir el pasaje.', source: 'Abrir como fuente', revision: 'Revisión',
     citations: 'Pasajes citados', received: 'Recibido de', copyAddress: 'Copiar dirección',
     copied: 'Dirección copiada.', copyError: 'Selecciona la dirección para copiarla.',
+    publish: 'Publicar en memoria central', published: 'Publicado en memoria central.',
+    pending: 'Publicación pendiente.', unavailable: 'La memoria central no ha confirmado la publicación.',
   },
   en: {
     create: 'New report', cancel: 'Cancel', back: 'Back to evidence', save: 'Save report',
@@ -71,6 +78,8 @@ const copy = {
     openError: 'The passage could not be opened.', source: 'Open as a source', revision: 'Revision',
     citations: 'Cited passages', received: 'Received from', copyAddress: 'Copy address',
     copied: 'Address copied.', copyError: 'Select the address to copy it.',
+    publish: 'Publish to central memory', published: 'Published to central memory.',
+    pending: 'Publication pending.', unavailable: 'Central memory has not confirmed publication.',
   },
 };
 
@@ -222,6 +231,35 @@ function ReportAddress({ uri, labels }: { uri: string; labels: typeof copy.es })
   );
 }
 
+function PublishEvidence({ report, labels }: { report: EvidenceReport; labels: typeof copy.es }) {
+  const [status, setStatus] = useState<Publication['status']>();
+  const [saving, setSaving] = useState(false);
+  const current = status ?? report.publication?.status;
+
+  async function publish() {
+    setSaving(true);
+    try {
+      const result = await hoardJson<Publication>(`${endpoint}/${encodeURIComponent(report.id)}/publish`, { method: 'POST' });
+      setStatus(result.status);
+    } catch {
+      setStatus('unavailable');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3">
+      {current !== 'published' && (
+        <Button size="sm" variant="secondary" loading={saving} onClick={() => void publish()}>
+          {current ? labels.retry : labels.publish}
+        </Button>
+      )}
+      {current && <p role={current === 'unavailable' ? 'alert' : 'status'}>{labels[current]}</p>}
+    </div>
+  );
+}
+
 export function EvidenceNotebook({ english, subjects }: { english: boolean; subjects: Subject[] }) {
   const labels = english ? copy.en : copy.es;
   const [params, setParams] = useSearchParams();
@@ -305,6 +343,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
                 {report.passages.map((passage, index) => <CitedPassage key={index} passage={passage} labels={labels} />)}
               </ol>
             </section>
+            <PublishEvidence key={`publish-${report.id}`} report={report} labels={labels} />
             <EvidenceHandoff key={report.id} report={report} english={english} />
           </article>}
         </>

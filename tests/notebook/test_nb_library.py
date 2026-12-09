@@ -442,3 +442,33 @@ def test_evidence_address_is_distinct_from_the_indexed_source_and_available_for_
     assert api.status_code == 200 and api.json() == call_tool(svc, "study_evidence_get", {"id": "fic-report"})
     assert api.json()["reference"] == stored["reference"]
     assert api.json()["reportRef"] == {"uri": "hoard://hypatia/citation/evidence%3Afic-report", "revision": "doc-r4"}
+
+
+def test_publish_evidence_with_its_project_and_exact_passage_references(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    origin = {"uri": "hoard://kafka/document/prism", "revision": "doc-r4"}
+    scope = {"sphere": "work", "project": "optics"}
+    with svc.db.tx():
+        report = evidence._save(svc, svc.resolve_subject("sub1"), "Invented refraction", "The prism bends light.",
+                                ["What changes when the prism rotates?"],
+                                [{"source": {**origin, "locator": "page:8"}, "excerpt": "A fictitious beam divides.",
+                                  "note": "The other lens needs checking."}], {"scope": scope, "origin": origin})
+    calls = []
+
+    def remember(record, **kwargs):
+        calls.append((record, kwargs["idempotency_key"]))
+        return {"ok": len(calls) > 1, "queued": len(calls) == 1}
+
+    monkeypatch.setattr(evidence.fam_know, "remember", remember)
+    args = {"id": report["id"]}
+    pending = client.post(f"/api/notebook/library/evidence/{report['id']}/publish")
+    assert pending.status_code == 200 and pending.json()["status"] == "pending"
+    published = call_tool(svc, "study_evidence_publish", args)
+    assert published["status"] == "published" and published["uri"] == evidence.get(svc, report["id"])["reportRef"]["uri"]
+    assert call_tool(svc, "study_evidence_publish", args) == published and len(calls) == 2 and calls[0] == calls[1]
+    record, _ = calls[0]
+    assert record["scope"] == scope and record["meta"]["revision"] == published["revision"]
+    assert {"The other lens needs checking.", origin["uri"] + "#page:8", "Revision: doc-r4"} <= set(record["text"].splitlines())

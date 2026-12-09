@@ -15,7 +15,7 @@ EXPECTED_TOOLS = {"notebook_sources", "source_add", "notebook_search", "notebook
                   "notebook_passage_related", "notebook_citation_target", "notebook_practice_sets",
                   "notebook_practice_set_save", "notebook_practice_set_remove", "notebook_bookmarks_archive",
                   "study_evidence_create", "study_evidence_list", "study_evidence_get", "study_import_passages", "family_delivery_get",
-                  "study_evidence_send", "study_evidence_send_status", "study_evidence_review_card"}
+                  "study_evidence_send", "study_evidence_send_status", "study_evidence_review_card", "study_evidence_publish"}
 
 
 def _questions(svc):

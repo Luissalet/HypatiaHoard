@@ -8,7 +8,8 @@ from typing import Literal
 from pydantic import BaseModel
 
 from .. import bank
-from ..hoard_link import fam_open, family
+from ..hoard_link import fam_know, fam_open, family
+from ..mopple_shadow import scope_of
 from . import bookmarks, sources, worker
 from .schema import row
 
@@ -137,6 +138,9 @@ def get(services, report_id: str) -> dict:
         report = {**report, "sent": list(sent.values())}
     if active_cards:
         report = {**report, "reviewCards": active_cards}
+    publication = services.store.kv_get(f"studyEvidencePublication:{report_id}")
+    if publication:
+        report = {**report, "publication": publication}
     return _with_report_ref(report)
 
 
@@ -175,6 +179,21 @@ def listing(services) -> dict:
     return {"reports": sorted(entries.values(), key=lambda entry: (entry["createdAt"], entry["id"]), reverse=True)}
 
 
+def _report_text(report: dict) -> str:
+    blocks = [f"# {report['title']}"]
+    if report["claim"]:
+        blocks.append(report["claim"])
+    blocks.extend("\n\n".join(filter(None, [
+        passage.get("title"), passage["excerpt"], passage.get("note"), _address(passage["source"]),
+        f"Revision: {passage['source']['revision']}",
+    ])) for passage in report["passages"])
+    if report["questions"]:
+        blocks.append("\n".join(f"- {question}" for question in report["questions"]))
+    if report["context"]:
+        blocks.append(_address(report["context"]["origin"]))
+    return "\n\n".join(blocks) + "\n"
+
+
 def _save(services, subject: dict, title: str, claim: str, questions: list[str], passages: list[dict],
           context: dict | None = None) -> dict:
     title = " ".join(title.split())
@@ -188,18 +207,7 @@ def _save(services, subject: dict, title: str, claim: str, questions: list[str],
     existing = services.store.kv_get(key)
     if existing:
         return existing
-    blocks = [f"# {title}"]
-    if fields["claim"]:
-        blocks.append(fields["claim"])
-    blocks.extend("\n\n".join(filter(None, [
-        passage.get("title"), passage["excerpt"], passage.get("note"), _address(passage["source"]),
-        f"Revision: {passage['source']['revision']}",
-    ])) for passage in passages)
-    if fields["questions"]:
-        blocks.append("\n".join(f"- {question}" for question in fields["questions"]))
-    if context:
-        blocks.append(_address(context["origin"]))
-    source, _ = sources.save_markdown(services, subject["id"], f"evidence-{report_id}.md", title, "\n\n".join(blocks) + "\n")
+    source, _ = sources.save_markdown(services, subject["id"], f"evidence-{report_id}.md", title, _report_text(fields))
     report = {**fields, "id": report_id, "subjectName": subject["name"], "sourceId": source["id"],
               "reference": {"uri": _uri("document", source["id"]), "revision": source["sha256"]},
               "createdAt": services.now_iso()}
@@ -274,6 +282,31 @@ def import_passages(services, args: EvidenceImportArgs) -> dict:
             services.store.kv_set(key, {"digest": digest, "reply": reply})
     _indexed(services, report)
     return reply
+
+
+def publish(services, args: EvidenceGetArgs) -> dict:
+    report = get(services, args.id)
+    previous = report.get("publication")
+    if previous and previous["status"] == "published":
+        return previous
+    ref = report["reportRef"]
+    context = report["context"] or {}
+    record = {
+        "uri": ref["uri"], "kind": "citation", "title": report["title"], "text": _report_text(report),
+        "scope": context.get("scope") or scope_of(report["subjectId"]), "by_app": "hypatia",
+        "meta": {"studyKind": "evidence", "revision": ref["revision"]},
+    }
+    outcome = fam_know.remember(record, idempotency_key=f"hypatia-evidence-{_digest(record)}", timeout_s=6)
+    status = "published" if outcome.get("ok") else "pending" if outcome.get("queued") else "unavailable"
+    publication = {**ref, "status": status}
+    key = f"studyEvidencePublication:{args.id}"
+    with services.db.tx():
+        saved = services.store.kv_get(key)
+        if saved and saved["status"] == "published":
+            return saved
+        if status != "unavailable":
+            services.store.kv_set(key, publication)
+    return publication
 
 
 def _save_remote_reply(services, report_id: str, app: str, request_id: str, response: dict) -> dict:
