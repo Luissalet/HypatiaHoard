@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from ..notebook import ask as ask_mod
-from ..notebook import chats, retrieval, sources, studio, tutor, worker
+from ..notebook import chats, locate as locate_mod, retrieval, sources, studio, tutor, worker
 from ..notebook.schema import row
 
 router = APIRouter()
@@ -247,3 +247,12 @@ def chat_delete(request: Request, chat_id: str):
     if not chats.delete_chat(_svc(request), chat_id):
         raise HTTPException(404, "Chat no encontrado")
     return {"deleted": True}
+
+
+# ---------------------------------------------------------------- open by URI
+
+@router.get("/api/notebook/locate")
+def locate(request: Request, kind: str = Query(..., min_length=1, max_length=20),
+           id: str = Query(..., min_length=1, max_length=200), chunk: Optional[int] = Query(None, ge=0)):
+    """Subject (server id) and place of a source (with its passage), a citation or a question: read only."""
+    return _run(locate_mod.locate, _svc(request), kind, id, chunk)

@@ -36,6 +36,14 @@ export function NotebookPage() {
 
   const initialTab = searchParams.get('tab') as TabId | null;
   const [tab, setTabState] = useState<TabId>(initialTab && TAB_IDS.includes(initialTab) ? initialTab : 'chat');
+  // Opened from an address (Open by URI): the item to select, read once when the page opens.
+  const [focus] = useState(() => ({
+    source: searchParams.get('source'),
+    chunk: searchParams.get('chunk'),
+    chat: searchParams.get('chat'),
+    message: searchParams.get('message'),
+    item: searchParams.get('item'),
+  }));
   const setTab = (id: TabId) => {
     setTabState(id);
     setSearchParams(id === 'chat' ? {} : { tab: id }, { replace: true });
@@ -174,12 +182,12 @@ export function NotebookPage() {
         <main className="flex-1 flex flex-col max-w-5xl mx-auto w-full px-4 sm:px-6 py-4 sm:py-6 gap-4">
           {/* Sources stays mounted so its indexing poll and counter keep working */}
           <div className={tab === 'sources' ? '' : 'hidden'}>
-            <SourcesPanel onSources={setSources} />
+            <SourcesPanel onSources={setSources} focusSource={focus.source} focusChunk={focus.chunk} />
           </div>
-          {tab === 'chat' && <ChatPanel key="chat" mode="sources" />}
-          {tab === 'studio' && <StudioPanel />}
+          {tab === 'chat' && <ChatPanel key="chat" mode="sources" focusChat={focus.chat} focusMessage={focus.message} />}
+          {tab === 'studio' && <StudioPanel focusItem={focus.item} />}
           {tab === 'lessons' && <LessonsPanel />}
-          {tab === 'tutor' && <ChatPanel key="tutor" mode="tutor" />}
+          {tab === 'tutor' && <ChatPanel key="tutor" mode="tutor" focusChat={focus.chat} focusMessage={focus.message} />}
         </main>
 
         {popover && (

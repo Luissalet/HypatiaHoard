@@ -20,6 +20,7 @@ import { CitationList } from './CitationChip';
 type Mode = 'sources' | 'tutor';
 
 interface UiMessage {
+  id?: number;
   role: 'user' | 'assistant';
   content: string | null;
   citations: Citation[];
@@ -31,6 +32,9 @@ interface UiMessage {
 
 interface ChatPanelProps {
   mode: Mode;
+  /** Opened from an address (Open by URI): the conversation to open and the message to show. */
+  focusChat?: string | null;
+  focusMessage?: string | null;
 }
 
 const COPY: Record<Mode, { placeholder: string; empty: string; emptyHint: string; starter?: string }> = {
@@ -51,7 +55,7 @@ function weakLabel(w: Record<string, unknown>): string {
   return String(w.prompt ?? w.text ?? w.title ?? w.id ?? '').slice(0, 140);
 }
 
-export function ChatPanel({ mode }: ChatPanelProps) {
+export function ChatPanel({ mode, focusChat, focusMessage }: ChatPanelProps) {
   const { serverSubjectId, topics, caps, serverTopicId } = useNotebook();
   const copy = COPY[mode];
 
@@ -63,6 +67,9 @@ export function ChatPanel({ mode }: ChatPanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
+  // Open by URI: the message to bring into view once its conversation is open (instead of the end).
+  const focusTarget = useRef<string | null>(focusChat && focusMessage ? focusMessage : null);
+  const [highlight, setHighlight] = useState<number | null>(null);
 
   const loadChats = useCallback(async () => {
     try {
@@ -74,6 +81,15 @@ export function ChatPanel({ mode }: ChatPanelProps) {
   useEffect(() => { void loadChats(); }, [loadChats]);
 
   useEffect(() => {
+    if (focusTarget.current) {
+      const wanted = focusTarget.current;
+      const el = document.querySelector(`[data-message-id="${CSS.escape(wanted)}"]`);
+      if (!el) return;
+      focusTarget.current = null;
+      setHighlight(Number(wanted));
+      el.scrollIntoView?.({ block: 'center' });
+      return;
+    }
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, sending]);
 
@@ -90,6 +106,7 @@ export function ChatPanel({ mode }: ChatPanelProps) {
       const { messages: msgs } = await getChat(id);
       setChatId(id);
       setMessages(msgs.map((m) => ({
+        id: m.id,
         role: m.role === 'user' ? 'user' : 'assistant',
         content: m.content,
         citations: m.citations,
@@ -98,6 +115,15 @@ export function ChatPanel({ mode }: ChatPanelProps) {
       setError(e instanceof Error ? e.message : String(e));
     }
   };
+
+  // Open by URI: open the conversation of the address once.
+  const focusOpened = useRef(false);
+  useEffect(() => {
+    if (!focusChat || focusOpened.current) return;
+    focusOpened.current = true;
+    void openChat(focusChat);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusChat]);
 
   const removeChat = async () => {
     if (!chatId || !confirm('¿Borrar esta conversación?')) return;
@@ -210,11 +236,12 @@ export function ChatPanel({ mode }: ChatPanelProps) {
 
         {messages.map((m, i) =>
           m.role === 'user' ? (
-            <div key={i} className="self-end max-w-[85%] bg-amber-500/10 border border-amber-500/25 rounded-2xl rounded-br-md px-4 py-2.5">
+            <div key={i} data-message-id={m.id} className={`self-end max-w-[85%] bg-amber-500/10 border rounded-2xl rounded-br-md px-4 py-2.5 ${m.id !== undefined && m.id === highlight ? 'border-amber-400 ring-2 ring-amber-400/60' : 'border-amber-500/25'}`}>
               <p className="text-sm text-ink-100 whitespace-pre-wrap break-words">{m.content}</p>
             </div>
           ) : (
-            <div key={i} className="self-start w-full sm:max-w-[92%] bg-ink-800 border border-ink-700 rounded-2xl rounded-bl-md px-4 py-3">
+            <div key={i} data-message-id={m.id} aria-current={m.id !== undefined && m.id === highlight ? 'true' : undefined}
+              className={`self-start w-full sm:max-w-[92%] bg-ink-800 border rounded-2xl rounded-bl-md px-4 py-3 ${m.id !== undefined && m.id === highlight ? 'border-amber-400 ring-2 ring-amber-400/60' : 'border-ink-700'}`}>
               {m.content ? (
                 <>
                   <CitedMarkdown content={m.content} citations={m.citations} />

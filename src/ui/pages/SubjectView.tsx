@@ -360,6 +360,16 @@ export function SubjectView() {
   const [pageModal, setPageModal] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   const [previewQuestion, setPreviewQuestion] = useState<Question | null>(null);
+  // Open by URI: ?question=<id> opens that question's preview once the bank has it (once per visit).
+  const focusQuestion = searchParams.get('question');
+  const [focusQuestionDone, setFocusQuestionDone] = useState(false);
+  useEffect(() => {
+    if (!focusQuestion || focusQuestionDone) return;
+    const q = questions.find((x) => x.id === focusQuestion && x.subjectId === subjectId);
+    if (!q) return;
+    setFocusQuestionDone(true);
+    setPreviewQuestion(q);
+  }, [focusQuestion, focusQuestionDone, questions, subjectId]);
 
   // Lista combinada: resources/ estáticos + IndexedDB
   const [pdfList, setPdfList] = useState<string[]>([]);

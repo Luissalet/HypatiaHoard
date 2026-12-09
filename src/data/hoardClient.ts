@@ -299,6 +299,7 @@ export interface ChatSummary {
 }
 
 export interface ChatMessage {
+  id?: number;
   role: 'user' | 'assistant' | string;
   content: string;
   citations: Citation[];
@@ -326,6 +327,7 @@ export async function getChat(id: string): Promise<{ chat: ChatSummary; messages
   // The server nests messages inside `chat` ({chat: {..., messages}}); accept top level too.
   const rawMessages = asList(chatObj, 'messages').length ? asList(chatObj, 'messages') : asList(r, 'messages');
   const messages = rawMessages.map((m) => ({
+    id: pick<number>(m, 'id'),
     role: String(pick(m, 'role') ?? 'assistant'),
     content: String(pick(m, 'content', 'text') ?? ''),
     citations: normalizeCitations(pick(m, 'citations')),
@@ -471,4 +473,34 @@ export interface SyncState {
 export async function getSyncState(): Promise<SyncState> {
   const r = (await hoardJson('/sync/state')) as Obj;
   return { ...(r as object), rev: Number(r.rev ?? 0) } as SyncState;
+}
+
+// ─── Open by URI ──────────────────────────────────────────────────────────
+
+export type LocateKind = 'source' | 'citation' | 'question';
+
+export interface LocatedPassage {
+  chunk: number;
+  ord: number;
+  page?: number | null;
+  heading?: string | null;
+  text: string;
+}
+
+/** Where an item named by the central memory lives: its subject (server id) and its place. */
+export interface Located {
+  kind: LocateKind;
+  subjectId: string;
+  sourceId?: string;
+  title?: string;
+  passage?: LocatedPassage | null;
+  tab?: 'chat' | 'tutor' | 'studio';
+  chatId?: string;
+  messageId?: number;
+  itemId?: string;
+  questionId?: string;
+}
+
+export async function locateItem(kind: LocateKind, id: string, chunk?: number): Promise<Located> {
+  return (await hoardJson(`/notebook/locate${qs({ kind, id, chunk })}`)) as Located;
 }

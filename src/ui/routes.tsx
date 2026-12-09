@@ -32,6 +32,10 @@ const GradingBatchPage     = lazy(() => import('./pages/teacher/GradingBatchPage
 const NotebookPage         = import.meta.env.VITE_HOARD === '1'
   ? lazy(() => import('./pages/Notebook').then(m => ({ default: m.NotebookPage })))
   : null;
+// Abrir por URI: un elemento que nombra la memoria central (fuente, cita, pregunta) en su asignatura.
+const OpenItemPage         = import.meta.env.VITE_HOARD === '1'
+  ? lazy(() => import('./pages/OpenItem').then(m => ({ default: m.OpenItemPage })))
+  : null;
 // Repaso oral (pregunta leída, respuesta de viva voz): necesita el servidor local.
 const OralReviewPage       = import.meta.env.VITE_HOARD === '1'
   ? lazy(() => import('./pages/OralReview').then(m => ({ default: m.OralReviewPage })))
@@ -65,6 +69,9 @@ export function AppRouter() {
           <Route path="/subject/:subjectId/stats"              element={<StatsPage />} />
           {NotebookPage && (
             <Route path="/subject/:subjectId/notebook"         element={<NotebookPage />} />
+          )}
+          {OpenItemPage && (
+            <Route path="/open/:kind/:id"                      element={<OpenItemPage />} />
           )}
           <Route path="/subject/:subjectId/read/:topicId"      element={<ReadModePage />} />
           <Route path="/subject/:subjectId/listen/:topicId"    element={<PdfListenMode />} />

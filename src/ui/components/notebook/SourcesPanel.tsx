@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Badge, EmptyState } from '@/ui/components';
-import { listSources, uploadSource, rescanSources, deleteSource, type NotebookSource } from '@/data/hoardClient';
+import { listSources, uploadSource, rescanSources, deleteSource, locateItem, type LocatedPassage, type NotebookSource } from '@/data/hoardClient';
 import { uploadMissingPdfs, type PdfUploadProgress } from '@/data/hoardSync';
 import { useNotebook } from './NotebookContext';
 import { FamilyRelated } from './FamilyRelated';
@@ -43,10 +43,13 @@ function StatusBadge({ s }: { s: NotebookSource }) {
 interface SourcesPanelProps {
   /** Called when the source list changes (for other tabs' counters). */
   onSources?: (sources: NotebookSource[]) => void;
+  /** Opened from an address (Open by URI): the source to select and, with a chunk id, the passage to show. */
+  focusSource?: string | null;
+  focusChunk?: string | null;
 }
 
-export function SourcesPanel({ onSources }: SourcesPanelProps) {
-  const { subjectId, serverSubjectId, findLocalPdf } = useNotebook();
+export function SourcesPanel({ onSources, focusSource, focusChunk }: SourcesPanelProps) {
+  const { subjectId, serverSubjectId, findLocalPdf, openPdf } = useNotebook();
   const [sources, setSources] = useState<NotebookSource[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -55,6 +58,9 @@ export function SourcesPanel({ onSources }: SourcesPanelProps) {
   // The source whose «Relacionado en la familia» panel is open (one at a time).
   const [selected, setSelected] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Open by URI: the passage of the focused source (shown under it) and whether the focus was applied.
+  const [passage, setPassage] = useState<{ sourceId: string; data: LocatedPassage } | null>(null);
+  const focusApplied = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -95,6 +101,28 @@ export function SourcesPanel({ onSources }: SourcesPanelProps) {
       }
     })();
   }, [refresh, syncStoredPdfs, subjectId]);
+
+  // Open by URI: select the source once the list has it, fetch its passage and bring it into view.
+  useEffect(() => {
+    if (!focusSource || focusApplied.current || !sources) return;
+    focusApplied.current = true;
+    if (!sources.some((s) => s.id === focusSource)) {
+      setInfo('Esa fuente ya no está en el cuaderno de esta asignatura.');
+      return;
+    }
+    setSelected(focusSource);
+    const chunk = focusChunk && /^\d+$/.test(focusChunk) ? Number(focusChunk) : undefined;
+    if (chunk === undefined) return;
+    locateItem('source', focusSource, chunk)
+      .then((found) => { if (found.passage) setPassage({ sourceId: focusSource, data: found.passage }); })
+      .catch(() => { /* the source stays selected without its passage */ });
+  }, [focusSource, focusChunk, sources]);
+
+  useEffect(() => {
+    if (!selected || !focusSource || selected !== focusSource) return;
+    const target = document.getElementById(passage?.sourceId === selected ? `passage-${selected}` : `source-${selected}`);
+    target?.scrollIntoView?.({ block: 'center' });
+  }, [selected, passage, focusSource]);
 
   // Poll while something is still being indexed
   const pending = sources?.some((s) => s.status !== 'indexed' && s.status !== 'error') ?? false;
@@ -213,7 +241,8 @@ export function SourcesPanel({ onSources }: SourcesPanelProps) {
       {sources && sources.length > 0 && (
         <ul className="flex flex-col divide-y divide-ink-800 border border-ink-700 rounded-xl bg-ink-800/50 overflow-hidden">
           {sources.map((s) => (
-            <li key={s.id} className={`px-4 py-3 ${selected === s.id ? 'bg-ink-800/80' : ''}`}>
+            <li key={s.id} id={`source-${s.id}`} data-selected={selected === s.id ? 'true' : undefined}
+              className={`px-4 py-3 ${selected === s.id ? 'bg-ink-800/80' : ''}`}>
               <div className="flex items-start gap-3">
                 <div className="w-9 h-9 flex-shrink-0 rounded-lg bg-ink-900 border border-ink-700 flex items-center justify-center text-[10px] font-mono uppercase text-ink-400">
                   {(s.kind || s.filename.split('.').pop() || '').slice(0, 4)}
@@ -251,6 +280,22 @@ export function SourcesPanel({ onSources }: SourcesPanelProps) {
                   </svg>
                 </button>
               </div>
+              {selected === s.id && passage?.sourceId === s.id && (
+                <figure id={`passage-${s.id}`} className="mt-3 sm:ml-12 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2">
+                  <figcaption className="flex flex-wrap items-center gap-x-2 text-[11px] text-amber-300 mb-1">
+                    <span>Pasaje{passage.data.page ? ` · pág. ${passage.data.page}` : ''}{passage.data.heading ? ` · ${passage.data.heading}` : ''}</span>
+                    {passage.data.page && findLocalPdf(s.filename) ? (
+                      <button type="button" className="underline hover:text-amber-200"
+                        onClick={() => openPdf(findLocalPdf(s.filename) as string, passage.data.page ?? 1)}>
+                        Ver la página
+                      </button>
+                    ) : null}
+                  </figcaption>
+                  <blockquote className="text-sm text-ink-100 whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
+                    <mark className="bg-transparent text-inherit">{passage.data.text}</mark>
+                  </blockquote>
+                </figure>
+              )}
               {selected === s.id && (
                 <div className="mt-3 sm:pl-12">
                   <FamilyRelated sourceId={s.id} title={s.title || s.filename.replace(/\.[^.]+$/, '')} />

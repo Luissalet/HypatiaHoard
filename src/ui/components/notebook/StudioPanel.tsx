@@ -19,10 +19,15 @@ function sortItems(items: StudioItem[]): StudioItem[] {
   return [...items].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
 }
 
-export function StudioPanel() {
+interface StudioPanelProps {
+  /** Opened from an address (Open by URI): the generated item to show. */
+  focusItem?: string | null;
+}
+
+export function StudioPanel({ focusItem }: StudioPanelProps = {}) {
   const { serverSubjectId, topics, caps, serverTopicId } = useNotebook();
   const [items, setItems] = useState<StudioItem[] | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(focusItem ?? null);
   const [topicId, setTopicId] = useState('');
   const [instructions, setInstructions] = useState('');
   const [showInstructions, setShowInstructions] = useState(false);
@@ -59,7 +64,8 @@ export function StudioPanel() {
         if (cancelled) return;
         const sorted = sortItems(list);
         setItems(sorted);
-        setSelectedId((cur) => cur ?? sorted.find((x) => x.status === 'done')?.id ?? sorted[0]?.id ?? null);
+        setSelectedId((cur) => (cur && sorted.some((x) => x.id === cur) ? cur : null)
+          ?? sorted.find((x) => x.status === 'done')?.id ?? sorted[0]?.id ?? null);
         list.filter((x) => x.status === 'queued' || x.status === 'running').forEach((x) => follow(x.id));
       })
       .catch((e) => { if (!cancelled) { setItems([]); setError(e instanceof Error ? e.message : String(e)); } });
