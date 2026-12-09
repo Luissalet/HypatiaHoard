@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from .. import bank
+from .. import bank, study
 from ..hoard_link import fam_know, fam_open, family
 from ..mopple_shadow import scope_of
 from . import bookmarks, sources, worker
@@ -176,6 +176,13 @@ def add_review_card(services, args: EvidenceReviewArgs) -> dict:
         cards[index] = question["id"]
         services.store.kv_set(key, cards)
     return {"questionId": question["id"], "existing": existing}
+
+
+def start_review(services, args: EvidenceGetArgs) -> dict:
+    report = get(services, args.id)
+    cards = report.get("reviewCards", {})
+    ordered = [cards[str(index)] for index in range(len(report["questions"])) if str(index) in cards]
+    return study.start_selection(services, ordered)
 
 
 def listing(services) -> dict:

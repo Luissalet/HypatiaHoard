@@ -338,6 +338,12 @@ NOTEBOOK_TOOLS: list[Tool] = [
         evidence.EvidenceGetArgs, ann(False, False, True), evidence.publish,
     ),
     Tool(
+        "study_evidence_start_review",
+        "Start an ordinary practice session with the saved cards of an evidence report in question order.\n"
+        "Sinónimos: practicar informe de evidencias, repasar tarjetas del informe, practice evidence report.",
+        evidence.EvidenceGetArgs, ann(False, False, False), evidence.start_review,
+    ),
+    Tool(
         "study_evidence_review_card",
         "Save a pending evidence question as a study card with a reference answer and a link back.\n"
         "Sinónimos: practicar preguntas del informe, tarjeta de evidencia, evidence review card.",

@@ -479,3 +479,20 @@ def test_publish_evidence_with_its_project_and_exact_passage_references(client, 
     record, _ = calls[0]
     assert record["scope"] == scope and record["meta"]["revision"] == published["revision"]
     assert {"The other lens needs checking.", origin["uri"] + "#page:8", "Revision: doc-r4"} <= set(record["text"].splitlines())
+
+
+def test_start_practice_for_evidence_cards_in_report_order(client):
+    svc = client.services
+    svc.store.kv_set("studyEvidence:prism-report", {
+        "id": "prism-report", "reference": {"revision": "doc-r4"},
+        "questions": ["Invented first question", "An unanswered question", "Invented last question"],
+    })
+    for ident in ("first-card", "last-card"):
+        svc.store.put("question", {"id": ident, "subjectId": "sub1"})
+    svc.store.kv_set("studyEvidenceReview:prism-report", {"2": "last-card", "1": "deleted-card", "0": "first-card"})
+    response = client.post("/api/notebook/library/evidence/prism-report/practice")
+    assert response.status_code == 200
+    session = response.json()["session"]
+    assert session["questionIds"] == ["first-card", "last-card"] and session["answers"] == []
+    second = call_tool(svc, "study_evidence_start_review", {"id": "prism-report"})["session"]
+    assert second["questionIds"] == session["questionIds"] and second["id"] != session["id"]

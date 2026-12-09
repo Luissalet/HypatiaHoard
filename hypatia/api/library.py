@@ -52,6 +52,14 @@ def publish_evidence(request: Request, report_id: str):
         raise HTTPException(404, str(error)) from error
 
 
+@router.post("/evidence/{report_id}/practice")
+def practise_evidence(request: Request, report_id: str):
+    try:
+        return evidence.start_review(services(request), evidence.EvidenceGetArgs(id=report_id))
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+
+
 @router.post("/evidence/{report_id}/review")
 def add_evidence_review(request: Request, report_id: str, body: evidence.EvidenceReviewBody):
     try:
