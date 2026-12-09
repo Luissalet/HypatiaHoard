@@ -15,7 +15,7 @@ EXPECTED_TOOLS = {"notebook_sources", "source_add", "notebook_search", "notebook
                   "notebook_passage_related", "notebook_citation_target", "notebook_practice_sets",
                   "notebook_practice_set_save", "notebook_practice_set_remove", "notebook_bookmarks_archive",
                   "study_evidence_create", "study_evidence_list", "study_evidence_get", "study_import_passages", "family_delivery_get",
-                  "study_evidence_send", "study_evidence_send_status", "study_evidence_review_card", "study_evidence_publish", "study_evidence_start_review"}
+                  "study_evidence_send", "study_evidence_send_status", "study_evidence_review_card", "study_evidence_publish", "study_evidence_start_review", "study_evidence_related"}
 
 
 def _questions(svc):
@@ -140,7 +140,7 @@ def test_tool_catalog_shape():
     ro = {t.name for t in NOTEBOOK_TOOLS if t.annotations["readOnlyHint"]}
     assert ro == {"notebook_sources", "notebook_search", "studio_get", "studio_list",
                   "notebook_bookmarks", "notebook_family_search", "notebook_passage_related", "notebook_citation_target",
-                  "notebook_practice_sets", "study_evidence_list", "study_evidence_get", "family_delivery_get"}
+                  "notebook_practice_sets", "study_evidence_list", "study_evidence_get", "family_delivery_get", "study_evidence_related"}
 
 
 def _tool(name):

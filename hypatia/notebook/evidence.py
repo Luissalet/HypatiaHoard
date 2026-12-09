@@ -8,9 +8,9 @@ from typing import Literal
 from pydantic import BaseModel
 
 from .. import bank, study
-from ..hoard_link import fam_know, fam_open, family
+from ..hoard_link import fam_know, fam_open, fam_related, family
 from ..mopple_shadow import scope_of
-from . import bookmarks, sources, worker
+from . import bookmarks, retrieval, sources, worker
 from .schema import row
 
 
@@ -293,6 +293,17 @@ def import_passages(services, args: EvidenceImportArgs) -> dict:
             services.store.kv_set(key, {"digest": digest, "reply": reply})
     _indexed(services, report)
     return reply
+
+
+def related(services, args: EvidenceGetArgs) -> dict:
+    report = get(services, args.id)
+    context = report["context"] or {}
+    text = " ".join([report["claim"], *(retrieval.snippet(item["excerpt"]) for item in report["passages"][:3])])
+    result = fam_related.related(
+        uri=report["reportRef"]["uri"], title=report["title"], text=text,
+        scope=context.get("scope") or {"sphere": "personal"}, exclude_app="hypatia", limit=6, timeout_s=3,
+    )
+    return {"available": result["ok"], "items": result.get("items") or []}
 
 
 def publish(services, args: EvidenceGetArgs) -> dict:

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { openFamilyAddress } from '@/data/familyOpen';
 import { hoardJson } from '@/data/hoardClient';
 import { Button } from '@/ui/components';
+import { EvidenceRelated } from './EvidenceRelated';
 import { EvidenceReview } from './EvidenceReview';
 import { EvidenceHandoff, type EvidenceReceipt } from './EvidenceHandoff';
 
@@ -28,6 +29,7 @@ interface Passage {
 }
 
 export interface EvidenceReport extends Summary {
+  subjectId: string;
   claim: string;
   questions: string[];
   passages: Passage[];
@@ -344,6 +346,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
               </ol>
             </section>
             <PublishEvidence key={`publish-${report.id}`} report={report} labels={labels} />
+            <EvidenceRelated key={`related-${report.id}`} report={report} english={english} />
             <EvidenceHandoff key={report.id} report={report} english={english} />
           </article>}
         </>

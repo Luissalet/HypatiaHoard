@@ -496,3 +496,30 @@ def test_start_practice_for_evidence_cards_in_report_order(client):
     assert session["questionIds"] == ["first-card", "last-card"] and session["answers"] == []
     second = call_tool(svc, "study_evidence_start_review", {"id": "prism-report"})["session"]
     assert second["questionIds"] == session["questionIds"] and second["id"] != session["id"]
+
+
+def test_find_family_material_from_evidence_scope(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    scope = {"sphere": "work", "project": "invented-optics"}
+    svc.store.kv_set("studyEvidence:prism-report", {
+        "id": "prism-report", "reference": {"revision": "doc-r4"}, "title": "Synthetic prisms",
+        "claim": "A prism splits one beam.", "context": {"scope": scope},
+        "passages": [{"excerpt": "A violet ray appears."}],
+    })
+    item = {"uri": "hoard://kafka/document/prism", "locator": "page:8", "title": "Synthetic rays",
+            "app": "kafka", "snippet": "The example shows two rays."}
+    calls = []
+
+    def memory(**kwargs):
+        calls.append(kwargs)
+        return {"ok": True, "items": [item]}
+
+    monkeypatch.setattr(evidence.fam_related, "related", memory)
+    response = client.get("/api/notebook/library/evidence/prism-report/related")
+    assert response.status_code == 200 and response.json() == {"available": True, "items": [item]}
+    assert call_tool(svc, "study_evidence_related", {"id": "prism-report"}) == response.json()
+    assert calls[0] == calls[1] and calls[0]["scope"] == scope
+    assert calls[0]["uri"] == "hoard://hypatia/citation/evidence%3Aprism-report"
+    assert "A violet ray appears." in calls[0]["text"] and calls[0]["timeout_s"] == 3
