@@ -161,14 +161,18 @@ def add_review_card(services, args: EvidenceReviewArgs) -> dict:
         topic = bank.ensure_topic(services, subject["id"], None)
         label = report["title"].replace("[", "\\[").replace("]", "\\]")
         path = f"/#/?in=evidence&report={quote(report['id'], safe='')}"
+        link = f"[{label}]({path})"
         question, existing = bank.add_question(
             services, subject, topic, {
                 "type": "DESARROLLO",
                 "prompt": report["questions"][args.index],
                 "modelAnswer": args.answer.strip(),
-                "explanation": f"[{label}]({path})",
+                "explanation": link,
             }, origin="alumno", source_ref=report["reference"]["uri"],
         )
+        explanation = question.get("explanation") or ""
+        if existing and path not in explanation:
+            bank.update_question(services, question, {"explanation": "\n\n".join(filter(None, (explanation, link)))})
         cards[index] = question["id"]
         services.store.kv_set(key, cards)
     return {"questionId": question["id"], "existing": existing}

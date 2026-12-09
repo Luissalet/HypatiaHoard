@@ -432,6 +432,13 @@ def test_save_pending_evidence_question_as_a_review_card(client, monkeypatch):
         "questionId": question_id, "existing": True,
     }
     assert client.get(f"/api/notebook/library/evidence/{report['id']}").json()["reviewCards"] == {"0": question_id}
+    with svc.db.tx():
+        second = evidence._save(svc, svc.resolve_subject("sub1"), "A second invented study", "Another claim.",
+                                report["questions"], report["passages"])
+    repeated = call_tool(svc, "study_evidence_review_card", {**args, "id": second["id"]})
+    assert repeated == {"questionId": question_id, "existing": True}
+    explanation = svc.store.get("question", question_id)["explanation"]
+    assert report["id"] in explanation and second["id"] in explanation
 
 
 def test_evidence_address_is_distinct_from_the_indexed_source_and_available_for_saved_reports(client):
