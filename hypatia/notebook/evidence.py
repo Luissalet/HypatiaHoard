@@ -3,6 +3,7 @@
 import json
 from hashlib import sha256
 from urllib.parse import quote
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -23,6 +24,34 @@ class EvidenceRef(BaseModel):
 class EvidenceQuote(BaseModel):
     source: EvidenceRef
     excerpt: str
+
+
+class EvidenceScope(BaseModel):
+    sphere: str
+    project: str | None = None
+    world: str | None = None
+
+
+class EvidenceEnvelope(BaseModel):
+    v: Literal[1]
+    request_id: str
+    flow_id: str
+    origin: EvidenceRef
+    scope: EvidenceScope
+    project: EvidenceRef
+
+
+class EvidenceImportPayload(BaseModel):
+    passages: list[EvidenceQuote]
+    notebook: EvidenceRef
+
+
+class EvidenceImportArgs(EvidenceEnvelope):
+    payload: EvidenceImportPayload
+
+
+class DeliveryGetArgs(BaseModel):
+    request_id: str
 
 
 class EvidenceCreateArgs(BaseModel):
@@ -126,3 +155,49 @@ def create(services, args: EvidenceCreateArgs) -> dict:
         report = _save(services, subject, args.title, args.claim, args.questions, passages)
     _indexed(services, report)
     return report
+
+
+def _receipt_key(request_id: str) -> str:
+    return f"studyEvidenceDelivery:{_digest(request_id)}"
+
+
+def delivery_get(services, args: DeliveryGetArgs) -> dict:
+    receipt = services.store.kv_get(_receipt_key(args.request_id))
+    return receipt["reply"] if receipt else {"status": "missing", "request_id": args.request_id}
+
+
+def import_passages(services, args: EvidenceImportArgs) -> dict:
+    key = _receipt_key(args.request_id)
+    digest = _digest(args.model_dump(exclude_none=True))
+    with services.db.tx():
+        existing = services.store.kv_get(key)
+        if existing:
+            if existing["digest"] != digest:
+                return {"status": "failed", "request_id": args.request_id, "code": "request_mismatch", "retryable": False}
+            reply = existing["reply"]
+            report = get(services, reply["details"]["report_id"])
+        else:
+            target = fam_open.parse(args.payload.notebook.uri)
+            if not target or target["app"].lower() != "hypatia" or target["kind"] != "subject":
+                return {"status": "failed", "request_id": args.request_id, "code": "notebook_missing", "retryable": False}
+            subject = services.store.get("subject", target["id"])
+            if subject is None:
+                return {"status": "failed", "request_id": args.request_id, "code": "notebook_missing", "retryable": False}
+            if not args.payload.passages:
+                return {"status": "failed", "request_id": args.request_id, "code": "passages_missing", "retryable": False}
+            context = args.model_dump(exclude={"payload", "v"}, exclude_none=True)
+            origin = fam_open.parse(args.origin.uri)
+            label = origin["app"] if origin else args.origin.uri
+            passages = [value.model_dump(exclude_none=True) for value in args.payload.passages]
+            report = _save(services, subject, f"Evidence · {label}", "", [], passages, context)
+            reply = {
+                "status": "done",
+                "request_id": args.request_id,
+                "result": {"uri": _uri("subject", subject["id"]),
+                           "revision": subject.get("updatedAt") or subject.get("createdAt") or _digest(subject)},
+                "outputs": [report["reference"]],
+                "details": {"report_id": report["id"], "passages": len(passages)},
+            }
+            services.store.kv_set(key, {"digest": digest, "reply": reply})
+    _indexed(services, report)
+    return reply

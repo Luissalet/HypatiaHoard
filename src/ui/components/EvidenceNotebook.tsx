@@ -30,6 +30,7 @@ export interface EvidenceReport extends Summary {
   questions: string[];
   passages: Passage[];
   sourceId: string;
+  context: { origin: EvidenceRef } | null;
 }
 
 interface Bookmark {
@@ -52,7 +53,7 @@ const copy = {
     loading: 'Cargando evidencias…', failed: 'No se han podido cargar las evidencias.',
     saveError: 'No se ha podido guardar el informe.', retry: 'Reintentar', open: 'Ver pasaje',
     openError: 'No se ha podido abrir el pasaje.', source: 'Abrir como fuente', revision: 'Revisión',
-    citations: 'Pasajes citados',
+    citations: 'Pasajes citados', received: 'Recibido de',
   },
   en: {
     create: 'New report', cancel: 'Cancel', back: 'Back to evidence', save: 'Save report',
@@ -62,7 +63,7 @@ const copy = {
     loading: 'Loading evidence…', failed: 'Evidence could not be loaded.',
     saveError: 'The report could not be saved.', retry: 'Try again', open: 'Open passage',
     openError: 'The passage could not be opened.', source: 'Open as a source', revision: 'Revision',
-    citations: 'Cited passages',
+    citations: 'Cited passages', received: 'Received from',
   },
 };
 
@@ -257,6 +258,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
             <div className="break-words">
               <h2 className="text-lg font-medium text-ink-100">{report.title}</h2>
               <p>{report.subjectName}</p>
+              {report.context && <p className="text-xs">{labels.received} {report.context.origin.uri}</p>}
               <Link to={`/open/source/${encodeURIComponent(report.sourceId)}`}
                 className="inline-block py-2 text-amber-400 underline">{labels.source}</Link>
             </div>

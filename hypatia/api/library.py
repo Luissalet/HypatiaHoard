@@ -19,6 +19,16 @@ def list_evidence(request: Request):
     return evidence.listing(services(request))
 
 
+@router.post("/evidence/import")
+def import_evidence(request: Request, body: evidence.EvidenceImportArgs):
+    return evidence.import_passages(services(request), body)
+
+
+@router.get("/evidence/deliveries/{request_id}")
+def get_evidence_delivery(request: Request, request_id: str):
+    return evidence.delivery_get(services(request), evidence.DeliveryGetArgs(request_id=request_id))
+
+
 @router.get("/evidence/{report_id}")
 def get_evidence(request: Request, report_id: str):
     try:

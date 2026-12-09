@@ -332,6 +332,18 @@ def run_tutor_turn(services: Any, args: TutorTurnArgs) -> dict[str, Any]:
 
 NOTEBOOK_TOOLS: list[Tool] = [
     Tool(
+        "study_import_passages",
+        "Add ordered evidence quotes to an existing subject notebook and return its confirmed reference.\n"
+        "Sinónimos: recibir citas del exterior, importar pasajes de familia, import evidence quotes.",
+        evidence.EvidenceImportArgs, ann(False, False, True), evidence.import_passages,
+    ),
+    Tool(
+        "family_delivery_get",
+        "Read the receipt for an evidence delivery received by this app.\n"
+        "Sinónimos: recibo de una entrega, consultar envío de citas, evidence delivery receipt.",
+        evidence.DeliveryGetArgs, ann(True), evidence.delivery_get,
+    ),
+    Tool(
         "study_evidence_create",
         "Create an evidence report from saved passages, a claim and open questions.\n"
         "Sinónimos: cuaderno de evidencias, informe con pasajes y notas, evidence report.",

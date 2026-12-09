@@ -336,3 +336,28 @@ def test_save_an_evidence_report_from_an_annotated_passage(client, monkeypatch):
     assert client.get("/api/notebook/library/evidence/" + report["id"]).json() == report
     indexed = sources.index_source(svc, report["sourceId"], embed=False)
     assert indexed["status"] == "indexed"
+
+
+def test_receive_two_pages_and_replay_the_same_delivery(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    monkeypatch.setattr(evidence.worker, "submit_index", lambda *args: None)
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics", "updatedAt": "notebook-r3"})
+    origin = {"uri": "hoard://kafka/document/prism", "revision": "doc-r7"}
+    args = {"v": 1, "request_id": "prism-pages", "flow_id": "study-prism", "origin": origin,
+            "scope": {"sphere": "personal"}, "project": {"uri": "hoard://atlas/project/optics", "revision": "p1"},
+            "payload": {"notebook": {"uri": "hoard://hypatia/subject/sub1", "revision": "notebook-r2"},
+                        "passages": [{"source": {**origin, "locator": "page:2"}, "excerpt": "Two beams."},
+                                     {"source": {**origin, "locator": "page:9"}, "excerpt": "Nine bands."}]}}
+    receipt = client.post("/api/notebook/library/evidence/import", json=args).json()
+    assert receipt["status"] == "done" and receipt["result"] == {
+        "uri": "hoard://hypatia/subject/sub1", "revision": "notebook-r3",
+    }
+    assert call_tool(svc, "study_import_passages", args) == receipt
+    assert client.get("/api/notebook/library/evidence/deliveries/prism-pages").json() == receipt
+    assert call_tool(svc, "family_delivery_get", {"request_id": "prism-pages"}) == receipt
+    record = call_tool(svc, "study_evidence_get", {"id": receipt["details"]["report_id"]})
+    assert record["passages"] == args["payload"]["passages"] and record["reference"] == receipt["outputs"][0]
+    assert record["context"]["origin"] == origin
+    assert len(evidence.listing(svc)["reports"]) == 1

@@ -40,7 +40,7 @@ Selecciona preguntas en el buscador del inicio para practicar con una o varias a
 
 ### Cuaderno sobre tus fuentes
 
-En **Evidencias**, prepara un informe con una afirmación, preguntas pendientes y pasajes guardados con sus notas y enlaces.
+En **Evidencias**, prepara un informe con una afirmación, preguntas pendientes y pasajes guardados con sus notas y enlaces. Los pasajes recibidos aparecen con su página o fragmento y la revisión de origen.
 
 En **Guardados**, archiva pasajes y sus notas en un documento de la familia con enlaces a los originales.
 
