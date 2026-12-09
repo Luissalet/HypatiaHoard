@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 from pydantic import BaseModel, Field
 
-from .. import bank
+from .. import bank, study
 from ..hoard_link import waiting
 from ..tooling import Tool, ann
 from . import ask as ask_mod
@@ -20,6 +20,10 @@ StudioKind = Literal["study_guide", "briefing", "faq", "glossary", "timeline", "
 
 SUBJECT_DESC = "Subject (asignatura) id, name or slug."
 TOPIC_DESC = "Optional topic (tema): id, title, or number like '3' / 'tema 3'."
+
+
+class PracticeSelectionArgs(BaseModel):
+    question_ids: list[str] = Field(..., description="Question ids in the order to practise.")
 
 
 class NotebookSourcesArgs(BaseModel):
@@ -123,6 +127,10 @@ class TutorTurnArgs(BaseModel):
 
 
 # ---------------------------------------------------------------- runners
+
+def run_practice_selection(services: Any, args: PracticeSelectionArgs) -> dict[str, Any]:
+    return study.start_selection(services, args.question_ids)
+
 
 def run_notebook_sources(services: Any, args: NotebookSourcesArgs) -> dict[str, Any]:
     subject = services.resolve_subject(args.subject)
@@ -278,6 +286,13 @@ def run_tutor_turn(services: Any, args: TutorTurnArgs) -> dict[str, Any]:
 
 
 NOTEBOOK_TOOLS: list[Tool] = [
+    Tool(
+        "notebook_practice_selection",
+        "Start an ordinary practice session from specific questions across subjects.\n"
+        "Pass question ids in study order. Returns a saved session, without the answers to the questions.\n"
+        "Sinónimos: practicar selección, repasar preguntas elegidas, practise selected questions.",
+        PracticeSelectionArgs, ann(False, False, False), run_practice_selection,
+    ),
     Tool(
         "notebook_sources",
         "List a subject's notebook sources and index status (fuentes del cuaderno, PDFs, apuntes indexados).\n"

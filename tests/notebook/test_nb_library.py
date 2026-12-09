@@ -201,3 +201,22 @@ def test_archive_study_material_with_a_link_back(client, monkeypatch):
     assert not second["created"] and first.json()["uri"] == second["uri"] == "hoard://kafka/document/d_qa_guide"
     assert calls[0] == calls[1]
     assert calls[0]["text"].endswith("hoard://hypatia/citation/studio%3Aqa-guide")
+
+
+def test_start_practice_for_the_selected_questions(client):
+    svc = client.services
+    for subject_id, question_id in (("sub1", "prism-a"), ("sub2", "prism-b")):
+        svc.store.put("subject", {"id": subject_id, "name": f"Invented optics {subject_id}"})
+        svc.store.put("question", {
+            "id": question_id, "subjectId": subject_id, "type": "DESARROLLO",
+            "prompt": "What does this fictitious prism do?", "modelAnswer": "Private review answer",
+        })
+    args = {"question_ids": ["prism-b", "missing", "prism-a", "prism-b"]}
+    response = client.post("/api/study/selection", json=args)
+    assert response.status_code == 200 and response.json()["skipped"] == ["missing"]
+    session = response.json()["session"]
+    assert session["questionIds"] == ["prism-b", "prism-a"]
+    assert session["subjectIds"] == ["sub2", "sub1"] and session["answers"] == []
+    assert svc.store.get("session", session["id"]) == session
+    assert "modelAnswer" not in response.text
+    assert call_tool(svc, "notebook_practice_selection", args)["session"]["questionIds"] == session["questionIds"]

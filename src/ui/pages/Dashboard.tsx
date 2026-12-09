@@ -14,6 +14,7 @@ import { deliverableRepo } from '@/data/deliverableRepo';
 import type { Deliverable } from '@/domain/models';
 import { useTheme } from '@/ui/context/ThemeContext';
 import { useHoardMode } from '@/data/hoardMode';
+import { hoardJson } from '@/data/hoardClient';
 import { useRole } from '@/data/role';
 import { RoleSwitch } from '@/ui/components/RoleSwitch';
 import { LibrarySearch } from '@/ui/components/LibrarySearch';
@@ -79,6 +80,43 @@ export function Dashboard() {
   }>>([]);
   const [globalSearching, setGlobalSearching] = useState(false);
   const [globalSearchError, setGlobalSearchError] = useState(false);
+  const [selectedQuestions, setSelectedQuestions] = useState<string[]>([]);
+  const [startingSelection, setStartingSelection] = useState(false);
+  const [selectionError, setSelectionError] = useState(false);
+  const [pendingSession, setPendingSession] = useState<string>();
+
+  async function practiseSelection() {
+    setStartingSelection(true);
+    setSelectionError(false);
+    try {
+      const { syncNow, serverIdFor, localIdsFor } = await import('@/data/hoardSync');
+      let id = pendingSession;
+      if (!id) {
+        await syncNow();
+        const { session } = await hoardJson<{ session: { id: string } }>('/study/selection', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question_ids: selectedQuestions.map((question) => serverIdFor('question', question)) }),
+        });
+        id = session.id;
+        setPendingSession(id);
+      }
+      await syncNow();
+      for (const localId of [...localIdsFor('session', id), id]) {
+        if (await db.sessions.get(localId)) {
+          setPendingSession(undefined);
+          setSelectedQuestions([]);
+          navigate(`/practice/${encodeURIComponent(localId)}`);
+          return;
+        }
+      }
+      setSelectionError(true);
+    } catch {
+      setSelectionError(true);
+    } finally {
+      setStartingSelection(false);
+    }
+  }
 
   const [externalLinks, setExternalLinks] = useState<ExternalLink[]>([]);
 
@@ -741,6 +779,22 @@ export function Dashboard() {
                         className="absolute right-0 top-0 h-full px-3 text-xs text-ink-400 hover:text-ink-100">✕</button>
                     )}
                   </div>
+                  {hoard && !searchPassages && !searchFamily && (selectedQuestions.length > 0 || pendingSession) && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <Button size="sm" onClick={() => void practiseSelection()} loading={startingSelection}>
+                        {pendingSession ? (english ? 'Open practice' : 'Abrir práctica')
+                          : `${english ? 'Practise selection' : 'Practicar selección'} (${selectedQuestions.length})`}
+                      </Button>
+                      <Button size="sm" variant="ghost" disabled={startingSelection}
+                        onClick={() => { setSelectedQuestions([]); setPendingSession(undefined); setSelectionError(false); }}>
+                        {english ? 'Clear selection' : 'Vaciar selección'}
+                      </Button>
+                      {selectionError && <p role="alert" className="w-full text-sm text-ink-300">
+                        {english ? 'The practice session could not be opened. Try again.'
+                          : 'No se ha podido abrir la práctica. Vuelve a intentarlo.'}
+                      </p>}
+                    </div>
+                  )}
                   {!searchPassages && !searchFamily && globalSearch.trim() && (
                     <div className="mt-1 rounded-xl border border-ink-700 bg-ink-800" aria-busy={globalSearching}>
                       {globalSearching ? (
@@ -756,9 +810,21 @@ export function Dashboard() {
                       ) : (
                         <ul className="divide-y divide-ink-700">
                           {globalSearchResults.map((result) => (
-                            <li key={result.questionId}>
+                            <li key={result.questionId} className="flex items-start">
+                              {hoard && (
+                                <input type="checkbox" className="ml-3 mt-4 size-4 shrink-0 accent-amber-500"
+                                  aria-label={`${english ? 'Select' : 'Seleccionar'} ${result.prompt}`}
+                                  checked={selectedQuestions.includes(result.questionId)}
+                                  disabled={startingSelection || !!pendingSession}
+                                  onChange={(event) => {
+                                    const checked = event.target.checked;
+                                    setSelectedQuestions((previous) => checked
+                                      ? [...previous, result.questionId] : previous.filter((id) => id !== result.questionId));
+                                  }}
+                                />
+                              )}
                               <Link to={`/subject/${encodeURIComponent(result.subjectId)}?tab=questions&question=${encodeURIComponent(result.questionId)}`}
-                                className="block rounded-md px-4 py-3 hover:bg-ink-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500">
+                                className="min-w-0 flex-1 rounded-md px-4 py-3 hover:bg-ink-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500">
                                 <p className="break-words text-sm text-ink-100">{result.prompt}</p>
                                 <p className="mt-0.5 break-words text-xs text-ink-300">
                                   {[result.subjectName, result.topicName, result.type].filter(Boolean).join(' · ')}

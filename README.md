@@ -36,6 +36,8 @@ Install subject packages from the Marketplace or from a file. Local study record
 ### Study plan
 - A day-by-day plan until the exam: scheduled reviews, new cards spread by topic, a weekly timed mock and one before the exam, weighted to weak topics, and a final review. Set the exam date, daily minutes, rest days and mock size; overloaded days are flagged. No model is involved.
 
+Select questions in the home search to start a practice session across subjects.
+
 ### Notebook over your sources
 - Choose **Passages** in the home search to find text across the indexed library. Filter by subject and open the matching passage directly.
 - Create a practice card from a passage. The card keeps a link to the source and uses the selected passage as its answer when you leave the answer blank.

@@ -139,6 +139,28 @@ def weak_topics(services, subject_id: str) -> list[dict]:
     return rows
 
 
+def start_selection(services, question_ids: list[str]) -> dict:
+    """Start an ordinary practice session in the order the questions were chosen."""
+    questions = []
+    skipped = []
+    with services.db.tx():
+        for question_id in dict.fromkeys(question_ids):
+            question = services.store.get("question", question_id)
+            if question and question.get("subjectId"):
+                questions.append(question)
+            else:
+                skipped.append(question_id)
+        if not questions:
+            raise LookupError("None of the selected questions are available.")
+        subjects = list(dict.fromkeys(q["subjectId"] for q in questions))
+        session = {
+            "id": bank.new_id(), "subjectId": subjects[0], "subjectIds": subjects, "mode": "all",
+            "questionIds": [q["id"] for q in questions], "answers": [], "createdAt": services.now_iso(),
+        }
+        services.store.put("session", session)
+    return {"session": session, "skipped": skipped}
+
+
 # ---------- mock exam ----------
 
 def _priority(q: dict, today: str) -> tuple:

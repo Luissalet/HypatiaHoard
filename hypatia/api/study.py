@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 
 from .. import agent_tools as tools
 from .. import oral
+from ..notebook import tools as notebook_tools
 from .deps import services
 
 router = APIRouter(prefix="/api/study")
@@ -35,6 +36,11 @@ def study_plan(request: Request, body: tools.StudyPlanArgs):
 @router.post("/plan/clear")
 def study_plan_clear(request: Request, body: tools.StudyPlanClearArgs):
     return _run(tools.run_study_plan_clear, request, body)
+
+
+@router.post("/selection")
+def start_selection(request: Request, body: notebook_tools.PracticeSelectionArgs):
+    return _run(notebook_tools.run_practice_selection, request, body)
 
 
 @router.post("/due")

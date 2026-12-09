@@ -36,6 +36,8 @@ Instala paquetes de asignaturas desde el Marketplace o desde un archivo. Los reg
 ### Plan de estudio
 - Un plan día a día hasta el examen: repasos programados, tarjetas nuevas repartidas por temas, un simulacro cronometrado semanal y otro antes del examen, ponderados hacia los temas débiles, y un repaso final. Fija la fecha del examen, los minutos diarios, los días de descanso y el tamaño del simulacro; los días sobrecargados se marcan. No interviene ningún modelo.
 
+Selecciona preguntas en el buscador del inicio para practicar con una o varias asignaturas.
+
 ### Cuaderno sobre tus fuentes
 - Elige **Pasajes** en el buscador del inicio para encontrar texto en toda la biblioteca indexada. Filtra por asignatura y abre directamente el fragmento encontrado.
 - Crea una tarjeta de repaso desde un pasaje. La tarjeta conserva un enlace a la fuente y toma el texto del pasaje como respuesta si dejas el campo en blanco.
