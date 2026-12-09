@@ -36,6 +36,18 @@ def _no_siblings(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _fresh_query_embedding(monkeypatch):
+    """Search-query embedding state is per process: every test starts with no provider at rest and an empty
+    cache, and (like HOARD_HUB_URL above) with no hub, answered at once instead of after the connect timeout."""
+    from hypatia.notebook import query_embed
+
+    query_embed.reset()
+    monkeypatch.setattr(query_embed, "_owner_state", lambda owner: "hub_down")
+    yield
+    query_embed.reset()
+
+
+@pytest.fixture(autouse=True)
 def _fresh_status_cache():
     ai.reset_status_cache()
     yield

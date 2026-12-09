@@ -114,6 +114,15 @@ def embed(services: Any, batches: list[list[str]], *, kind: str = "document") ->
         raise _wrap("embeddings", exc) from exc
 
 
+def embed_query(services: Any, text: str, *, model: Optional[str] = None) -> tuple[Optional[str], list[float]]:
+    """(model, vector) of one search query. ``model`` is the model of the stored vectors. The family memory, the
+    family embedder and this app's Link are tried in that order; one that is not there rests for a minute, and
+    vectors are cached (see query_embed.py). Raises NoModel. Documents still go through :func:`embed`."""
+    from . import query_embed
+
+    return query_embed.embed_query(services, text, want=model)
+
+
 def embedding_model(services: Any) -> Optional[str]:
     """The model the next `embed` call would use (None when nothing embeds). Cheap: no text is embedded."""
     status = fam_embed.status(timeout_s=5.0)

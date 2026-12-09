@@ -16,7 +16,17 @@ router = APIRouter(prefix="/api")
 def health(request: Request):
     return {"service": "hypatia-hoard", "version": __version__,
             "dataDirConfigured": request.app.state.config.data_dir_configured, "hoard_link": family.health_block(),
-            "knowledgeBackend": mopple_shadow.status(request.app.state.config)}
+            "knowledgeBackend": mopple_shadow.status(request.app.state.config), "queryEmbedding": _query_embedding()}
+
+
+def _query_embedding():
+    """Who embeds search queries now: each provider's state, its last error and next retry, and the cache."""
+    try:
+        from ..notebook import query_embed
+
+        return query_embed.status()
+    except Exception as error:  # noqa: BLE001 - health never fails
+        return {"error": type(error).__name__}
 
 
 @router.get("/status")

@@ -20,6 +20,7 @@ class FakeHub:
                           {"kind": "page", "number": 2, "title": "", "text": "Segunda página leída por reconocimiento óptico."}]
         self.down: set[str] = set()   # owners that do not answer
         self.fail: dict[str, str] = {}  # tool -> error text
+        self.embedders: dict[str, str] = {"borges": model}  # apps with the embed_* tools -> their model
 
     def __call__(self, app, tool, arguments=None, **kwargs):
         args = dict(arguments or {})
@@ -28,13 +29,16 @@ class FakeHub:
             return {"ok": False, "app": app, "tool": tool, "status": None, "error": f"{app} unreachable", "contract": 1}
         if tool in self.fail:
             return {"ok": False, "app": app, "tool": tool, "status": 400, "error": self.fail[tool], "contract": 1}
+        if tool.startswith("embed_") and app not in self.embedders:
+            return {"ok": False, "app": app, "tool": tool, "status": 404, "error": f"unknown tool {tool}", "contract": 1}
+        model = self.embedders.get(app, self.model)
         if tool == "embed_status":
-            return {"ok": True, "status": 200, "contract": 1, "result": {"backend": "fake", "model": self.model, "dim": self.dim,
+            return {"ok": True, "status": 200, "contract": 1, "result": {"backend": "fake", "model": model, "dim": self.dim,
                                                                          "state": "ready", "ready": True}}
         if tool == "embed_texts":
             vecs = [fake_vector(t, self.dim) for t in args["texts"]]
             return {"ok": True, "status": 200, "contract": 1,
-                    "result": {"model": self.model, "dim": self.dim, "vectors": vecs, "normalized": True}}
+                    "result": {"model": model, "dim": self.dim, "vectors": vecs, "normalized": True}}
         if tool == "doc_extract":
             return {"ok": True, "status": 200, "contract": 1,
                     "result": {"kind": "pdf", "title": "", "text": "", "units": self.ocr_units, "needs_ocr": False,
@@ -44,8 +48,11 @@ class FakeHub:
 
 @pytest.fixture
 def hub(monkeypatch):
+    from hypatia.notebook import query_embed
+
     h = FakeHub()
     monkeypatch.setattr(family, "call", h)
+    monkeypatch.setattr(query_embed, "_owner_state", lambda owner: "down" if owner in h.down else "running")
     return h
 
 
@@ -112,7 +119,7 @@ def test_vector_search_scans_every_vector_in_blocks(indexed, monkeypatch):
         last = ids[-1]  # ...except the last one, the match
         conn.execute("UPDATE chunk_vecs SET vec=? WHERE chunk_id=?", (vecmath.pack_vec(target), last))
     monkeypatch.setattr(retrieval, "VECTOR_BLOCK", 2)  # the match sits in the last of many blocks
-    monkeypatch.setattr(llm, "embed", lambda services, batches, kind="document": ("m", [[target]]))
+    monkeypatch.setattr(llm, "embed_query", lambda services, text, model=None: ("m", target))
     scope = retrieval.resolve_scope(indexed, "sub1")["sourceIds"]
     scores = retrieval._vectors(indexed, "zebras", scope, set())
     assert max(scores, key=scores.get) == last and scores[last] == pytest.approx(1.0, abs=1e-5)

@@ -90,15 +90,14 @@ def _vectors(services: Any, query: str, source_ids: list[str], candidates: set[i
                source_ids)
     if not have or not have["n"]:
         return {}
-    try:
-        model, vecs = llm.embed(services, [[query]], kind="query")
+    try:  # providers that are not there are put to rest for a minute (query_embed.py): a miss costs milliseconds
+        model, qv = llm.embed_query(services, query, model=have["model"])
     except llm.NoModel:
         return {}
-    if not vecs or not vecs[0] or not vecs[0][0]:
+    if not qv:
         return {}
     if model and have["model"] and model != have["model"]:
         return {}
-    qv = vecs[0][0]
     sql = (f"SELECT v.chunk_id AS id, v.vec AS vec FROM chunk_vecs v JOIN chunks c ON c.id=v.chunk_id"
            f" WHERE c.source_id IN ({_marks(source_ids)}) AND v.model=? AND v.chunk_id>? ORDER BY v.chunk_id LIMIT ?")
     best: dict[int, float] = {}
