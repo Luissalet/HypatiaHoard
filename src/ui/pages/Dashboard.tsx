@@ -19,6 +19,7 @@ import { useRole } from '@/data/role';
 import { RoleSwitch } from '@/ui/components/RoleSwitch';
 import { LibrarySearch } from '@/ui/components/LibrarySearch';
 import { PassageBookmarks } from '@/ui/components/PassageBookmarks';
+import { PracticeSets } from '@/ui/components/PracticeSets';
 import { FamilyLibrarySearch } from '@/ui/components/FamilyLibrarySearch';
 
 // Chip de sincronización con Hypatia's Hoard: solo se descarga en modo hoard.
@@ -85,7 +86,7 @@ export function Dashboard() {
   const [selectionError, setSelectionError] = useState(false);
   const [pendingSession, setPendingSession] = useState<string>();
 
-  async function practiseSelection() {
+  async function practiseSelection(savedIds?: string[]) {
     setStartingSelection(true);
     setSelectionError(false);
     try {
@@ -96,7 +97,7 @@ export function Dashboard() {
         const { session } = await hoardJson<{ session: { id: string } }>('/study/selection', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ question_ids: selectedQuestions.map((question) => serverIdFor('question', question)) }),
+          body: JSON.stringify({ question_ids: savedIds ?? selectedQuestions.map((question) => serverIdFor('question', question)) }),
         });
         id = session.id;
         setPendingSession(id);
@@ -779,21 +780,29 @@ export function Dashboard() {
                         className="absolute right-0 top-0 h-full px-3 text-xs text-ink-400 hover:text-ink-100">✕</button>
                     )}
                   </div>
-                  {hoard && !searchPassages && !searchFamily && (selectedQuestions.length > 0 || pendingSession) && (
+                  {hoard && !searchPassages && !searchFamily && (selectedQuestions.length > 0 || pendingSession || selectionError) && (
                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <Button size="sm" onClick={() => void practiseSelection()} loading={startingSelection}>
-                        {pendingSession ? (english ? 'Open practice' : 'Abrir práctica')
-                          : `${english ? 'Practise selection' : 'Practicar selección'} (${selectedQuestions.length})`}
-                      </Button>
-                      <Button size="sm" variant="ghost" disabled={startingSelection}
-                        onClick={() => { setSelectedQuestions([]); setPendingSession(undefined); setSelectionError(false); }}>
-                        {english ? 'Clear selection' : 'Vaciar selección'}
-                      </Button>
+                      {(selectedQuestions.length > 0 || pendingSession) && (
+                        <>
+                          <Button size="sm" onClick={() => void practiseSelection()} loading={startingSelection}>
+                            {pendingSession ? (english ? 'Open practice' : 'Abrir práctica')
+                              : `${english ? 'Practise selection' : 'Practicar selección'} (${selectedQuestions.length})`}
+                          </Button>
+                          <Button size="sm" variant="ghost" disabled={startingSelection}
+                            onClick={() => { setSelectedQuestions([]); setPendingSession(undefined); setSelectionError(false); }}>
+                            {english ? 'Clear selection' : 'Vaciar selección'}
+                          </Button>
+                        </>
+                      )}
                       {selectionError && <p role="alert" className="w-full text-sm text-ink-300">
                         {english ? 'The practice session could not be opened. Try again.'
                           : 'No se ha podido abrir la práctica. Vuelve a intentarlo.'}
                       </p>}
                     </div>
+                  )}
+                  {hoard && !searchPassages && !searchFamily && (
+                    <PracticeSets selectedQuestions={selectedQuestions} english={english}
+                      starting={startingSelection || !!pendingSession} onPractise={(ids) => void practiseSelection(ids)} />
                   )}
                   {!searchPassages && !searchFamily && globalSearch.trim() && (
                     <div className="mt-1 rounded-xl border border-ink-700 bg-ink-800" aria-busy={globalSearching}>

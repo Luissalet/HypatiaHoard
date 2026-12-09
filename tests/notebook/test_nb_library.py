@@ -260,3 +260,21 @@ def test_open_a_cited_passage_or_its_source(client):
     assert call_tool(svc, "notebook_citation_target", args) == destination.json()
     fallback = call_tool(svc, "notebook_citation_target", {**args, "excerpt": "A quote from an older copy"})
     assert fallback["chunkId"] is None and fallback["uri"] == hit["uri"].split("#")[0]
+
+
+def test_save_and_reuse_a_named_practice_set(client):
+    svc = client.services
+    for qid in ("optics-one", "optics-two"):
+        svc.store.put("question", {"id": qid, "subjectId": "sub1", "prompt": "Invented prism question"})
+    data = {"name": "  Prism review ", "question_ids": ["optics-two", "optics-one", "optics-two"]}
+    response = client.post("/api/study/practice-sets", json=data)
+    assert response.status_code == 200
+    saved = response.json()["set"]
+    assert saved["name"] == "Prism review" and saved["questionIds"] == ["optics-two", "optics-one"]
+    assert call_tool(svc, "notebook_practice_set_save", data)["set"] == saved
+    assert client.get("/api/study/practice-sets").json() == call_tool(svc, "notebook_practice_sets", {}) == {"sets": [saved]}
+    sessions = [call_tool(svc, "notebook_practice_selection", {"question_ids": saved["questionIds"]})["session"] for _ in range(2)]
+    assert sessions[0]["id"] != sessions[1]["id"] and sessions[1]["questionIds"] == saved["questionIds"]
+    assert client.delete("/api/study/practice-sets/" + saved["id"]).json() == {"removed": True}
+    assert client.get("/api/study/practice-sets").json() == {"sets": []}
+    assert all(svc.store.get("session", session["id"]) for session in sessions)

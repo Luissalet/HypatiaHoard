@@ -38,6 +38,21 @@ def study_plan_clear(request: Request, body: tools.StudyPlanClearArgs):
     return _run(tools.run_study_plan_clear, request, body)
 
 
+@router.get("/practice-sets")
+def list_practice_sets(request: Request):
+    return notebook_tools.run_practice_sets(services(request), notebook_tools.PracticeSetListArgs())
+
+
+@router.post("/practice-sets")
+def save_practice_set(request: Request, body: notebook_tools.PracticeSetSaveArgs):
+    return _run(notebook_tools.run_practice_set_save, request, body)
+
+
+@router.delete("/practice-sets/{set_id}")
+def remove_practice_set(request: Request, set_id: str):
+    return notebook_tools.run_practice_set_remove(services(request), notebook_tools.PracticeSetRef(id=set_id))
+
+
 @router.post("/selection")
 def start_selection(request: Request, body: notebook_tools.PracticeSelectionArgs):
     return _run(notebook_tools.run_practice_selection, request, body)

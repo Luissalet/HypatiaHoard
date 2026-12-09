@@ -139,6 +139,41 @@ def weak_topics(services, subject_id: str) -> list[dict]:
     return rows
 
 
+PRACTICE_SETS_KEY = "practiceSets"
+
+
+def list_practice_sets(services) -> list[dict]:
+    saved = services.store.kv_get(PRACTICE_SETS_KEY) or {}
+    return sorted(saved.values(), key=lambda entry: (entry["name"].casefold(), entry["id"]))
+
+
+def save_practice_set(services, name: str, question_ids: list[str]) -> dict:
+    name = " ".join(name.split())
+    if not name:
+        raise ValueError("A name is needed for the practice set.")
+    with services.db.tx():
+        saved = services.store.kv_get(PRACTICE_SETS_KEY) or {}
+        ids = [qid for qid in dict.fromkeys(question_ids) if services.store.get("question", qid)]
+        if not ids:
+            raise LookupError("None of the selected questions are available.")
+        existing = next((entry for entry in saved.values() if entry["name"] == name and entry["questionIds"] == ids), None)
+        if existing:
+            return existing
+        entry = {"id": bank.new_id(), "name": name, "questionIds": ids}
+        saved[entry["id"]] = entry
+        services.store.kv_set(PRACTICE_SETS_KEY, saved)
+    return entry
+
+
+def remove_practice_set(services, set_id: str) -> bool:
+    with services.db.tx():
+        saved = services.store.kv_get(PRACTICE_SETS_KEY) or {}
+        if saved.pop(set_id, None) is None:
+            return False
+        services.store.kv_set(PRACTICE_SETS_KEY, saved)
+    return True
+
+
 def start_selection(services, question_ids: list[str]) -> dict:
     """Start an ordinary practice session in the order the questions were chosen."""
     questions = []

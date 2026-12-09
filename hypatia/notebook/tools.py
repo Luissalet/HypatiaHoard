@@ -26,6 +26,18 @@ class PracticeSelectionArgs(BaseModel):
     question_ids: list[str] = Field(..., description="Question ids in the order to practise.")
 
 
+class PracticeSetSaveArgs(PracticeSelectionArgs):
+    name: str
+
+
+class PracticeSetRef(BaseModel):
+    id: str
+
+
+class PracticeSetListArgs(BaseModel):
+    pass
+
+
 class NotebookSourcesArgs(BaseModel):
     subject: str = Field(..., min_length=1, max_length=200, description=SUBJECT_DESC)
 
@@ -133,6 +145,18 @@ class TutorTurnArgs(BaseModel):
 
 
 # ---------------------------------------------------------------- runners
+
+def run_practice_sets(services: Any, args: PracticeSetListArgs) -> dict[str, Any]:
+    return {"sets": study.list_practice_sets(services)}
+
+
+def run_practice_set_save(services: Any, args: PracticeSetSaveArgs) -> dict[str, Any]:
+    return {"set": study.save_practice_set(services, args.name, args.question_ids)}
+
+
+def run_practice_set_remove(services: Any, args: PracticeSetRef) -> dict[str, Any]:
+    return {"removed": study.remove_practice_set(services, args.id)}
+
 
 def run_practice_selection(services: Any, args: PracticeSelectionArgs) -> dict[str, Any]:
     return study.start_selection(services, args.question_ids)
@@ -300,6 +324,24 @@ def run_tutor_turn(services: Any, args: TutorTurnArgs) -> dict[str, Any]:
 
 
 NOTEBOOK_TOOLS: list[Tool] = [
+    Tool(
+        "notebook_practice_sets",
+        "List named sets of questions available for practice.\n"
+        "Sinónimos: listas de práctica, selecciones guardadas, saved practice sets.",
+        PracticeSetListArgs, ann(True), run_practice_sets,
+    ),
+    Tool(
+        "notebook_practice_set_save",
+        "Save a named set of questions in the order they will be practised.\n"
+        "Sinónimos: guardar lista de práctica, guardar selección, save practice set.",
+        PracticeSetSaveArgs, ann(False, False, True), run_practice_set_save,
+    ),
+    Tool(
+        "notebook_practice_set_remove",
+        "Remove a saved practice set while keeping its questions and past sessions.\n"
+        "Sinónimos: eliminar lista de práctica, quitar selección guardada, remove practice set.",
+        PracticeSetRef, ann(False, True, True), run_practice_set_remove,
+    ),
     Tool(
         "notebook_practice_selection",
         "Start an ordinary practice session from specific questions across subjects.\n"
