@@ -1,6 +1,6 @@
 import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
 import { useEffect, useState, lazy, Suspense } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useStore } from '@/ui/store';
 import { Button, Card, Modal, Input, Countdown, Progress, EmptyState } from '@/ui/components';
 import { removeDuplicateQuestions, commitAndCleanContributions } from '@/data/exportImport';
@@ -34,6 +34,7 @@ const SUBJECT_COLORS = [
 
 export function Dashboard() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const hoard = useHoardMode();
   const english = navigator.language.toLowerCase().startsWith('en');
   const unconfiguredDonation = english ? 'Donation link not configured' : 'Enlace de donación sin configurar';
@@ -57,8 +58,14 @@ export function Dashboard() {
   const [pendingCorrectionCount, setPendingCorrectionCount] = useState<Record<string, number>>({});
 
   // Global search state
-  const [globalSearch, setGlobalSearch] = useState('');
-  const [searchMode, setSearchMode] = useState<'questions' | 'passages' | 'saved' | 'family'>('questions');
+  const globalSearch = searchParams.get('q') ?? '';
+  const searchMode = searchParams.get('in') ?? 'questions';
+  const updateSearch = (name: 'q' | 'in', value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setSearchParams(next, { replace: true });
+  };
   const searchPassages = hoard && searchMode === 'passages';
   const showBookmarks = hoard && searchMode === 'saved';
   const searchFamily = hoard && searchMode === 'family';
@@ -71,6 +78,7 @@ export function Dashboard() {
     type: string;
   }>>([]);
   const [globalSearching, setGlobalSearching] = useState(false);
+  const [globalSearchError, setGlobalSearchError] = useState(false);
 
   const [externalLinks, setExternalLinks] = useState<ExternalLink[]>([]);
 
@@ -216,17 +224,18 @@ export function Dashboard() {
 
   // ── Global search ─────────────────────────────────────────────────────────
   useEffect(() => {
+    setGlobalSearchError(false);
     if (searchPassages || searchFamily || showBookmarks || !globalSearch.trim()) {
       setGlobalSearching(false);
       setGlobalSearchResults([]);
       return;
     }
     setGlobalSearching(true);
+    let current = true;
     const timer = setTimeout(async () => {
       try {
         const terms = globalSearch.toLowerCase().trim().split(/\s+/);
-        const allQuestions = await db.questions.toArray();
-        const allTopics = await db.topics.toArray();
+        const [allQuestions, allTopics] = await Promise.all([db.questions.toArray(), db.topics.toArray()]);
         const topicMap = new Map(allTopics.map((t) => [t.id, t.title]));
         const results = allQuestions
           .filter((q) => {
@@ -245,12 +254,17 @@ export function Dashboard() {
               type: q.type,
             };
           });
-        setGlobalSearchResults(results);
+        if (current) setGlobalSearchResults(results);
+      } catch {
+        if (current) setGlobalSearchError(true);
       } finally {
-        setGlobalSearching(false);
+        if (current) setGlobalSearching(false);
       }
     }, 300);
-    return () => clearTimeout(timer);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
   }, [globalSearch, subjects, searchPassages, searchFamily, showBookmarks]);
 
   // ── PWA install prompt ─────────────────────────────────────────────────────
@@ -690,84 +704,80 @@ export function Dashboard() {
               </div>
             )}
 
-            {/* Global search */}
-            {hoard && (
-              <div role="group" aria-label={english ? 'Search in' : 'Buscar en'} className="mb-1 flex gap-1">
-                {(['questions', 'passages', 'saved', 'family'] as const).map((mode) => (
-                  <button type="button" key={mode} aria-pressed={searchMode === mode} onClick={() => setSearchMode(mode)}
-                    className={`rounded-lg px-3 py-2 text-sm transition-colors ${searchMode === mode
-                      ? 'bg-ink-800 text-amber-400' : 'text-ink-300 hover:bg-ink-800'}`}>
-                    {(english ? { questions: 'Questions', passages: 'Passages', saved: 'Saved', family: 'Family' }
-                      : { questions: 'Preguntas', passages: 'Pasajes', saved: 'Guardados', family: 'Familia' })[mode]}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="mb-6">
-            {showBookmarks ? <PassageBookmarks english={english} /> : <>
-            <div className="relative">
-              <input
-                type="search"
-                value={globalSearch}
-                onChange={(e) => setGlobalSearch(e.target.value)}
-                placeholder={searchFamily ? (english ? 'Search central memory…' : 'Buscar en la memoria central…')
-                  : searchPassages ? (english ? 'Search the notebook library…' : 'Buscar en el cuaderno…')
-                  : (english ? 'Search questions in all subjects…' : 'Buscar preguntas en todas las asignaturas…')}
-                aria-label={searchFamily ? (english ? 'Find family sources' : 'Buscar fuentes de la familia')
-                  : searchPassages ? (english ? 'Find study passages' : 'Buscar pasajes de estudio')
-                  : (english ? 'Find questions' : 'Buscar preguntas')}
-                className="w-full bg-ink-900 border border-ink-700 rounded-xl px-4 py-2.5 pl-9 text-sm text-ink-100 placeholder:text-ink-600 focus:outline-none focus:border-amber-500/60 transition-colors"
-              />
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-600">
-                <svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd"/>
-                </svg>
-              </span>
-              {globalSearch && (
-                <button
-                  aria-label={english ? 'Clear search' : 'Borrar búsqueda'}
-                  onClick={() => { setGlobalSearch(''); setGlobalSearchResults([]); }}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-600 hover:text-ink-400 transition-colors text-xs"
-                >
-                  ✕
-                </button>
-              )}
-              {/* Search results dropdown */}
-              {!searchPassages && !searchFamily && globalSearch.trim() && (
-                <div className="absolute top-full left-0 right-0 mt-1 bg-ink-800 border border-ink-700 rounded-xl shadow-2xl z-50 max-h-72 overflow-y-auto">
-                  {globalSearching ? (
-                    <p className="text-ink-500 text-sm p-4 text-center animate-pulse">Buscando…</p>
-                  ) : globalSearchResults.length === 0 ? (
-                    <p className="text-ink-500 text-sm p-4 text-center">Sin resultados para "{globalSearch}"</p>
-                  ) : (
-                    <>
-                      <p className="text-xs text-ink-600 px-4 pt-3 pb-1">{globalSearchResults.length} resultado{globalSearchResults.length !== 1 ? 's' : ''}</p>
-                      {globalSearchResults.map((r) => (
-                        <button
-                          key={r.questionId}
-                          onClick={() => { navigate(`/subject/${r.subjectId}?tab=questions`); setGlobalSearch(''); }}
-                          className="w-full text-left px-4 py-3 hover:bg-ink-700 transition-colors border-b border-ink-700/50 last:border-0"
-                        >
-                          <div className="flex items-center gap-2 mb-0.5">
-                            <span className="text-[10px] bg-ink-700 text-ink-400 px-1.5 py-0.5 rounded font-mono">{r.type}</span>
-                            <span className="text-xs text-amber-400/80 font-medium truncate">{r.subjectName}</span>
-                            {r.topicName && <span className="text-xs text-ink-600 truncate">· {r.topicName}</span>}
-                          </div>
-                          <p className="text-sm text-ink-200 line-clamp-2 leading-snug">{r.prompt}</p>
-                        </button>
-                      ))}
-                    </>
-                  )}
+            <div className="mb-6" lang={english ? 'en' : 'es'}>
+              {hoard && (
+                <div role="group" aria-label={english ? 'Search in' : 'Buscar en'} className="mb-1 flex flex-wrap gap-1">
+                  {(['questions', 'passages', 'saved', 'family'] as const).map((mode) => (
+                    <button type="button" key={mode} aria-pressed={searchMode === mode}
+                      onClick={() => updateSearch('in', mode === 'questions' ? '' : mode)}
+                      className={`rounded-lg px-3 py-2 text-sm transition-colors ${searchMode === mode
+                        ? 'bg-ink-800 text-amber-400' : 'text-ink-300 hover:bg-ink-800'}`}>
+                      {(english ? { questions: 'Questions', passages: 'Passages', saved: 'Saved', family: 'Family' }
+                        : { questions: 'Preguntas', passages: 'Pasajes', saved: 'Guardados', family: 'Familia' })[mode]}
+                    </button>
+                  ))}
                 </div>
               )}
-            </div>
-            {searchPassages && globalSearch.trim() && (
-              <LibrarySearch query={globalSearch.trim()} subjects={subjects} english={english} />
-            )}
-            {searchFamily && globalSearch.trim() && (
-              <FamilyLibrarySearch query={globalSearch.trim()} subjects={subjects} english={english} />
-            )}
-            </>}
+              {showBookmarks ? <PassageBookmarks english={english} /> : (
+                <>
+                  <div className="relative">
+                    <input type="search" value={globalSearch} onChange={(event) => updateSearch('q', event.target.value)}
+                      placeholder={searchFamily ? (english ? 'Search central memory…' : 'Buscar en la memoria central…')
+                        : searchPassages ? (english ? 'Search the notebook library…' : 'Buscar en el cuaderno…')
+                          : (english ? 'Search questions in all subjects…' : 'Buscar preguntas en todas las asignaturas…')}
+                      aria-label={searchFamily ? (english ? 'Find family sources' : 'Buscar fuentes de la familia')
+                        : searchPassages ? (english ? 'Find study passages' : 'Buscar pasajes de estudio')
+                          : (english ? 'Find questions' : 'Buscar preguntas')}
+                      className="w-full bg-ink-900 border border-ink-700 rounded-xl py-2.5 px-9 text-sm text-ink-100 placeholder:text-ink-500 focus:outline-none focus:border-amber-500/60 transition-colors"
+                    />
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-500">
+                      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="currentColor">
+                        <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd"/>
+                      </svg>
+                    </span>
+                    {globalSearch && (
+                      <button type="button" aria-label={english ? 'Clear search' : 'Borrar búsqueda'}
+                        onClick={() => updateSearch('q', '')}
+                        className="absolute right-0 top-0 h-full px-3 text-xs text-ink-400 hover:text-ink-100">✕</button>
+                    )}
+                  </div>
+                  {!searchPassages && !searchFamily && globalSearch.trim() && (
+                    <div className="mt-1 rounded-xl border border-ink-700 bg-ink-800" aria-busy={globalSearching}>
+                      {globalSearching ? (
+                        <p role="status" className="p-3 text-sm text-ink-300">{english ? 'Searching questions…' : 'Buscando preguntas…'}</p>
+                      ) : globalSearchError ? (
+                        <p role="alert" className="p-3 text-sm text-ink-300">
+                          {english ? 'Questions could not be loaded.' : 'No se han podido cargar las preguntas.'}
+                        </p>
+                      ) : globalSearchResults.length === 0 ? (
+                        <p role="status" className="p-3 text-sm text-ink-300">
+                          {english ? 'No questions match your search.' : 'Ninguna pregunta coincide con la búsqueda.'}
+                        </p>
+                      ) : (
+                        <ul className="divide-y divide-ink-700">
+                          {globalSearchResults.map((result) => (
+                            <li key={result.questionId}>
+                              <Link to={`/subject/${encodeURIComponent(result.subjectId)}?tab=questions&question=${encodeURIComponent(result.questionId)}`}
+                                className="block rounded-md px-4 py-3 hover:bg-ink-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500">
+                                <p className="break-words text-sm text-ink-100">{result.prompt}</p>
+                                <p className="mt-0.5 break-words text-xs text-ink-300">
+                                  {[result.subjectName, result.topicName, result.type].filter(Boolean).join(' · ')}
+                                </p>
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                  {searchPassages && globalSearch.trim() && (
+                    <LibrarySearch query={globalSearch.trim()} subjects={subjects} english={english} />
+                  )}
+                  {searchFamily && globalSearch.trim() && (
+                    <FamilyLibrarySearch query={globalSearch.trim()} subjects={subjects} english={english} />
+                  )}
+                </>
+              )}
             </div>
 
             {/* Mensajes de estado */}
