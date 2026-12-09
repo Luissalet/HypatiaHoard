@@ -1,0 +1,146 @@
+import { useState, type FormEvent } from 'react';
+import { openFamilyAddress } from '@/data/familyOpen';
+import { hoardJson } from '@/data/hoardClient';
+import { Button } from '@/ui/components';
+import type { EvidenceRef, EvidenceReport } from './EvidenceNotebook';
+
+type Destination = 'darwin' | 'coase' | 'writer';
+export interface EvidenceReceipt {
+  app: Destination;
+  status: 'done' | 'pending' | 'failed';
+  request_id: string;
+  result?: EvidenceRef;
+}
+
+const destinations = { darwin: 'Darwin', coase: 'Coase', writer: 'Writer' };
+const emptyRef = { uri: '', revision: '' };
+const copy = {
+  es: { title: 'Enviar evidencias', application: 'Destino', claim: 'Afirmación que se envía',
+        atlas: 'Proyecto en Atlas', case: 'Expediente en Coase', draft: 'Proyecto en Writer',
+        address: 'Dirección', revision: 'Revisión', send: 'Enviar informe', sent: 'Enviado',
+        pending: 'Pendiente', refresh: 'Consultar estado', open: 'Abrir resultado',
+        error: 'El destino no ha confirmado el envío. Vuelve a intentarlo.',
+        openError: 'No se ha podido abrir el resultado.' },
+  en: { title: 'Send evidence', application: 'Destination', claim: 'Claim to send',
+        atlas: 'Atlas project', case: 'Coase case', draft: 'Writer project',
+        address: 'Address', revision: 'Revision', send: 'Send report', sent: 'Sent',
+        pending: 'Pending', refresh: 'Check status', open: 'Open result',
+        error: 'The destination has not confirmed the delivery. Try again.',
+        openError: 'The result could not be opened.' },
+};
+
+const field = 'mt-1 block w-full min-w-0 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-ink-100';
+
+function ReferenceFields({ title, reference, onChange, labels }: {
+  title: string; reference: EvidenceRef; onChange: (value: EvidenceRef) => void; labels: typeof copy.es;
+}) {
+  return (
+    <fieldset className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <legend className="mb-1 font-medium text-ink-100">{title}</legend>
+      <label>{labels.address}
+        <input aria-label={`${title} · ${labels.address}`} className={field} value={reference.uri}
+          onChange={(event) => onChange({ ...reference, uri: event.target.value })} />
+      </label>
+      <label>{labels.revision}
+        <input aria-label={`${title} · ${labels.revision}`} className={field} value={reference.revision}
+          onChange={(event) => onChange({ ...reference, revision: event.target.value })} />
+      </label>
+    </fieldset>
+  );
+}
+
+export function EvidenceHandoff({ report, english }: { report: EvidenceReport; english: boolean }) {
+  const labels = english ? copy.en : copy.es;
+  const [app, setApp] = useState<Destination>('darwin');
+  const [project, setProject] = useState(emptyRef);
+  const [target, setTarget] = useState(emptyRef);
+  const [claim, setClaim] = useState(report.claim);
+  const [receipts, setReceipts] = useState(report.sent ?? []);
+  const [pending, setPending] = useState<string>();
+  const [error, setError] = useState<'error' | 'openError'>();
+  const path = `/notebook/library/evidence/${encodeURIComponent(report.id)}`;
+  const hasProject = !!report.context?.project;
+  const ready = claim.trim() && (hasProject || (project.uri.trim() && project.revision.trim()))
+    && (app === 'darwin' || (target.uri.trim() && target.revision.trim()));
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending('send');
+    setError(undefined);
+    try {
+      update(await hoardJson<EvidenceReceipt>(`${path}/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ app, claim, project: hasProject ? undefined : project, target: app === 'darwin' ? undefined : target }),
+      }));
+    } catch {
+      setError('error');
+    } finally {
+      setPending(undefined);
+    }
+  }
+
+  function update(receipt: EvidenceReceipt) {
+    if (receipt.status === 'done' || receipt.status === 'pending') {
+      setReceipts((previous) => {
+        if (previous.some((item) => item.request_id === receipt.request_id)) {
+          return previous.map((item) => item.request_id === receipt.request_id ? receipt : item);
+        }
+        return [...previous, receipt];
+      });
+    } else {
+      setError('error');
+    }
+  }
+
+  async function follow(receipt: EvidenceReceipt) {
+    const { request_id, result } = receipt;
+    setPending(request_id);
+    setError(undefined);
+    try {
+      if (result) await openFamilyAddress(result.uri, result.locator);
+      else update(await hoardJson<EvidenceReceipt>(`${path}/sent/${encodeURIComponent(request_id)}`, { method: 'POST' }));
+    } catch {
+      setError(result ? 'openError' : 'error');
+    } finally {
+      setPending(undefined);
+    }
+  }
+
+  return (
+    <details className="rounded-lg border border-ink-700">
+      <summary className="cursor-pointer rounded-lg px-3 py-2 font-medium text-ink-100">{labels.title}</summary>
+      <div className="space-y-3 px-3 pb-3">
+        {!!receipts.length && (
+          <ul className="divide-y divide-ink-700">
+            {receipts.map((receipt) => (
+              <li key={receipt.request_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="break-words">{destinations[receipt.app]} · {receipt.result ? labels.sent : labels.pending}</span>
+                <Button size="sm" variant="ghost" loading={pending === receipt.request_id} disabled={!!pending}
+                  onClick={() => void follow(receipt)}>{receipt.result ? labels.open : labels.refresh}</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form onSubmit={submit} className="space-y-3">
+          <label className="block">{labels.application}
+            <select className={field} value={app} onChange={(event) => {
+              setApp(event.target.value as Destination);
+              setTarget(emptyRef);
+            }}>
+              {Object.entries(destinations).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+          {!report.claim && <label className="block">{labels.claim}
+            <textarea className={field} rows={2} value={claim} onChange={(event) => setClaim(event.target.value)} />
+          </label>}
+          {!hasProject && <ReferenceFields title={labels.atlas} labels={labels} reference={project} onChange={setProject} />}
+          {app !== 'darwin' && <ReferenceFields title={app === 'coase' ? labels.case : labels.draft} labels={labels}
+            reference={target} onChange={setTarget} />}
+          {error && <p role="alert">{labels[error]}</p>}
+          <Button size="sm" type="submit" disabled={!ready || !!pending} loading={pending === 'send'}>{labels.send}</Button>
+        </form>
+      </div>
+    </details>
+  );
+}

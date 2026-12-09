@@ -29,6 +29,21 @@ def get_evidence_delivery(request: Request, request_id: str):
     return evidence.delivery_get(services(request), evidence.DeliveryGetArgs(request_id=request_id))
 
 
+@router.post("/evidence/{report_id}/send")
+def send_evidence(request: Request, report_id: str, body: evidence.EvidenceSendBody):
+    try:
+        return evidence.send(services(request), evidence.EvidenceSendArgs(id=report_id, **body.model_dump()))
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+
+
+@router.post("/evidence/{report_id}/sent/{request_id}")
+def refresh_evidence_delivery(request: Request, report_id: str, request_id: str):
+    return evidence.send_status(services(request), evidence.EvidenceSendStatusArgs(id=report_id, request_id=request_id))
+
+
 @router.get("/evidence/{report_id}")
 def get_evidence(request: Request, report_id: str):
     try:

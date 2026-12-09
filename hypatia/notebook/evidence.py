@@ -7,12 +7,17 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from ..hoard_link import fam_open
+from ..hoard_link import fam_open, family
 from . import bookmarks, sources, worker
 from .schema import row
 
 
 CATALOGUE = "studyEvidenceCatalogue"
+HANDOFFS = {
+    "darwin": "discovery_from_evidence",
+    "coase": "case_attach_hypothesis",
+    "writer": "draft_from_evidence",
+}
 
 
 class EvidenceRef(BaseModel):
@@ -52,6 +57,22 @@ class EvidenceImportArgs(EvidenceEnvelope):
 
 class DeliveryGetArgs(BaseModel):
     request_id: str
+
+
+class EvidenceSendBody(BaseModel):
+    app: Literal["darwin", "coase", "writer"]
+    project: EvidenceRef | None = None
+    target: EvidenceRef | None = None
+    claim: str | None = None
+    scope: EvidenceScope | None = None
+
+
+class EvidenceSendArgs(EvidenceSendBody):
+    id: str
+
+
+class EvidenceSendStatusArgs(DeliveryGetArgs):
+    id: str
 
 
 class EvidenceCreateArgs(BaseModel):
@@ -94,7 +115,8 @@ def get(services, report_id: str) -> dict:
     report = services.store.kv_get(f"studyEvidence:{report_id}")
     if not report:
         raise LookupError("Evidence report not found.")
-    return report
+    sent = services.store.kv_get(f"studyEvidenceSent:{report_id}")
+    return {**report, "sent": list(sent.values())} if sent else report
 
 
 def listing(services) -> dict:
@@ -201,3 +223,71 @@ def import_passages(services, args: EvidenceImportArgs) -> dict:
             services.store.kv_set(key, {"digest": digest, "reply": reply})
     _indexed(services, report)
     return reply
+
+
+def _save_remote_reply(services, report_id: str, app: str, request_id: str, response: dict) -> dict:
+    key = f"studyEvidenceSent:{report_id}"
+    reply = response.get("result") if response.get("ok") else None
+    status = reply.get("status") if isinstance(reply, dict) else None
+    if status == "done":
+        ref = reply.get("result")
+        if not isinstance(ref, dict) or not fam_open.parse(ref.get("uri")) or not ref.get("revision"):
+            status = None
+    if status not in ("done", "pending"):
+        return {"app": app, "status": "failed", "request_id": request_id,
+                "code": reply.get("code", "destination_unavailable") if isinstance(reply, dict) else "destination_unavailable",
+                "retryable": reply.get("retryable", True) if isinstance(reply, dict) else True}
+    entry = {**reply, "app": app, "request_id": request_id}
+    with services.db.tx():
+        sent = services.store.kv_get(key) or {}
+        previous = sent.get(request_id)
+        if previous and previous["status"] == "done":
+            return previous
+        sent[request_id] = entry
+        services.store.kv_set(key, sent)
+    return entry
+
+
+def send_status(services, args: EvidenceSendStatusArgs) -> dict:
+    sent = services.store.kv_get(f"studyEvidenceSent:{args.id}") or {}
+    entry = sent.get(args.request_id)
+    if entry is None:
+        return {"status": "missing", "request_id": args.request_id}
+    if entry["status"] == "done":
+        return entry
+    reply = family.call(entry["app"], "family_delivery_get", {"request_id": args.request_id}, timeout=8)
+    return _save_remote_reply(services, args.id, entry["app"], args.request_id, reply)
+
+
+def send(services, args: EvidenceSendArgs) -> dict:
+    report = get(services, args.id)
+    context = report["context"] or {}
+    project = args.project.model_dump(exclude_none=True) if args.project else context.get("project")
+    if not project or not project.get("uri") or not project.get("revision"):
+        raise ValueError("Select the Atlas project for this evidence.")
+    scope = args.scope.model_dump(exclude_none=True) if args.scope else context.get("scope", {"sphere": "personal"})
+    target = args.target.model_dump(exclude_none=True) if args.target else None
+    if args.app != "darwin" and (not target or not target.get("uri") or not target.get("revision")):
+        raise ValueError("Select the destination and its revision.")
+    claim = (args.claim or report["claim"]).strip()
+    if not claim:
+        raise ValueError("Write the claim supported by the evidence.")
+    quotes = [{"source": {key: value for key, value in item["source"].items() if value is not None},
+               "excerpt": item["excerpt"]} for item in report["passages"]]
+    if args.app == "writer":
+        body = "\n\n".join([claim, *(f"- {question}" for question in report["questions"])])
+        payload = {"project": target, "sections": [{"key": report["id"], "heading": report["title"], "body": body,
+                                                    "citations": quotes, "figures": []}]}
+    else:
+        payload = {"claim": claim, "evidence": quotes}
+        if args.app == "coase":
+            payload["case"] = target
+    envelope = {"v": 1, "flow_id": context.get("flow_id", report["id"]), "origin": report["reference"],
+                "scope": scope, "project": project, "payload": payload}
+    request_id = "hypatia-evidence-" + _digest([args.app, envelope])[:32]
+    envelope["request_id"] = request_id
+    previous = next((entry for entry in report.get("sent", []) if entry["request_id"] == request_id), None)
+    if previous:
+        return send_status(services, EvidenceSendStatusArgs(id=args.id, request_id=request_id))
+    response = family.call(args.app, HANDOFFS[args.app], envelope, timeout=20)
+    return _save_remote_reply(services, args.id, args.app, request_id, response)

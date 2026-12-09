@@ -332,6 +332,18 @@ def run_tutor_turn(services: Any, args: TutorTurnArgs) -> dict[str, Any]:
 
 NOTEBOOK_TOOLS: list[Tool] = [
     Tool(
+        "study_evidence_send",
+        "Send an evidence report to a discovery, case hypothesis or editable draft.\n"
+        "Sinónimos: enviar evidencias, transferir informe con citas, send evidence report.",
+        evidence.EvidenceSendArgs, ann(False, False, True), evidence.send,
+    ),
+    Tool(
+        "study_evidence_send_status",
+        "Check the destination receipt for an evidence report and keep the result.\n"
+        "Sinónimos: estado de envío de evidencias, recuperar destino, check evidence handoff.",
+        evidence.EvidenceSendStatusArgs, ann(False, False, True), evidence.send_status,
+    ),
+    Tool(
         "study_import_passages",
         "Add ordered evidence quotes to an existing subject notebook and return its confirmed reference.\n"
         "Sinónimos: recibir citas del exterior, importar pasajes de familia, import evidence quotes.",

@@ -361,3 +361,50 @@ def test_receive_two_pages_and_replay_the_same_delivery(client, monkeypatch):
     assert record["passages"] == args["payload"]["passages"] and record["reference"] == receipt["outputs"][0]
     assert record["context"]["origin"] == origin
     assert len(evidence.listing(svc)["reports"]) == 1
+
+
+def test_send_evidence_and_keep_destination_receipts(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    monkeypatch.setattr(evidence.worker, "submit_index", lambda *args: None)
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    origin = {"uri": "hoard://kafka/document/prism", "revision": "doc-r4"}
+    quotes = [{"source": {**origin, "locator": "page:8"}, "excerpt": "A fictitious beam divides."}]
+    imported = call_tool(svc, "study_import_passages", {
+        "v": 1, "request_id": "prism-send", "flow_id": "study-prism", "origin": origin,
+        "scope": {"sphere": "work", "project": "optics"}, "project": {"uri": "hoard://atlas/project/optics", "revision": "p1"},
+        "payload": {"notebook": {"uri": "hoard://hypatia/subject/sub1", "revision": "s1"}, "passages": quotes},
+    })
+    report_id = imported["details"]["report_id"]
+    kinds = {"darwin": "idea", "writer": "project", "coase": "hypothesis"}
+    calls = []
+
+    def remote(app, tool, envelope, **kwargs):
+        calls.append((app, tool, envelope))
+        rid = envelope["request_id"]
+        if app == "darwin" and tool != "family_delivery_get":
+            return {"ok": True, "result": {"status": "pending", "request_id": rid, "job_id": "synthetic"}}
+        return {"ok": True, "result": {"status": "done", "request_id": rid, "outputs": [], "details": {},
+                                      "result": {"uri": f"hoard://{app}/{kinds[app]}/optics", "revision": "dst-r1"}}}
+
+    monkeypatch.setattr(evidence.family, "call", remote)
+    args = {"app": "darwin", "claim": "A prism divides light."}
+    pending = client.post(f"/api/notebook/library/evidence/{report_id}/send", json=args).json()
+    assert pending["status"] == "pending"
+    status_args = {"id": report_id, "request_id": pending["request_id"]}
+    done = call_tool(svc, "study_evidence_send_status", status_args)
+    assert done["result"]["uri"] == "hoard://darwin/idea/optics"
+    assert call_tool(svc, "study_evidence_send", {"id": report_id, **args}) == done
+    for app, kind in (("coase", "case"), ("writer", "project")):
+        target = {"uri": f"hoard://{app}/{kind}/optics", "revision": "base-r2"}
+        result = call_tool(svc, "study_evidence_send", {"id": report_id, **args, "app": app, "target": target})
+        assert result["status"] == "done"
+    assert [tool for _, tool, _ in calls] == [
+        "discovery_from_evidence", "family_delivery_get", "case_attach_hypothesis", "draft_from_evidence",
+    ]
+    assert calls[0][2]["payload"]["evidence"] == calls[2][2]["payload"]["evidence"] == quotes
+    assert calls[0][2]["flow_id"] == "study-prism" and calls[0][2]["origin"] == imported["outputs"][0]
+    assert calls[2][2]["payload"]["case"]["revision"] == "base-r2"
+    assert calls[3][2]["payload"]["sections"][0]["citations"] == quotes
+    assert {item["app"] for item in evidence.get(svc, report_id)["sent"]} == set(kinds)
