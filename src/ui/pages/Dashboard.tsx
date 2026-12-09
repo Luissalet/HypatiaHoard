@@ -34,6 +34,15 @@ const SUBJECT_COLORS = [
   '#f59e0b', '#ef4444', '#3b82f6', '#10b981', '#8b5cf6', '#f97316', '#06b6d4', '#ec4899',
 ];
 
+interface SearchQuestion {
+  questionId: string;
+  subjectId: string;
+  subjectName: string;
+  topicName: string;
+  prompt: string;
+  type: string;
+}
+
 export function Dashboard() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -71,20 +80,19 @@ export function Dashboard() {
   const searchPassages = hoard && searchMode === 'passages';
   const showBookmarks = hoard && searchMode === 'saved';
   const searchFamily = hoard && searchMode === 'family';
-  const [globalSearchResults, setGlobalSearchResults] = useState<Array<{
-    questionId: string;
-    subjectId: string;
-    subjectName: string;
-    topicName: string;
-    prompt: string;
-    type: string;
-  }>>([]);
+  const [globalSearchResults, setGlobalSearchResults] = useState<SearchQuestion[]>([]);
   const [globalSearching, setGlobalSearching] = useState(false);
   const [globalSearchError, setGlobalSearchError] = useState(false);
-  const [selectedQuestions, setSelectedQuestions] = useState<string[]>([]);
+  const [selection, setSelection] = useState<SearchQuestion[]>([]);
+  const selectedQuestions = selection.map(({ questionId }) => questionId);
   const [startingSelection, setStartingSelection] = useState(false);
   const [selectionError, setSelectionError] = useState(false);
   const [pendingSession, setPendingSession] = useState<string>();
+
+  function removeFromSelection(id: string) {
+    setSelection((previous) => previous.filter(({ questionId }) => questionId !== id));
+    setSelectionError(false);
+  }
 
   async function practiseSelection(savedIds?: string[]) {
     setStartingSelection(true);
@@ -106,7 +114,7 @@ export function Dashboard() {
       for (const localId of [...localIdsFor('session', id), id]) {
         if (await db.sessions.get(localId)) {
           setPendingSession(undefined);
-          setSelectedQuestions([]);
+          setSelection([]);
           navigate(`/practice/${encodeURIComponent(localId)}`);
           return;
         }
@@ -789,7 +797,7 @@ export function Dashboard() {
                               : `${english ? 'Practise selection' : 'Practicar selección'} (${selectedQuestions.length})`}
                           </Button>
                           <Button size="sm" variant="ghost" disabled={startingSelection}
-                            onClick={() => { setSelectedQuestions([]); setPendingSession(undefined); setSelectionError(false); }}>
+                            onClick={() => { setSelection([]); setPendingSession(undefined); setSelectionError(false); }}>
                             {english ? 'Clear selection' : 'Vaciar selección'}
                           </Button>
                         </>
@@ -799,6 +807,31 @@ export function Dashboard() {
                           : 'No se ha podido abrir la práctica. Vuelve a intentarlo.'}
                       </p>}
                     </div>
+                  )}
+                  {hoard && !searchPassages && !searchFamily && selection.length > 0 && (
+                    <details className="mt-1 px-2">
+                      <summary className="cursor-pointer rounded-md py-2 text-sm text-ink-300 hover:text-ink-100">
+                        {english ? 'Review selection' : 'Ver selección'} ({selection.length})
+                      </summary>
+                      <ol className="max-h-60 list-decimal divide-y divide-ink-700 overflow-y-auto pl-6">
+                        {selection.map((question) => (
+                          <li key={question.questionId} className="py-2 text-sm text-ink-300">
+                            <div className="flex items-start gap-2">
+                              <div className="min-w-0 flex-1">
+                                <p className="break-words text-ink-100">{question.prompt}</p>
+                                <p className="break-words text-xs">{question.subjectName}</p>
+                              </div>
+                              <button type="button" className="shrink-0 rounded px-2 py-1 text-amber-400 underline disabled:opacity-70"
+                                disabled={startingSelection || !!pendingSession}
+                                aria-label={`${english ? 'Remove' : 'Quitar'}: ${question.prompt}`}
+                                onClick={() => removeFromSelection(question.questionId)}>
+                                {english ? 'Remove' : 'Quitar'}
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
                   )}
                   {hoard && !searchPassages && !searchFamily && (
                     <PracticeSets selectedQuestions={selectedQuestions} english={english}
@@ -827,8 +860,8 @@ export function Dashboard() {
                                   disabled={startingSelection || !!pendingSession}
                                   onChange={(event) => {
                                     const checked = event.target.checked;
-                                    setSelectedQuestions((previous) => checked
-                                      ? [...previous, result.questionId] : previous.filter((id) => id !== result.questionId));
+                                    if (checked) setSelection((previous) => [...previous, result]);
+                                    else removeFromSelection(result.questionId);
                                   }}
                                 />
                               )}
