@@ -1,5 +1,6 @@
 """The library search with `knowledge_backend = mopple`: Mopple ranks, the local chunks answer in the local shape and
-the local answer is the fallback. Mopple is faked (`mopple_read._call`): no network, no Hub."""
+the local answer is the fallback, computed only when needed. Mopple is faked (`mopple_read._call`): no network, no Hub.
+Every test ends with no Mopple question thread left alive."""
 
 from __future__ import annotations
 
@@ -20,11 +21,19 @@ REFUSAL = {"ok": False, "via": "mopple", "kind": "tool_error",
            "error": "1 validation error for Recall\ngranularity\n  Extra inputs are not permitted [type=extra_forbidden]"}
 
 
+def reader_threads():
+    return [t for t in threading.enumerate() if t.name == mr.THREAD_NAME and t.is_alive()]
+
+
 @pytest.fixture(autouse=True)
 def clean():
     ms._reset()
     mr._reset()
     yield
+    end = time.monotonic() + 3.0
+    while reader_threads() and time.monotonic() < end:
+        time.sleep(0.01)
+    assert reader_threads() == []                                   # no question thread outlives its test
     ms._reset()
     mr._reset()
 
@@ -110,7 +119,7 @@ def test_same_shape_in_mopple_order(indexed, monkeypatch):
     use(monkeypatch, indexed, fake)
     answer = search(indexed, WIDE)
     assert set(answer) == set(local) and answer["scope"] == local["scope"] and answer["note"] == local["note"]
-    assert answer["reranked"] == local["reranked"]
+    assert answer["reranked"] is False                                           # no vector rerank: never computed
     assert ids(answer) == order                                                   # Mopple's order, not the local one
     for n, p in enumerate(answer["passages"], start=1):
         twin = by_chunk[p["chunkId"]]
@@ -309,3 +318,57 @@ def test_health_block_names(client):
     for key in ("servedByMopple", "fallbacks", "lastFallbackReason", "lastMoppleMs", "timeoutS"):
         assert key in block
     assert block["timeoutS"] == 2.5 and block["servedByMopple"] == 0 and block["fallbacks"] == 0
+
+def slow_vectors(monkeypatch, delay):
+    """The expensive part of the local search (embedding the query, vector scores), slowed down and counted."""
+    calls = []
+    real = retrieval._vectors
+
+    def slow(*a, **k):
+        calls.append(1)
+        time.sleep(delay)
+        return real(*a, **k)
+    monkeypatch.setattr(retrieval, "_vectors", slow)
+    return calls
+
+
+def test_a_fast_mopple_does_not_wait_for_the_local_search(indexed, monkeypatch):
+    local = local_answer(indexed, WIDE)
+    by_chunk = {p["chunkId"]: p for p in local["passages"]}
+    vectors = slow_vectors(monkeypatch, 2.0)
+    use(monkeypatch, indexed, FakeMopple([hit(by_chunk[c]["sourceId"], c) for c in ids(local)[:2]]))
+    started = time.perf_counter()
+    answer = search(indexed, WIDE)
+    assert time.perf_counter() - started < 1.0 and vectors == []     # the slow part never ran
+    assert ids(answer)[:2] == ids(local)[:2] and len(ids(answer)) == len(ids(local))
+    assert status(indexed)["servedByMopple"] == 1
+
+
+@pytest.mark.parametrize("fake,reason", [
+    (FakeMopple(envelope={"ok": False, "kind": "hub_down", "error": "no hub", "via": "mopple"}), "error: hub_down"),
+    (FakeMopple([]), "empty"),
+])
+def test_fallbacks_run_the_full_local_search(indexed, monkeypatch, fake, reason):
+    local = local_answer(indexed)
+    vectors = slow_vectors(monkeypatch, 0.05)
+    use(monkeypatch, indexed, fake)
+    assert search(indexed) == local and vectors == [1]
+    assert status(indexed)["lastFallbackReason"] == reason
+
+
+def test_too_many_questions_in_flight_serve_the_local_answer(indexed, monkeypatch):
+    local = local_answer(indexed)
+    gate = threading.Event()
+    fake = FakeMopple([hit("x", 1)], gate=gate)
+    use(monkeypatch, indexed, fake)
+    monkeypatch.setattr(mr, "TIMEOUT_S", 0.1)
+    monkeypatch.setattr(mr, "_slots", threading.BoundedSemaphore(1))
+    assert search(indexed) == local                                  # times out; its question is still in flight
+    assert search(indexed) == local and len(fake.calls) == 1          # no free slot: not asked at all
+    assert status(indexed)["lastFallbackReason"] == "busy" and status(indexed)["fallbacks"] == 2
+    gate.set()
+    end = time.monotonic() + 3.0
+    while reader_threads() and time.monotonic() < end:
+        time.sleep(0.01)
+    assert reader_threads() == []
+    assert search(indexed) == local and len(fake.calls) == 2          # the slot is free again

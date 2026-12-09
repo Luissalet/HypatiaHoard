@@ -162,9 +162,11 @@ def load_passages(services: Any, chunk_ids: list[int]) -> list[dict[str, Any]]:
     return out
 
 
-def rank(services: Any, query: str, source_ids: list[str]) -> tuple[dict[int, float], bool]:
-    """(score by chunk id, reranked?): the lexical candidates, blended with the vector scores when there are any."""
-    lex = _fts(services, query, source_ids, FTS_CANDIDATES)
+def rank(services: Any, query: str, source_ids: list[str],
+         lex: Optional[dict[int, float]] = None) -> tuple[dict[int, float], bool]:
+    """(score by chunk id, reranked?): the lexical candidates (`lex` when already computed), blended with the vector
+    scores when there are any. The vector side embeds the query: the expensive step."""
+    lex = _fts(services, query, source_ids, FTS_CANDIDATES) if lex is None else lex
     vec = _vectors(services, query, source_ids, set(lex))
     if not vec:
         return lex, False
@@ -183,33 +185,34 @@ def search_note(scope: dict[str, Any], passages: list[dict[str, Any]]) -> Option
     return note
 
 
+def answer(services: Any, query: str, scope: dict[str, Any], k: int,
+           lex: Optional[dict[int, float]] = None) -> dict[str, Any]:
+    """{passages, note, scope, reranked}: the local answer within an already resolved scope."""
+    blended, reranked = rank(services, query, scope["sourceIds"], lex)
+    best = [cid for cid, _ in sorted(blended.items(), key=lambda kv: kv[1], reverse=True)[: max(1, k)]]
+    passages = load_passages(services, best)
+    for p in passages:
+        p["score"] = round(blended.get(p["chunkId"], 0.0), 4)
+    return {"passages": passages, "note": search_note(scope, passages), "scope": scope, "reranked": reranked}
+
+
 def search(services: Any, subject_id: str, query: str, *, topic: Optional[str] = None,
            source_ids: Optional[list[str]] = None, k: int = DEFAULT_K) -> dict[str, Any]:
     """{passages, note, scope, reranked}: best chunks for a query within a subject scope (see mopple_read.py for
     the `mopple` backend)."""
     backend = getattr(getattr(services, "config", None), "knowledge_backend", "local")
-    pending = None
-    if backend == "mopple":  # asked first, in the background, while the local answer (the fallback) is computed
+    if backend == "mopple":  # Mopple ranks, the local chunks answer; the local answer is computed only when needed
         from .. import mopple_read
 
-        pending = mopple_read.start(subject_id, query, k)
+        return mopple_read.search(services, subject_id, query, topic=topic, source_ids=source_ids, k=k)
     started = time.perf_counter() if backend == "shadow" else 0.0
     scope = resolve_scope(services, subject_id, topic, source_ids)
-    ids = scope["sourceIds"]
-    blended, reranked = rank(services, query, ids)
-    best = [cid for cid, _ in sorted(blended.items(), key=lambda kv: kv[1], reverse=True)[: max(1, k)]]
-    passages = load_passages(services, best)
-    for p in passages:
-        p["score"] = round(blended.get(p["chunkId"], 0.0), 4)
-    note = search_note(scope, passages)
-    result = {"passages": passages, "note": note, "scope": scope, "reranked": reranked}
+    result = answer(services, query, scope, k)
     if backend == "shadow":  # ask Mopple too, off the request path, and compare
         from .. import mopple_shadow
 
         mopple_shadow.observe(services, subject_id, query, result, k=k,
-                              local_ms=(time.perf_counter() - started) * 1000, in_scope=list(ids))
-    elif pending is not None:  # mopple: Mopple ranks, the local chunks answer; the local answer is the fallback
-        return mopple_read.finish(services, pending, query, result, k=k, local_scores=blended)
+                              local_ms=(time.perf_counter() - started) * 1000, in_scope=list(scope["sourceIds"]))
     return result
 
 
