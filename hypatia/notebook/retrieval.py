@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 from typing import Any, Optional
 
 from ..hashing import slugify
@@ -164,6 +165,8 @@ def load_passages(services: Any, chunk_ids: list[int]) -> list[dict[str, Any]]:
 def search(services: Any, subject_id: str, query: str, *, topic: Optional[str] = None,
            source_ids: Optional[list[str]] = None, k: int = DEFAULT_K) -> dict[str, Any]:
     """{passages, note, scope}: best chunks for a query within a subject scope."""
+    backend = getattr(getattr(services, "config", None), "knowledge_backend", "local")
+    started = time.perf_counter() if backend != "local" else 0.0
     scope = resolve_scope(services, subject_id, topic, source_ids)
     ids = scope["sourceIds"]
     lex = _fts(services, query, ids, FTS_CANDIDATES)
@@ -182,7 +185,13 @@ def search(services: Any, subject_id: str, query: str, *, topic: Optional[str] =
         note = "No hay fuentes indexadas para esta asignatura/tema todavía (usa rescan o sube archivos)."
     elif not passages:
         note = (note + " " if note else "") + "Ningún pasaje de las fuentes coincide con la consulta."
-    return {"passages": passages, "note": note, "scope": scope, "reranked": bool(vec)}
+    result = {"passages": passages, "note": note, "scope": scope, "reranked": bool(vec)}
+    if backend != "local":  # shadow (and mopple, for now): ask Mopple too, off the request path
+        from .. import mopple_shadow
+
+        mopple_shadow.observe(services, subject_id, query, result, k=k,
+                              local_ms=(time.perf_counter() - started) * 1000, in_scope=list(ids))
+    return result
 
 
 def material(services: Any, subject_id: str, *, topic: Optional[str] = None,

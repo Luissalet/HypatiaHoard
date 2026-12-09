@@ -10,6 +10,7 @@ from .hoard_link.guard import parse_allowed_hosts
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PORT = 5187
+KNOWLEDGE_BACKENDS = ("local", "shadow", "mopple")
 
 
 def _env(name: str, default: str = "") -> str:
@@ -27,6 +28,8 @@ class Config:
     data_dir_configured: bool = False
     resources_dir: Path = field(default_factory=lambda: REPO_ROOT / "resources")
     dist_dir: Path = field(default_factory=lambda: REPO_ROOT / "dist-hoard")
+    knowledge_backend: str = "local"  # where library search is answered: local | shadow | mopple (see mopple_shadow.py)
+    knowledge_backend_invalid: str = ""  # the rejected value when HYPATIA_KNOWLEDGE_BACKEND was not one of the three
 
     @property
     def db_path(self) -> Path:
@@ -52,6 +55,8 @@ class Config:
         if not 1 <= port <= 65535:
             port = DEFAULT_PORT
         resources = _env("HYPATIA_RESOURCES_DIR")
+        backend = _env("HYPATIA_KNOWLEDGE_BACKEND").lower() or "local"
+        invalid = "" if backend in KNOWLEDGE_BACKENDS else backend
         return cls(
             data_dir=Path(raw_dir).expanduser() if raw_dir else REPO_ROOT / "data",
             port=port,
@@ -59,4 +64,6 @@ class Config:
             allowed_hosts=parse_allowed_hosts(_env("HYPATIA_ALLOWED_HOSTS")),
             data_dir_configured=bool(raw_dir),
             resources_dir=Path(resources).expanduser() if resources else REPO_ROOT / "resources",
+            knowledge_backend=invalid and "local" or backend,
+            knowledge_backend_invalid=invalid,
         )

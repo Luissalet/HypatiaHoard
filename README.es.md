@@ -40,6 +40,8 @@ Instala paquetes de asignaturas desde el Marketplace o desde un archivo. Los reg
 - Busca en fuentes PDF, Markdown, texto plano y DOCX. Pide respuestas con citas, genera guías de estudio, informes, preguntas frecuentes, glosarios, cronologías, un mapa mental o un resumen de audio a dos voces, y practica con un tutor socrático.
 - Convierte una sección de preguntas frecuentes terminada en preguntas de práctica, un glosario en conceptos clave o una guía, un informe o una cronología en una página de repaso.
 
+Con `HYPATIA_KNOWLEDGE_BACKEND` eliges cómo se responde la búsqueda del cuaderno: `local` (por defecto, sin cambios), `shadow` o `mopple`. Con `shadow` la biblioteca local sigue respondiendo cada búsqueda y la misma pregunta se envía también en segundo plano a Mopple's Hoard (la memoria central de la familia) para comparar ambas respuestas. Cada comparación es una línea de `data/mopple-shadow.jsonl` (con tope) y el resumen está en `knowledgeBackend` de `/api/health`. Un Mopple lento o ausente nunca retrasa ni cambia una respuesta. `mopple` se acepta pero de momento se comporta como `shadow`: Mopple aún no responde búsquedas. El ajuste se lee al arrancar.
+
 ### Rol de profesor (Profesor)
 - Se activa en la cabecera o en Ajustes; el modo estudiante sigue igual.
 - Clases y listas de alumnos con un nombre visible y correo electrónico opcional. Puedes pegar una lista o un listado CSV.

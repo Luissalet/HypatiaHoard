@@ -40,6 +40,8 @@ Install subject packages from the Marketplace or from a file. Local study record
 - Search PDF, Markdown, plain-text and DOCX sources. Ask for cited answers, generate study guides, briefings, FAQs, glossaries, timelines, a mind map or a two-voice audio overview, and practise with a Socratic tutor.
 - Turn a finished FAQ into practice questions, a glossary into key concepts, or a guide, briefing or timeline into a review page.
 
+Set `HYPATIA_KNOWLEDGE_BACKEND` to choose how notebook search is answered: `local` (default, unchanged), `shadow` or `mopple`. With `shadow` the local library still answers every search, and the same question is also sent in the background to Mopple's Hoard (the family's central memory) so the two answers can be compared. Each comparison is one line in `data/mopple-shadow.jsonl` (capped) and the summary is in `knowledgeBackend` of `/api/health`. A slow or missing Mopple never delays or changes an answer. `mopple` is accepted but behaves as `shadow` for now: Mopple does not answer searches yet. The setting is read at start-up.
+
 ### Teacher role (Profesor)
 - Switch it on in the header or in Settings; student mode stays as it is.
 - Classes and student rosters with a display name and optional email. Paste a list or a CSV roster.
