@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from .. import bank, study
+from ..hashing import normalize_text
 from ..hoard_link import fam_know, fam_open, fam_related, family
 from ..mopple_shadow import scope_of
 from . import bookmarks, retrieval, sources, worker
@@ -86,7 +87,8 @@ class EvidenceCreateArgs(BaseModel):
 
 
 class EvidenceListArgs(BaseModel):
-    pass
+    q: str = ""
+    subject: str | None = None
 
 
 class EvidenceGetArgs(BaseModel):
@@ -185,9 +187,23 @@ def start_review(services, args: EvidenceGetArgs) -> dict:
     return study.start_selection(services, ordered)
 
 
-def listing(services) -> dict:
+def listing(services, q: str = "", subject: str | None = None) -> dict:
     entries = services.store.kv_get(CATALOGUE) or {}
-    return {"reports": sorted(entries.values(), key=lambda entry: (entry["createdAt"], entry["id"]), reverse=True)}
+    terms = normalize_text(q).split()
+    found = []
+    for entry in entries.values():
+        text = normalize_text(f"{entry['title']} {entry['subjectName']}")
+        if terms and not all(term in text for term in terms):
+            continue
+        if subject:
+            subject_id = entry.get("subjectId")
+            if subject_id is None:
+                saved = services.store.kv_get(f"studyEvidence:{entry['id']}") or {}
+                subject_id = saved.get("subjectId")
+            if subject_id != subject:
+                continue
+        found.append({key: entry[key] for key in ("id", "title", "subjectName", "createdAt")})
+    return {"reports": sorted(found, key=lambda entry: (entry["createdAt"], entry["id"]), reverse=True)}
 
 
 def _report_text(report: dict) -> str:
@@ -223,7 +239,7 @@ def _save(services, subject: dict, title: str, claim: str, questions: list[str],
               "reference": {"uri": _uri("document", source["id"]), "revision": source["sha256"]},
               "createdAt": services.now_iso()}
     catalogue = services.store.kv_get(CATALOGUE) or {}
-    catalogue[report_id] = {key: report[key] for key in ("id", "title", "subjectName", "createdAt")}
+    catalogue[report_id] = {key: report[key] for key in ("id", "title", "subjectId", "subjectName", "createdAt")}
     services.store.kv_set(key, report)
     services.store.kv_set(CATALOGUE, catalogue)
     return report

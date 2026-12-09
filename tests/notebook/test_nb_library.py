@@ -523,3 +523,18 @@ def test_find_family_material_from_evidence_scope(client, monkeypatch):
     assert calls[0] == calls[1] and calls[0]["scope"] == scope
     assert calls[0]["uri"] == "hoard://hypatia/citation/evidence%3Aprism-report"
     assert "A violet ray appears." in calls[0]["text"] and calls[0]["timeout_s"] == 3
+
+
+def test_filter_evidence_catalogue_including_older_unspecialized_entries(client):
+    svc = client.services
+    old = {"id": "legacy", "title": "Óptica de prismas", "subjectName": "Laboratorio", "createdAt": "1"}
+    other = {"id": "other", "title": "Óptica de lentes", "subjectName": "Física", "createdAt": "2"}
+    unrelated = {"id": "other-title", "title": "Mecánica", "subjectName": "Laboratorio", "createdAt": "3"}
+    svc.store.kv_set("studyEvidenceCatalogue", {"legacy": old, "other": {**other, "subjectId": "sub2"},
+                                                "other-title": {**unrelated, "subjectId": "sub1"}})
+    svc.store.kv_set("studyEvidence:legacy", {"subjectId": "sub1"})
+    args = {"q": "optica LABORATORIO", "subject": "sub1"}
+    response = client.get("/api/notebook/library/evidence", params=args)
+    assert response.status_code == 200 and response.json() == {"reports": [old]}
+    assert call_tool(svc, "study_evidence_list", args) == response.json()
+    assert client.get("/api/notebook/library/evidence").json()["reports"] == [unrelated, other, old]

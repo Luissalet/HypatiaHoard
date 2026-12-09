@@ -387,9 +387,9 @@ NOTEBOOK_TOOLS: list[Tool] = [
     ),
     Tool(
         "study_evidence_list",
-        "List evidence reports available in the notebook library.\n"
+        "Find evidence reports by title or subject in the notebook library.\n"
         "Sinónimos: listar evidencias, informes de evidencias, list evidence reports.",
-        evidence.EvidenceListArgs, ann(True), lambda services, args: evidence.listing(services),
+        evidence.EvidenceListArgs, ann(True), lambda services, args: evidence.listing(services, args.q, args.subject),
     ),
     Tool(
         "study_evidence_get",

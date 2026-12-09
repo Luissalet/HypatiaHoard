@@ -60,6 +60,8 @@ const copy = {
   es: {
     create: 'Nuevo informe', cancel: 'Cancelar', back: 'Volver a evidencias', save: 'Guardar informe',
     subject: 'Asignatura', subjectEmpty: 'Elige una asignatura', title: 'Título', claim: 'Afirmación',
+    searchReports: 'Buscar informes', searchHint: 'Título o asignatura', allSubjects: 'Todas las asignaturas',
+    emptySearch: 'Ningún informe coincide con esta búsqueda.',
     questions: 'Preguntas pendientes', questionHint: 'Una pregunta por línea', passages: 'Pasajes guardados',
     emptyPassages: 'Guarda un pasaje para citarlo en el informe.', empty: 'Aún no hay informes de evidencias.',
     loading: 'Cargando evidencias…', failed: 'No se han podido cargar las evidencias.',
@@ -73,6 +75,8 @@ const copy = {
   en: {
     create: 'New report', cancel: 'Cancel', back: 'Back to evidence', save: 'Save report',
     subject: 'Subject', subjectEmpty: 'Choose a subject', title: 'Title', claim: 'Claim',
+    searchReports: 'Find reports', searchHint: 'Title or subject', allSubjects: 'All subjects',
+    emptySearch: 'No reports match this search.',
     questions: 'Open questions', questionHint: 'One question per line', passages: 'Saved passages',
     emptyPassages: 'Save a passage to cite it here.', empty: 'No evidence reports yet.',
     loading: 'Loading evidence…', failed: 'Evidence could not be loaded.',
@@ -266,10 +270,23 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
   const labels = english ? copy.en : copy.es;
   const [params, setParams] = useSearchParams();
   const reportId = params.get('report');
+  const query = params.get('evidence_q') ?? '';
+  const subject = params.get('evidence_subject') ?? '';
+  const filters = new URLSearchParams();
+  if (query.trim()) filters.set('q', query.trim());
+  if (subject) filters.set('subject', subject);
+  const listSearch = filters.toString();
   const [creating, setCreating] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<{ route: string; reports?: Summary[]; report?: EvidenceReport; failed?: boolean }>();
-  const route = reportId ?? '';
+  const route = reportId ?? `list:${listSearch}`;
+
+  function updateFilter(key: 'evidence_q' | 'evidence_subject', value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  }
 
   function select(id?: string) {
     setCreating(false);
@@ -282,16 +299,18 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
   useEffect(() => {
     if (creating) return;
     const controller = new AbortController();
-    const url = reportId ? `${endpoint}/${encodeURIComponent(reportId)}` : endpoint;
-    void hoardJson<EvidenceReport | { reports: Summary[] }>(url, { signal: controller.signal })
-      .then((response) => {
-        if (!controller.signal.aborted) setData('reports' in response
-          ? { route, reports: response.reports } : { route, report: response });
-      }).catch(() => {
-        if (!controller.signal.aborted) setData({ route, failed: true });
-      });
-    return () => controller.abort();
-  }, [reportId, route, creating, attempt]);
+    const url = reportId ? `${endpoint}/${encodeURIComponent(reportId)}` : `${endpoint}?${listSearch}`;
+    const timer = window.setTimeout(() => {
+      void hoardJson<EvidenceReport | { reports: Summary[] }>(url, { signal: controller.signal })
+        .then((response) => {
+          if (!controller.signal.aborted) setData('reports' in response
+            ? { route, reports: response.reports } : { route, report: response });
+        }).catch(() => {
+          if (!controller.signal.aborted) setData({ route, failed: true });
+        });
+    }, !reportId && listSearch ? 180 : 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [reportId, route, listSearch, creating, attempt]);
 
   const result = data?.route === route ? data : undefined;
   const report = result?.report;
@@ -308,12 +327,29 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
           <Button size="sm" variant="secondary" onClick={() => reportId ? select() : setCreating(true)}>
             {reportId ? labels.back : labels.create}
           </Button>
+          {!reportId && (
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              <label>
+                {labels.searchReports}
+                <input type="search" className={field} placeholder={labels.searchHint} value={query} aria-label={labels.searchReports}
+                  onChange={(event) => updateFilter('evidence_q', event.target.value)} />
+              </label>
+              <label>
+                {labels.subject}
+                <select className={field} value={subject} aria-label={labels.subject}
+                  onChange={(event) => updateFilter('evidence_subject', event.target.value)}>
+                  <option value="">{labels.allSubjects}</option>
+                  {subjects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+            </div>
+          )}
           {!result && <p role="status">{labels.loading}</p>}
           {result?.failed && <div className="flex flex-wrap items-center gap-2">
             <p role="alert">{labels.failed}</p>
             <Button size="sm" variant="ghost" onClick={() => { setData(undefined); setAttempt((n) => n + 1); }}>{labels.retry}</Button>
           </div>}
-          {result?.reports?.length === 0 && <p>{labels.empty}</p>}
+          {result?.reports?.length === 0 && <p>{listSearch ? labels.emptySearch : labels.empty}</p>}
           {!!result?.reports?.length && <ul className="divide-y divide-ink-700">
             {result.reports.map((item) => <li key={item.id}>
               <button type="button" onClick={() => select(item.id)}
