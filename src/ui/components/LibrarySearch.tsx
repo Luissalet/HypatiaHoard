@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { hoardJson } from '@/data/hoardClient';
 
@@ -21,11 +21,83 @@ interface SearchResult {
 const copy = {
   es: { subject: 'Filtrar por asignatura', all: 'Todas las asignaturas', loading: 'Buscando en el cuaderno…',
         empty: 'Ningún pasaje coincide con la búsqueda.', failed: 'No se ha podido buscar en el cuaderno.',
-        retry: 'Reintentar', page: 'pág.' },
+        retry: 'Reintentar', page: 'pág.', create: 'Crear tarjeta', prompt: 'Pregunta', answer: 'Respuesta',
+        fallbackAnswer: 'Usar el texto del pasaje', save: 'Guardar tarjeta', saving: 'Guardando…',
+        cancel: 'Cancelar', saved: 'Tarjeta añadida al repaso.', existing: 'La tarjeta ya estaba en el banco.',
+        open: 'Abrir tarjeta', cardFailed: 'No se ha podido guardar la tarjeta.' },
   en: { subject: 'Filter by subject', all: 'All subjects', loading: 'Searching the notebook…',
         empty: 'No passages match your search.', failed: 'The notebook search failed.',
-        retry: 'Try again', page: 'p.' },
+        retry: 'Try again', page: 'p.', create: 'Create card', prompt: 'Question', answer: 'Answer',
+        fallbackAnswer: 'Use the passage text', save: 'Save card', saving: 'Saving…',
+        cancel: 'Cancel', saved: 'Card added to review.', existing: 'This card is already in your bank.',
+        open: 'Open card', cardFailed: 'The card could not be saved.' },
 };
+
+function PassageCardForm({ passage, labels, onCancel }: {
+  passage: Passage;
+  labels: typeof copy.es;
+  onCancel: () => void;
+}) {
+  const [prompt, setPrompt] = useState('');
+  const [answer, setAnswer] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [created, setCreated] = useState<{ questionId: string; existing: boolean }>();
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving || !prompt.trim()) return;
+    setSaving(true);
+    setFailed(false);
+    try {
+      const result = await hoardJson<{ questionId: string; existing: boolean }>('/notebook/library/passage-card', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source_id: passage.sourceId, chunk_id: passage.chunkId, prompt, answer }),
+      });
+      const { syncNow } = await import('@/data/hoardSync');
+      void syncNow();
+      setCreated(result);
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (created) return (
+    <div role="status" className="flex flex-wrap gap-3 px-2 pb-3 text-sm text-ink-300">
+      <span>{created.existing ? labels.existing : labels.saved}</span>
+      <Link to={`/open/question/${encodeURIComponent(created.questionId)}`} className="text-amber-400 underline">
+        {labels.open}
+      </Link>
+    </div>
+  );
+
+  const fieldClass = 'mt-1 w-full rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-ink-100';
+  return (
+    <form onSubmit={save} className="space-y-3 px-2 pb-3">
+      <label className="block text-sm text-ink-300">
+        {labels.prompt}
+        <input required value={prompt} onChange={(event) => setPrompt(event.target.value)} className={fieldClass} />
+      </label>
+      <label className="block text-sm text-ink-300">
+        {labels.answer}
+        <textarea value={answer} onChange={(event) => setAnswer(event.target.value)}
+          placeholder={labels.fallbackAnswer} rows={2} className={fieldClass} />
+      </label>
+      {failed && <p role="alert" className="text-sm text-ink-300">{labels.cardFailed}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={saving} className="rounded-lg bg-amber-400 px-3 py-2 text-sm font-medium text-ink-950 disabled:opacity-70">
+          {saving ? labels.saving : labels.save}
+        </button>
+        <button type="button" onClick={onCancel} className="rounded-lg px-3 py-2 text-sm text-ink-300 hover:bg-ink-700">
+          {labels.cancel}
+        </button>
+      </div>
+    </form>
+  );
+}
 
 export function LibrarySearch({ query, subjects, english }: {
   query: string;
@@ -35,6 +107,7 @@ export function LibrarySearch({ query, subjects, english }: {
   const labels = english ? copy.en : copy.es;
   const [subject, setSubject] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [editing, setEditing] = useState<number>();
   const [result, setResult] = useState<SearchResult>();
   const request = JSON.stringify([query, subject, attempt]);
   const passages = result?.request === request ? result.passages : undefined;
@@ -87,6 +160,14 @@ export function LibrarySearch({ query, subjects, english }: {
                   </span>
                   <span className="mt-1 block break-words text-sm text-ink-300">{passage.snippet}</span>
                 </Link>
+                {editing === passage.chunkId ? (
+                  <PassageCardForm passage={passage} labels={labels} onCancel={() => setEditing(undefined)} />
+                ) : (
+                  <button type="button" onClick={() => setEditing(passage.chunkId)}
+                    className="mb-1 rounded-md px-2 py-2 text-sm text-amber-400 hover:bg-ink-700">
+                    {labels.create}
+                  </button>
+                )}
               </li>
             ))}
           </ul>

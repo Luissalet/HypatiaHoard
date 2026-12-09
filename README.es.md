@@ -38,6 +38,7 @@ Instala paquetes de asignaturas desde el Marketplace o desde un archivo. Los reg
 
 ### Cuaderno sobre tus fuentes
 - Elige **Pasajes** en el buscador del inicio para encontrar texto en toda la biblioteca indexada. Filtra por asignatura y abre directamente el fragmento encontrado.
+- Crea una tarjeta de repaso desde un pasaje. La tarjeta conserva un enlace a la fuente y toma el texto del pasaje como respuesta si dejas el campo en blanco.
 - Busca en fuentes PDF, Markdown, texto plano y DOCX. Pide respuestas con citas, genera guías de estudio, informes, preguntas frecuentes, glosarios, cronologías, un mapa mental o un resumen de audio a dos voces, y practica con un tutor socrático.
 - Convierte una sección de preguntas frecuentes terminada en preguntas de práctica, un glosario en conceptos clave o una guía, un informe o una cronología en una página de repaso.
 

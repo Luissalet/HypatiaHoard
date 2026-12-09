@@ -30,3 +30,25 @@ def test_search_library_across_subjects_and_open_a_passage(svc):
     assert hit["uri"].startswith(f"hoard://hypatia/document/{hit['sourceId']}#")
     destination = locate.locate(svc, "source", hit["sourceId"], chunk=hit["chunkId"])
     assert destination["passage"]["chunk"] == hit["chunkId"]
+
+
+def test_create_review_card_from_exact_passage(client):
+    svc = client.services
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics", "createdAt": "x", "updatedAt": "x"})
+    source, _ = sources.save_upload(svc, "sub1", "Blue prism.md", b"# Invented concept\nThe prism splits light.")
+    sources.index_source(svc, source["id"])
+    hit = call_tool(svc, "notebook_search", {"query": "prism"})["passages"][0]
+
+    args = {"source_id": hit["sourceId"], "chunk_id": hit["chunkId"], "prompt": "What does this prism do?"}
+    response = client.post("/api/notebook/library/passage-card", json=args)
+    assert response.status_code == 200
+    created = response.json()
+
+    saved = svc.store.get("question", created["questionId"])
+    assert saved["subjectId"] == "sub1"
+    assert saved["stats"]["seen"] == 0
+    assert "splits light" in saved["modelAnswer"]
+    assert created["sourceRef"] == saved["sourceRef"] == hit["uri"]
+    assert f"?chunk={hit['chunkId']}" in saved["explanation"]
+    repeated = call_tool(svc, "notebook_passage_card", args)
+    assert repeated["questionId"] == created["questionId"] and repeated["existing"]

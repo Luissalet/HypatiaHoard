@@ -5,3 +5,5 @@ Hypatia reúne asignaturas, preguntas, repaso espaciado y un cuaderno de fuentes
 `notebook_search` busca en una asignatura si se le pasa `subject`. También admite tema y fuentes en ese ámbito. Si se omite `subject`, busca por palabras en la biblioteca indexada y devuelve la asignatura, página, extracto y dirección de cada fragmento. La búsqueda transversal se ejecuta en el índice local y no necesita un modelo.
 
 La interfaz ofrece esta búsqueda en **Pasajes**, en el inicio. La API la expone como `GET /api/notebook/library/search?q=...`, con filtro opcional `subject` por identificador. Los resultados abren el pasaje en el cuaderno.
+
+`notebook_passage_card` crea una tarjeta a partir de los identificadores `sourceId` y `chunkId` devueltos por la búsqueda transversal. Recibe `source_id`, `chunk_id`, `prompt` y una respuesta opcional. En la interfaz, el control **Crear tarjeta** aparece junto al pasaje. La API ofrece la misma acción en `POST /api/notebook/library/passage-card`.

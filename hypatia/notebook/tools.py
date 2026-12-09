@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import time
 from typing import Any, Literal, Optional
+from urllib.parse import quote
 
 from pydantic import BaseModel, Field
 
+from .. import bank
 from ..hoard_link import waiting
 from ..tooling import Tool, ann
 from . import ask as ask_mod
-from . import retrieval, sources, studio, tutor, worker
+from . import locate, retrieval, sources, studio, tutor, worker
 from .llm import NoModel
 from .schema import rows
 
@@ -38,6 +40,13 @@ class NotebookSearchArgs(BaseModel):
     topic: Optional[str] = Field(None, max_length=200, description=TOPIC_DESC)
     source_ids: Optional[list[str]] = Field(None, max_length=50)
     k: int = Field(8, ge=1, le=20, description="How many passages.")
+
+
+class PassageCardArgs(BaseModel):
+    source_id: str = Field(..., min_length=1, max_length=200)
+    chunk_id: int = Field(..., gt=0)
+    prompt: str = Field(..., min_length=1, max_length=2000)
+    answer: Optional[str] = Field(None, max_length=8000, description="Defaults to the selected passage text.")
 
 
 class NotebookAskArgs(BaseModel):
@@ -124,6 +133,31 @@ def run_notebook_search(services: Any, args: NotebookSearchArgs) -> dict[str, An
     return out
 
 
+def run_passage_card(services: Any, args: PassageCardArgs) -> dict[str, Any]:
+    prompt = args.prompt.strip()
+    if not prompt:
+        raise ValueError("A question needs a prompt.")
+    with services.db.tx():
+        located = locate.locate(services, "source", args.source_id, chunk=args.chunk_id)
+        passage = located["passage"]
+        if passage is None:
+            raise LookupError("Passage not found in this source.")
+        subject = services.resolve_subject(located["subjectId"])
+        topic = bank.ensure_topic(services, subject["id"], None)
+        source_ref = retrieval.passage_address(args.source_id, passage["ord"], args.chunk_id, passage["page"])
+        source_url = f"/#/open/source/{quote(args.source_id, safe='')}?chunk={args.chunk_id}"
+        source_label = located["title"].replace("[", "\\[").replace("]", "\\]")
+        question, existing = bank.add_question(
+            services, subject, topic, {
+                "type": "DESARROLLO",
+                "prompt": prompt,
+                "modelAnswer": (args.answer or "").strip() or passage["text"],
+                "explanation": f"[{source_label}]({source_url})",
+            }, origin="alumno", source_ref=source_ref,
+        )
+    return {"questionId": question["id"], "sourceRef": question["sourceRef"], "existing": existing}
+
+
 def run_notebook_ask(services: Any, args: NotebookAskArgs) -> dict[str, Any]:
     return ask_mod.ask(services, args.subject, args.question, topic=args.topic, source_ids=args.source_ids,
                        chat_id=args.chat_id)
@@ -192,6 +226,14 @@ NOTEBOOK_TOOLS: list[Tool] = [
         "compose the answer yourself; cite with [n] and never invent sources.\n"
         "Sinónimos: buscar en el temario, buscar en los PDF, dónde dice, pasajes, fragmentos, search notes.",
         NotebookSearchArgs, ann(True), run_notebook_search,
+    ),
+    Tool(
+        "notebook_passage_card",
+        "Create a practice card from an indexed notebook passage (crear tarjeta con fuente).\n"
+        "Use sourceId and chunkId from a library search, plus the question. The answer can be supplied "
+        "or taken from the saved passage. Returns the question id and its source address.\n"
+        "Sinónimos: tarjeta con cita, crear pregunta desde pasaje, añadir al repaso, card from passage.",
+        PassageCardArgs, ann(False, False, True), run_passage_card,
     ),
     Tool(
         "notebook_ask",

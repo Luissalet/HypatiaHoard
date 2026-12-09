@@ -217,6 +217,13 @@ def search(services: Any, subject_id: str, query: str, *, topic: Optional[str] =
     return result
 
 
+def passage_address(source_id: str, ordinal: int, chunk_id: int, page: int | None) -> str:
+    locator = f"ord:{ordinal}/chunk:{chunk_id}"
+    if page is not None:
+        locator += f"/page:{page}"
+    return f"hoard://hypatia/document/{quote(source_id, safe='')}#{locator}"
+
+
 def search_library(services: Any, query: str, *, subject_id: str | None = None,
                    k: int = DEFAULT_K) -> dict[str, Any]:
     """Rank indexed passages across the study bank, with an optional subject filter."""
@@ -236,17 +243,13 @@ def search_library(services: Any, query: str, *, subject_id: str | None = None,
         """, [expression, *selected, k])
     passages = []
     for hit in hits:
-        source_id = quote(hit["source_id"], safe="")
-        locator = f"ord:{hit['ord']}/chunk:{hit['id']}"
-        if hit["page"] is not None:
-            locator += f"/page:{hit['page']}"
         passages.append({
             "n": len(passages) + 1,
             "chunkId": hit["id"], "sourceId": hit["source_id"],
             "subjectId": hit["subject_id"], "subjectName": subjects[hit["subject_id"]],
             "title": hit["title"], "filename": hit["filename"], "page": hit["page"],
             "heading": hit["heading"], "snippet": snippet(hit["text"]),
-            "uri": f"hoard://hypatia/document/{source_id}#{locator}",
+            "uri": passage_address(hit["source_id"], hit["ord"], hit["id"], hit["page"]),
         })
     return {"passages": passages}
 
