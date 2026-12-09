@@ -44,7 +44,7 @@ def add_excerpt(services, subject: str, uri: str, title: str, excerpt: str, loca
 
 def add_document(services, subject: str, uri: str) -> dict:
     original = fam_open.parse(uri)
-    if original is None or original["app"] != "kafka" or original["kind"] != "document":
+    if original is None or original["app"].lower() != "kafka" or original["kind"].lower() != "document":
         raise ValueError("Select an archived document address.")
     subject_id = services.resolve_subject(subject)["id"]
     outcome = family.call("kafka", "doc_get", {"doc": original["id"]}, timeout=15)

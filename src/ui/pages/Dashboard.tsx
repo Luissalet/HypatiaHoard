@@ -722,7 +722,7 @@ export function Dashboard() {
                 <>
                   <div className="relative">
                     <input type="search" value={globalSearch} onChange={(event) => updateSearch('q', event.target.value)}
-                      placeholder={searchFamily ? (english ? 'Search central memory…' : 'Buscar en la memoria central…')
+                      placeholder={searchFamily ? (english ? 'Search or paste a family address…' : 'Busca o pega una dirección de la familia…')
                         : searchPassages ? (english ? 'Search the notebook library…' : 'Buscar en el cuaderno…')
                           : (english ? 'Search questions in all subjects…' : 'Buscar preguntas en todas las asignaturas…')}
                       aria-label={searchFamily ? (english ? 'Find family sources' : 'Buscar fuentes de la familia')

@@ -13,7 +13,7 @@ interface FamilyItem {
 
 const copy = {
   es: { loading: 'Buscando en la memoria central…', unavailable: 'La memoria central no responde.',
-        empty: 'Ningún resultado en la memoria central.', retry: 'Reintentar', untitled: 'Sin título',
+        empty: 'Ningún resultado en la memoria central.', address: 'Dirección de la familia', retry: 'Reintentar', untitled: 'Sin título',
         subject: 'Asignatura de destino', select: 'Elige una asignatura', open: 'Abrir original',
         add: 'Añadir extracto', adding: 'Añadiendo…', added: 'Extracto añadido al cuaderno.',
         openSource: 'Abrir fuente', openError: 'No se ha podido abrir el original.',
@@ -21,7 +21,7 @@ const copy = {
         documentAdded: 'Texto añadido al cuaderno.', noText: 'El documento aún no tiene texto extraído.',
         documentError: 'No se ha podido leer el documento.' },
   en: { loading: 'Searching central memory…', unavailable: 'Central memory is unavailable.',
-        empty: 'No results in central memory.', retry: 'Try again', untitled: 'Untitled',
+        empty: 'No results in central memory.', address: 'Family address', retry: 'Try again', untitled: 'Untitled',
         subject: 'Destination subject', select: 'Choose a subject', open: 'Open original',
         add: 'Add excerpt', adding: 'Adding…', added: 'Excerpt added to the notebook.',
         openSource: 'Open source', openError: 'The original could not be opened.',
@@ -41,7 +41,7 @@ function FamilyResult({ item, subject, labels }: {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState<{ sourceId: string; subject: string }>();
   const [savedDocument, setSavedDocument] = useState<{ sourceId: string; subject: string }>();
-  const document = item.uri.startsWith('hoard://kafka/document/');
+  const document = item.uri.toLowerCase().startsWith('hoard://kafka/document/');
 
   async function addDocument() {
     setAdding('document');
@@ -140,10 +140,14 @@ export function FamilyLibrarySearch({ query, subjects, english }: {
   const subject = targetSubject || (subjects.length === 1 ? subjects[0].id : '');
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ request: string; items: FamilyItem[] | null }>();
+  const addressApp = /^hoard:\/\/([^/\s]+)\/[^/\s]+\/\S+$/i.exec(query)?.[1];
   const request = JSON.stringify([query, attempt]);
-  const items = result?.request === request ? result.items : undefined;
+  const items = addressApp
+    ? [{ uri: query, app: addressApp, title: labels.address, locator: null, snippet: '' }]
+    : result?.request === request ? result.items : undefined;
 
   useEffect(() => {
+    if (addressApp) return;
     const controller = new AbortController();
     const params = new URLSearchParams({ q: query });
     const timer = window.setTimeout(() => {
@@ -159,7 +163,7 @@ export function FamilyLibrarySearch({ query, subjects, english }: {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, request]);
+  }, [addressApp, query, request]);
 
   return (
     <div lang={english ? 'en' : 'es'} className="mt-1 rounded-xl border border-ink-700 bg-ink-800 p-3">
