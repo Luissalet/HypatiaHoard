@@ -8,7 +8,10 @@ from hypatia.notebook import NOTEBOOK_TOOLS, chats, tutor
 from hypatia.tooling import Tool
 
 EXPECTED_TOOLS = {"notebook_sources", "source_add", "notebook_search", "notebook_ask", "studio_generate",
-                  "studio_get", "studio_to_questions", "studio_list", "tutor_turn"}
+                  "studio_get", "studio_to_questions", "studio_list", "tutor_turn",
+                  "notebook_passage_card", "notebook_bookmark_save", "notebook_bookmarks",
+                  "notebook_bookmark_remove", "notebook_family_search", "notebook_family_add_excerpt",
+                  "notebook_studio_publish"}
 
 
 def _questions(svc):
@@ -131,7 +134,8 @@ def test_tool_catalog_shape():
         json.dumps(t.input_model.model_json_schema())
         assert set(t.annotations) >= {"readOnlyHint", "destructiveHint", "idempotentHint"}
     ro = {t.name for t in NOTEBOOK_TOOLS if t.annotations["readOnlyHint"]}
-    assert ro == {"notebook_sources", "notebook_search", "studio_get", "studio_list"}
+    assert ro == {"notebook_sources", "notebook_search", "studio_get", "studio_list",
+                  "notebook_bookmarks", "notebook_family_search"}
 
 
 def _tool(name):
