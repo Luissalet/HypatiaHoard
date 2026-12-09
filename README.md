@@ -40,7 +40,7 @@ Select questions in the home search to start a practice session across subjects.
 
 ### Notebook over your sources
 
-Under **Evidence**, build an evidence report from saved passages, keeping their notes and links alongside a claim and open questions. Passages sent by other apps appear there with their original page or fragment and revision. Send a report to the family as a discovery, a case hypothesis or an editable draft, and open the result from its receipt.
+Under **Evidence**, build an evidence report from saved passages, keeping their notes and links alongside a claim and open questions. Turn an open question into a study card with a reference answer and a link back to its evidence. Passages sent by other apps appear there with their original page or fragment and revision. Send a report to the family as a discovery, a case hypothesis or an editable draft, and open the result from its receipt.
 
 From **Saved**, archive selected passages and their notes as a family document with links to the original passages.
 

@@ -332,6 +332,12 @@ def run_tutor_turn(services: Any, args: TutorTurnArgs) -> dict[str, Any]:
 
 NOTEBOOK_TOOLS: list[Tool] = [
     Tool(
+        "study_evidence_review_card",
+        "Save a pending evidence question as a study card with a reference answer and a link back.\n"
+        "Sinónimos: practicar preguntas del informe, tarjeta de evidencia, evidence review card.",
+        evidence.EvidenceReviewArgs, ann(False, False, True), evidence.add_review_card,
+    ),
+    Tool(
         "study_evidence_send",
         "Send an evidence report to a discovery, case hypothesis or editable draft.\n"
         "Sinónimos: enviar evidencias, transferir informe con citas, send evidence report.",

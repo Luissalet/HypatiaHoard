@@ -408,3 +408,27 @@ def test_send_evidence_and_keep_destination_receipts(client, monkeypatch):
     assert calls[2][2]["payload"]["case"]["revision"] == "base-r2"
     assert calls[3][2]["payload"]["sections"][0]["citations"] == quotes
     assert {item["app"] for item in evidence.get(svc, report_id)["sent"]} == set(kinds)
+
+
+def test_save_pending_evidence_question_as_a_review_card(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    monkeypatch.setattr(evidence.worker, "submit_index", lambda *args: None)
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    with svc.db.tx():
+        report = evidence._save(svc, svc.resolve_subject("sub1"), "Invented refraction", "The prism bends light.",
+                                ["What changes when the prism rotates?"],
+                                [{"source": {"uri": "hoard://kafka/document/prism", "revision": "doc-r4", "locator": "page:8"},
+                                  "excerpt": "A fictitious beam divides."}])
+    args = {"index": 0, "answer": "The angle of the refracted ray changes."}
+    body = client.post(f"/api/notebook/library/evidence/{report['id']}/review", json=args)
+    assert body.status_code == 200 and not body.json()["existing"]
+    question_id = body.json()["questionId"]
+    question = svc.store.get("question", question_id)
+    assert question["subjectId"] == "sub1" and question["prompt"] == report["questions"][0]
+    assert question["modelAnswer"] == args["answer"] and report["id"] in question["explanation"]
+    assert call_tool(svc, "study_evidence_review_card", {**args, "id": report["id"]}) == {
+        "questionId": question_id, "existing": True,
+    }
+    assert client.get(f"/api/notebook/library/evidence/{report['id']}").json()["reviewCards"] == {"0": question_id}

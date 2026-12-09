@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from .. import bank
 from ..hoard_link import fam_open, family
 from . import bookmarks, sources, worker
 from .schema import row
@@ -91,6 +92,15 @@ class EvidenceGetArgs(BaseModel):
     id: str
 
 
+class EvidenceReviewBody(BaseModel):
+    index: int
+    answer: str
+
+
+class EvidenceReviewArgs(EvidenceReviewBody):
+    id: str
+
+
 def _digest(value) -> str:
     text = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return sha256(text.encode("utf-8")).hexdigest()
@@ -116,7 +126,43 @@ def get(services, report_id: str) -> dict:
     if not report:
         raise LookupError("Evidence report not found.")
     sent = services.store.kv_get(f"studyEvidenceSent:{report_id}")
-    return {**report, "sent": list(sent.values())} if sent else report
+    cards = services.store.kv_get(f"studyEvidenceReview:{report_id}") or {}
+    active_cards = {index: card for index, card in cards.items() if services.store.get("question", card)}
+    if sent:
+        report = {**report, "sent": list(sent.values())}
+    if active_cards:
+        report = {**report, "reviewCards": active_cards}
+    return report
+
+
+def add_review_card(services, args: EvidenceReviewArgs) -> dict:
+    key = f"studyEvidenceReview:{args.id}"
+    index = str(args.index)
+    with services.db.tx():
+        report = get(services, args.id)
+        if not 0 <= args.index < len(report["questions"]):
+            raise LookupError("Evidence question not found.")
+        cards = services.store.kv_get(key) or {}
+        saved = cards.get(index)
+        if saved and services.store.get("question", saved):
+            return {"questionId": saved, "existing": True}
+        if not args.answer.strip():
+            raise ValueError("A reference answer is needed for review.")
+        subject = services.resolve_subject(report["subjectId"])
+        topic = bank.ensure_topic(services, subject["id"], None)
+        label = report["title"].replace("[", "\\[").replace("]", "\\]")
+        path = f"/#/?in=evidence&report={quote(report['id'], safe='')}"
+        question, existing = bank.add_question(
+            services, subject, topic, {
+                "type": "DESARROLLO",
+                "prompt": report["questions"][args.index],
+                "modelAnswer": args.answer.strip(),
+                "explanation": f"[{label}]({path})",
+            }, origin="alumno", source_ref=report["reference"]["uri"],
+        )
+        cards[index] = question["id"]
+        services.store.kv_set(key, cards)
+    return {"questionId": question["id"], "existing": existing}
 
 
 def listing(services) -> dict:

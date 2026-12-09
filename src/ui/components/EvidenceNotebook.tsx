@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { openFamilyAddress } from '@/data/familyOpen';
 import { hoardJson } from '@/data/hoardClient';
 import { Button } from '@/ui/components';
+import { EvidenceReview } from './EvidenceReview';
 import { EvidenceHandoff, type EvidenceReceipt } from './EvidenceHandoff';
 
 export interface EvidenceRef {
@@ -33,6 +34,7 @@ export interface EvidenceReport extends Summary {
   sourceId: string;
   context: { origin: EvidenceRef; project?: EvidenceRef } | null;
   sent?: EvidenceReceipt[];
+  reviewCards?: Record<string, string>;
 }
 
 interface Bookmark {
@@ -267,9 +269,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
             {report.claim && <p className="whitespace-pre-wrap break-words text-base text-ink-100">{report.claim}</p>}
             {report.questions.length > 0 && <section>
               <h3 className="font-medium text-ink-100">{labels.questions}</h3>
-              <ul className="list-disc space-y-1 break-words pl-5">
-                {report.questions.map((question, index) => <li key={index}>{question}</li>)}
-              </ul>
+              <EvidenceReview key={report.id} report={report} english={english} />
             </section>}
             <section>
               <h3 className="font-medium text-ink-100">{labels.citations}</h3>
