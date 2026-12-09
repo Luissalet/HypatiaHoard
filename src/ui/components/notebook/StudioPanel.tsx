@@ -35,6 +35,9 @@ export function StudioPanel({ focusItem }: StudioPanelProps = {}) {
   const [error, setError] = useState<string | null>(null);
 
   const polling = useRef(new Map<string, AbortController>());
+  const listRef = useRef<HTMLUListElement>(null);
+  const itemsRef = useRef<HTMLDivElement>(null);
+  const revealed = useRef(false);
 
   const upsert = useCallback((item: StudioItem) => {
     setItems((prev) => {
@@ -113,6 +116,28 @@ export function StudioPanel({ focusItem }: StudioPanelProps = {}) {
   };
 
   const selected = items?.find((x) => x.id === selectedId) ?? null;
+
+  // Opened from an address: once the list holds the item, bring it on screen. On a phone the list is a horizontal
+  // strip under the generators, so the selected card can sit past the right edge and the whole block below the fold.
+  useEffect(() => {
+    if (revealed.current || !focusItem || selectedId !== focusItem || !items?.some((x) => x.id === focusItem)) return;
+    revealed.current = true;
+    const frame = requestAnimationFrame(() => {
+      const list = listRef.current;
+      const card = list?.querySelector<HTMLElement>(`[data-studio-item="${CSS.escape(focusItem)}"]`);
+      if (list && card && list.scrollWidth > list.clientWidth) {
+        const l = list.getBoundingClientRect();
+        const c = card.getBoundingClientRect();
+        list.scrollLeft += c.left + c.width / 2 - (l.left + l.width / 2);
+      }
+      const block = itemsRef.current;
+      if (block) {
+        const r = block.getBoundingClientRect();
+        if (r.top < 0 || r.top > window.innerHeight * 0.5) block.scrollIntoView?.({ block: 'start' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusItem, items, selectedId]);
 
   // The list endpoint may return summaries only: fetch the full item on selection
   const needsFull = !!selected && selected.status === 'done' && !selected.content && selected.data == null;
@@ -194,16 +219,17 @@ export function StudioPanel({ focusItem }: StudioPanelProps = {}) {
         <EmptyState title="Nada generado todavía" description="Elige un formato arriba. El resultado aparecerá aquí y se guarda en tu PC." />
       )}
       {items && items.length > 0 && (
-        <div className="flex flex-col md:flex-row gap-4">
-          <ul className="md:w-64 flex-shrink-0 flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible pb-1 md:pb-0">
+        <div ref={itemsRef} data-testid="studio-items" className="flex flex-col md:flex-row gap-4 scroll-mt-3">
+          <ul ref={listRef} className="md:w-64 flex-shrink-0 flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible pb-1 md:pb-0">
             {items.map((it) => {
               const active = it.id === selectedId;
               const running = it.status === 'queued' || it.status === 'running';
               return (
-                <li key={it.id} className="flex-shrink-0 md:flex-shrink">
+                <li key={it.id} data-studio-item={it.id} className="flex-shrink-0 md:flex-shrink">
                   <button
                     type="button"
                     onClick={() => setSelectedId(it.id)}
+                    aria-current={active ? 'true' : undefined}
                     className={`w-48 md:w-full text-left rounded-lg px-3 py-2 border transition-all ${
                       active ? 'border-amber-500/60 bg-amber-500/10' : 'border-ink-700 bg-ink-800/50 hover:border-ink-500'
                     }`}

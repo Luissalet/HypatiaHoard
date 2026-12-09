@@ -2,13 +2,15 @@
  * CitedMarkdown.tsx
  *
  * Markdown + KaTeX (same renderer as MdContent) where inline citation markers
- * like [3] or [1, 4] become clickable chips that open the citation popover.
+ * like [3] or [1, 4] become clickable chips that open the citation popover, and hoard:// addresses become family
+ * links «app · título» (the shared uri-links script; React replaces the whole HTML, so linking it afterwards is safe).
  */
 
 import { useEffect, useMemo, useRef } from 'react';
 import { renderMd } from '@/utils/renderMd';
 import type { Citation } from '@/data/hoardClient';
 import { useNotebook } from './NotebookContext';
+import { enhanceFamilyLinks } from './familyLinks';
 
 /**
  * Typography for generated markdown (the app has no prose plugin). Colours are
@@ -91,7 +93,9 @@ export function CitedMarkdown({ content, citations = [], className = '' }: Cited
   const byN = useMemo(() => new Map(citations.map((c) => [c.n, c])), [citations]);
 
   useEffect(() => {
-    if (ref.current) decorate(ref.current, new Set(byN.keys()));
+    if (!ref.current) return;
+    decorate(ref.current, new Set(byN.keys()));
+    enhanceFamilyLinks(ref.current);
   }, [html, byN]);
 
   const onClick = (e: React.MouseEvent<HTMLDivElement>) => {

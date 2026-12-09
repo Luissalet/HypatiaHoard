@@ -12,6 +12,7 @@ import type { DetailedHTMLProps, HTMLAttributes } from 'react';
 type HoardRelatedProps = DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & {
   uri?: string;
   limit?: string;
+  'item-title'?: string;
 };
 
 declare global {
@@ -39,5 +40,5 @@ export function sourceUri(sourceId: string): string {
 
 export function FamilyRelated({ sourceId, title }: { sourceId: string; title: string }) {
   useEffect(() => { void loadRelatedElement(); }, []);
-  return <hoard-related id={`related-${sourceId}`} uri={sourceUri(sourceId)} title={title} lang="es" limit="6" />;
+  return <hoard-related id={`related-${sourceId}`} uri={sourceUri(sourceId)} item-title={title} lang="es" limit="6" />;
 }
