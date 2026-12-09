@@ -21,7 +21,7 @@ from .hoard_link.copilot import make_copilot_router
 from .hoard_link.config import LinkConfig
 from .resources import index_for
 from .services import Services
-from . import knowledge_backend
+from . import family_related, knowledge_backend
 from .teacher import start as start_teacher
 
 log = logging.getLogger("hypatia")
@@ -97,6 +97,8 @@ def create_app(config: Config | None = None, services: Services | None = None) -
         return agenda_items(svc, date_from, date_to, sphere) if svc is not None else []
 
     fam_agenda.install_fastapi(app, agenda_provider)
+    # Related across the family: what the other apps know about the selected notebook source (question built here).
+    family_related.install(app)
     if notebook_router is not None:
         app.include_router(notebook_router)
 

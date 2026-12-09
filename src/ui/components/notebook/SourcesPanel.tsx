@@ -11,6 +11,7 @@ import { Button, Badge, EmptyState } from '@/ui/components';
 import { listSources, uploadSource, rescanSources, deleteSource, type NotebookSource } from '@/data/hoardClient';
 import { uploadMissingPdfs, type PdfUploadProgress } from '@/data/hoardSync';
 import { useNotebook } from './NotebookContext';
+import { FamilyRelated } from './FamilyRelated';
 
 const ORIGIN_LABEL: Record<string, string> = {
   repo: 'Repositorio',
@@ -51,6 +52,8 @@ export function SourcesPanel({ onSources }: SourcesPanelProps) {
   const [busy, setBusy] = useState<string | null>(null);
   const [pdfProgress, setPdfProgress] = useState<PdfUploadProgress | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  // The source whose «Relacionado en la familia» panel is open (one at a time).
+  const [selected, setSelected] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
@@ -210,32 +213,49 @@ export function SourcesPanel({ onSources }: SourcesPanelProps) {
       {sources && sources.length > 0 && (
         <ul className="flex flex-col divide-y divide-ink-800 border border-ink-700 rounded-xl bg-ink-800/50 overflow-hidden">
           {sources.map((s) => (
-            <li key={s.id} className="flex items-start gap-3 px-4 py-3">
-              <div className="w-9 h-9 flex-shrink-0 rounded-lg bg-ink-900 border border-ink-700 flex items-center justify-center text-[10px] font-mono uppercase text-ink-400">
-                {(s.kind || s.filename.split('.').pop() || '').slice(0, 4)}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm text-ink-100 truncate" title={s.filename}>{s.title || s.filename}</p>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-ink-500">
-                  <StatusBadge s={s} />
-                  <span>{ORIGIN_LABEL[s.origin] ?? s.origin}</span>
-                  {s.pages ? <span>· {s.pages} pág.</span> : null}
-                  {s.chunks ? <span>· {s.chunks} fragmentos</span> : null}
-                  {s.bytes ? <span>· {formatBytes(s.bytes)}</span> : null}
-                  {findLocalPdf(s.filename) && <span className="text-sage-400">· PDF en este dispositivo</span>}
+            <li key={s.id} className={`px-4 py-3 ${selected === s.id ? 'bg-ink-800/80' : ''}`}>
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 flex-shrink-0 rounded-lg bg-ink-900 border border-ink-700 flex items-center justify-center text-[10px] font-mono uppercase text-ink-400">
+                  {(s.kind || s.filename.split('.').pop() || '').slice(0, 4)}
                 </div>
-                {s.status === 'error' && s.error && <p className="text-xs text-rose-400 mt-1 break-words">{s.error}</p>}
+                <div className="min-w-0 flex-1">
+                  {/* The title opens and closes «Relacionado en la familia» for this source */}
+                  <button
+                    type="button"
+                    className="block max-w-full text-left text-sm text-ink-100 truncate rounded hover:text-amber-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+                    title={`${s.filename} · ver lo relacionado en la familia`}
+                    aria-expanded={selected === s.id}
+                    aria-controls={selected === s.id ? `related-${s.id}` : undefined}
+                    onClick={() => setSelected((current) => (current === s.id ? null : s.id))}
+                  >
+                    {s.title || s.filename}
+                  </button>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-ink-500">
+                    <StatusBadge s={s} />
+                    <span>{ORIGIN_LABEL[s.origin] ?? s.origin}</span>
+                    {s.pages ? <span>· {s.pages} pág.</span> : null}
+                    {s.chunks ? <span>· {s.chunks} fragmentos</span> : null}
+                    {s.bytes ? <span>· {formatBytes(s.bytes)}</span> : null}
+                    {findLocalPdf(s.filename) && <span className="text-sage-400">· PDF en este dispositivo</span>}
+                  </div>
+                  {s.status === 'error' && s.error && <p className="text-xs text-rose-400 mt-1 break-words">{s.error}</p>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void onDelete(s)}
+                  className="text-ink-500 hover:text-rose-400 transition-colors p-1 rounded-lg hover:bg-ink-700 flex-shrink-0"
+                  title="Quitar del cuaderno"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => void onDelete(s)}
-                className="text-ink-500 hover:text-rose-400 transition-colors p-1 rounded-lg hover:bg-ink-700 flex-shrink-0"
-                title="Quitar del cuaderno"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
+              {selected === s.id && (
+                <div className="mt-3 sm:pl-12">
+                  <FamilyRelated sourceId={s.id} title={s.title || s.filename.replace(/\.[^.]+$/, '')} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
