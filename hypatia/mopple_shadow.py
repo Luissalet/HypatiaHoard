@@ -2,8 +2,9 @@
 
 Backend flag `knowledge_backend` (env HYPATIA_KNOWLEDGE_BACKEND, else the saved setting, see knowledge_backend.py): `local` (default, today's behaviour and this
 module is never imported), `shadow` (the local store answers; the same question is also asked to Mopple in a
-background worker and the two answers are compared in `<data dir>/mopple-shadow.jsonl`) and `mopple`, which
-behaves as `shadow` until Mopple can answer.
+background worker and the two answers are compared in `<data dir>/mopple-shadow.jsonl`) and `mopple`, where
+Mopple ranks and the local chunks answer, with the local answer as the fallback (mopple_read.py; no comparison is
+recorded then).
 
 The request path only calls `observe`, which never blocks and never raises. Standard library only at import time;
 the family client is imported inside the worker.
@@ -113,8 +114,8 @@ def compare(local_ids: list[str], hits: list[dict[str, Any]], in_scope: Optional
 # ---------------------------------------------------------------- the request side
 
 def effective_backend(backend: str) -> str:
-    """What actually runs: `mopple` runs as `shadow` until Mopple answers; anything else is local."""
-    return "shadow" if backend in ("shadow", "mopple") else "local"
+    """What actually runs: `shadow` or `mopple` as asked; anything else is local."""
+    return backend if backend in ("shadow", "mopple") else "local"
 
 
 def observe(services: Any, subject_id: str, query: str, found: dict[str, Any], *, k: int,
@@ -225,7 +226,10 @@ def _append(path: Path, row: dict[str, Any]) -> None:
 # ---------------------------------------------------------------- the status surface
 
 def status(config: Any) -> dict[str, Any]:
-    """Backend, effective backend and what the shadow has seen since this process started."""
+    """Backend, effective backend, what the shadow has seen and what the `mopple` backend served since this process
+    started (`servedByMopple`, `fallbacks`, `lastFallbackReason`, `lastMoppleMs`, `timeoutS`, ...)."""
+    from . import mopple_read
+
     backend = getattr(config, "knowledge_backend", "local")
     invalid = getattr(config, "knowledge_backend_invalid", None)
     with _lock:
@@ -235,8 +239,7 @@ def status(config: Any) -> dict[str, Any]:
                "meanOverlap": round(_stats["overlapSum"] / n, 4) if n else None, "errors": _stats["errors"],
                "lastError": _stats["lastError"], "dropped": _stats["dropped"], "moppleReachable": _stats["reachable"],
                "lastComparisonAt": _stats["lastAt"]}
-    if backend == "mopple":
-        out["note"] = "mopple answers are not built yet: this runs as shadow and the local store answers"
+    out.update(mopple_read.summary())
     if invalid:
         out["note"] = f"unknown HYPATIA_KNOWLEDGE_BACKEND {invalid!r}: ignored, using {backend}"
     return out

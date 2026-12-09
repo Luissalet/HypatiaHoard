@@ -207,7 +207,7 @@ def test_config_validation(monkeypatch):
     assert bad.knowledge_backend == "local" and bad.knowledge_backend_invalid == "bogus"
     assert "bogus" in ms.status(bad)["note"] and ms.status(bad)["effectiveBackend"] == "local"
     m = ms.status(cfg("mopple"))
-    assert m["backend"] == "mopple" and m["effectiveBackend"] == "shadow" and "shadow" in m["note"]
+    assert m["backend"] == "mopple" and m["effectiveBackend"] == "mopple" and "note" not in m
     assert ms.status(cfg(None))["effectiveBackend"] == "local"
     assert ms.status(cfg("shadow"))["effectiveBackend"] == "shadow"
 

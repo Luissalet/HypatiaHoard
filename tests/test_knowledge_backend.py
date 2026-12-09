@@ -32,7 +32,7 @@ def test_put_applies_at_once_and_health_shows_the_setting(client):
     assert block["backend"] == "shadow" and block["source"] == "setting"
     client.put(URL, headers=auth(client), json={"backend": "mopple"})
     block = client.get("/api/health").json()["knowledgeBackend"]
-    assert block["backend"] == "mopple" and block["effectiveBackend"] == "shadow" and block["source"] == "setting"
+    assert block["backend"] == "mopple" and block["effectiveBackend"] == "mopple" and block["source"] == "setting"
     client.put(URL, headers=auth(client), json={"backend": "local"})
     assert client.get("/api/health").json()["knowledgeBackend"]["backend"] == "local"
 

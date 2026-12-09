@@ -162,35 +162,54 @@ def load_passages(services: Any, chunk_ids: list[int]) -> list[dict[str, Any]]:
     return out
 
 
-def search(services: Any, subject_id: str, query: str, *, topic: Optional[str] = None,
-           source_ids: Optional[list[str]] = None, k: int = DEFAULT_K) -> dict[str, Any]:
-    """{passages, note, scope}: best chunks for a query within a subject scope."""
-    backend = getattr(getattr(services, "config", None), "knowledge_backend", "local")
-    started = time.perf_counter() if backend != "local" else 0.0
-    scope = resolve_scope(services, subject_id, topic, source_ids)
+def rank(services: Any, query: str, source_ids: list[str]) -> tuple[dict[int, float], bool]:
+    """(score by chunk id, reranked?): the lexical candidates, blended with the vector scores when there are any."""
+    lex = _fts(services, query, source_ids, FTS_CANDIDATES)
+    vec = _vectors(services, query, source_ids, set(lex))
+    if not vec:
+        return lex, False
+    a, b = _minmax(lex), _minmax(vec)
+    return {cid: 0.5 * a.get(cid, 0.0) + 0.5 * b.get(cid, 0.0) for cid in set(a) | set(b)}, True
+
+
+def search_note(scope: dict[str, Any], passages: list[dict[str, Any]]) -> Optional[str]:
+    """The note of a search answer: the scope's own note, or why nothing came back."""
     ids = scope["sourceIds"]
-    lex = _fts(services, query, ids, FTS_CANDIDATES)
-    vec = _vectors(services, query, ids, set(lex))
-    if vec:
-        a, b = _minmax(lex), _minmax(vec)
-        blended = {cid: 0.5 * a.get(cid, 0.0) + 0.5 * b.get(cid, 0.0) for cid in set(a) | set(b)}
-    else:
-        blended = lex
-    best = [cid for cid, _ in sorted(blended.items(), key=lambda kv: kv[1], reverse=True)[: max(1, k)]]
-    passages = load_passages(services, best)
-    for p in passages:
-        p["score"] = round(blended.get(p["chunkId"], 0.0), 4)
     note = scope["note"]
     if not ids:
         note = "No hay fuentes indexadas para esta asignatura/tema todavía (usa rescan o sube archivos)."
     elif not passages:
         note = (note + " " if note else "") + "Ningún pasaje de las fuentes coincide con la consulta."
-    result = {"passages": passages, "note": note, "scope": scope, "reranked": bool(vec)}
-    if backend != "local":  # shadow (and mopple, for now): ask Mopple too, off the request path
+    return note
+
+
+def search(services: Any, subject_id: str, query: str, *, topic: Optional[str] = None,
+           source_ids: Optional[list[str]] = None, k: int = DEFAULT_K) -> dict[str, Any]:
+    """{passages, note, scope, reranked}: best chunks for a query within a subject scope (see mopple_read.py for
+    the `mopple` backend)."""
+    backend = getattr(getattr(services, "config", None), "knowledge_backend", "local")
+    pending = None
+    if backend == "mopple":  # asked first, in the background, while the local answer (the fallback) is computed
+        from .. import mopple_read
+
+        pending = mopple_read.start(subject_id, query, k)
+    started = time.perf_counter() if backend == "shadow" else 0.0
+    scope = resolve_scope(services, subject_id, topic, source_ids)
+    ids = scope["sourceIds"]
+    blended, reranked = rank(services, query, ids)
+    best = [cid for cid, _ in sorted(blended.items(), key=lambda kv: kv[1], reverse=True)[: max(1, k)]]
+    passages = load_passages(services, best)
+    for p in passages:
+        p["score"] = round(blended.get(p["chunkId"], 0.0), 4)
+    note = search_note(scope, passages)
+    result = {"passages": passages, "note": note, "scope": scope, "reranked": reranked}
+    if backend == "shadow":  # ask Mopple too, off the request path, and compare
         from .. import mopple_shadow
 
         mopple_shadow.observe(services, subject_id, query, result, k=k,
                               local_ms=(time.perf_counter() - started) * 1000, in_scope=list(ids))
+    elif pending is not None:  # mopple: Mopple ranks, the local chunks answer; the local answer is the fallback
+        return mopple_read.finish(services, pending, query, result, k=k, local_scores=blended)
     return result
 
 

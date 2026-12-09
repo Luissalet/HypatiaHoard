@@ -1083,7 +1083,7 @@ from . import knowledge_backend  # noqa: E402 - the library search backend setti
 TOOLS += [
     Tool("knowledge_backend", "Read or change where library search is answered: local, shadow or mopple."
          "\nlocal (default) is unchanged; shadow answers locally and compares with the family memory in the background; "
-         "mopple behaves as shadow for now. Applies to the next search, no restart. HYPATIA_KNOWLEDGE_BACKEND, "
+         "mopple lets the family memory rank and answers from the local library, falling back to it. Applies to the next search, no restart. HYPATIA_KNOWLEDGE_BACKEND, "
          "when set, wins over the saved value." + SYN + "b\u00fasqueda en sombra, memoria de la familia, ajuste del backend.",
          knowledge_backend.KnowledgeBackendArgs, ann(False, idempotent=True), knowledge_backend.run_tool),
 ]
