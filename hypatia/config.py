@@ -1,4 +1,5 @@
-"""Process-level configuration read from the environment (never from the DB)."""
+"""Process-level configuration read from the environment (never from the DB; the saved knowledge backend
+is applied over it at start-up by knowledge_backend.apply_saved)."""
 
 from __future__ import annotations
 
@@ -30,6 +31,7 @@ class Config:
     dist_dir: Path = field(default_factory=lambda: REPO_ROOT / "dist-hoard")
     knowledge_backend: str = "local"  # where library search is answered: local | shadow | mopple (see mopple_shadow.py)
     knowledge_backend_invalid: str = ""  # the rejected value when HYPATIA_KNOWLEDGE_BACKEND was not one of the three
+    knowledge_backend_source: str = "default"  # env | setting | default (see knowledge_backend.py)
 
     @property
     def db_path(self) -> Path:
@@ -55,7 +57,8 @@ class Config:
         if not 1 <= port <= 65535:
             port = DEFAULT_PORT
         resources = _env("HYPATIA_RESOURCES_DIR")
-        backend = _env("HYPATIA_KNOWLEDGE_BACKEND").lower() or "local"
+        raw_backend = _env("HYPATIA_KNOWLEDGE_BACKEND").lower()
+        backend = raw_backend or "local"
         invalid = "" if backend in KNOWLEDGE_BACKENDS else backend
         return cls(
             data_dir=Path(raw_dir).expanduser() if raw_dir else REPO_ROOT / "data",
@@ -66,4 +69,5 @@ class Config:
             resources_dir=Path(resources).expanduser() if resources else REPO_ROOT / "resources",
             knowledge_backend=invalid and "local" or backend,
             knowledge_backend_invalid=invalid,
+            knowledge_backend_source="env" if raw_backend and not invalid else "default",
         )

@@ -21,6 +21,7 @@ from .hoard_link.copilot import make_copilot_router
 from .hoard_link.config import LinkConfig
 from .resources import index_for
 from .services import Services
+from . import knowledge_backend
 from .teacher import start as start_teacher
 
 log = logging.getLogger("hypatia")
@@ -36,6 +37,7 @@ except ImportError:  # pragma: no cover
 
 
 def start_services(svc: Services) -> None:
+    knowledge_backend.apply_saved(svc)  # the saved setting, unless HYPATIA_KNOWLEDGE_BACKEND decided
     if init_schema is not None:
         with svc.db.lock:
             init_schema(svc.db.conn)

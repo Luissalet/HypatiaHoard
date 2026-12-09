@@ -1,6 +1,6 @@
 """Shadow comparison of the library search against Mopple's Hoard (the family's central memory).
 
-Backend flag `knowledge_backend` (env HYPATIA_KNOWLEDGE_BACKEND): `local` (default, today's behaviour and this
+Backend flag `knowledge_backend` (env HYPATIA_KNOWLEDGE_BACKEND, else the saved setting, see knowledge_backend.py): `local` (default, today's behaviour and this
 module is never imported), `shadow` (the local store answers; the same question is also asked to Mopple in a
 background worker and the two answers are compared in `<data dir>/mopple-shadow.jsonl`) and `mopple`, which
 behaves as `shadow` until Mopple can answer.
@@ -11,6 +11,7 @@ the family client is imported inside the worker.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import queue
@@ -112,7 +113,8 @@ def compare(local_ids: list[str], hits: list[dict[str, Any]], in_scope: Optional
 # ---------------------------------------------------------------- the request side
 
 def effective_backend(backend: str) -> str:
-    return "shadow" if backend == "mopple" else "local"
+    """What actually runs: `mopple` runs as `shadow` until Mopple answers; anything else is local."""
+    return "shadow" if backend in ("shadow", "mopple") else "local"
 
 
 def observe(services: Any, subject_id: str, query: str, found: dict[str, Any], *, k: int,
@@ -187,7 +189,8 @@ def _process(job: dict[str, Any]) -> None:
     except Exception as exc:  # noqa: BLE001
         error = f"exception: {str(exc)[:200]}"
     mopple_ms = round((time.perf_counter() - start) * 1000, 2)
-    row = {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "query": job["query"], "subject": job["subject"], "k": job["k"],
+    row = {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "query_sha": hashlib.sha256(job["query"].strip().lower().encode("utf-8")).hexdigest()[:12],
+           "query_len": len(job["query"]), "subject": job["subject"], "k": job["k"],
            "local": _unique(job["local"]), "localMs": job["localMs"], "moppleMs": mopple_ms, "error": error}
     row.update(compare(job["local"], hits, job["inScope"]) if error is None else
                {"mopple": [], "mopplePassages": [], "overlap": None, "missingInMopple": [], "missingLocally": [],
@@ -227,12 +230,13 @@ def status(config: Any) -> dict[str, Any]:
     invalid = getattr(config, "knowledge_backend_invalid", None)
     with _lock:
         n = _stats["overlapN"]
-        out = {"backend": backend, "effectiveBackend": effective_backend(backend), "comparisons": _stats["comparisons"],
+        out = {"backend": backend, "effectiveBackend": effective_backend(backend),
+               "source": getattr(config, "knowledge_backend_source", "default"), "comparisons": _stats["comparisons"],
                "meanOverlap": round(_stats["overlapSum"] / n, 4) if n else None, "errors": _stats["errors"],
                "lastError": _stats["lastError"], "dropped": _stats["dropped"], "moppleReachable": _stats["reachable"],
                "lastComparisonAt": _stats["lastAt"]}
     if backend == "mopple":
         out["note"] = "mopple answers are not built yet: this runs as shadow and the local store answers"
     if invalid:
-        out["note"] = f"unknown HYPATIA_KNOWLEDGE_BACKEND {invalid!r}: using local"
+        out["note"] = f"unknown HYPATIA_KNOWLEDGE_BACKEND {invalid!r}: ignored, using {backend}"
     return out

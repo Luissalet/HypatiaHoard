@@ -83,7 +83,7 @@ def test_shadow_answers_exactly_like_local_and_records_a_comparison(indexed, mon
     assert retrieval.search(indexed, "sub1", QUERY) == baseline
     assert wait_for(lambda: len(lines(indexed)) == 1)
     row = lines(indexed)[0]
-    assert row["query"] == QUERY and row["subject"] == "sub1" and row["error"] is None
+    assert "query" not in row and len(row["query_sha"]) == 12 and row["query_len"] == len(QUERY) and row["subject"] == "sub1" and row["error"] is None
     assert row["local"] == local_ids and row["mopple"] == local_ids and row["overlap"] == 1.0
     assert row["missingInMopple"] == [] and row["missingLocally"] == [] and row["unmapped"] == []
     assert row["mopplePassages"][0] == {"sourceId": local_ids[0], "ord": 0}
@@ -209,6 +209,7 @@ def test_config_validation(monkeypatch):
     m = ms.status(cfg("mopple"))
     assert m["backend"] == "mopple" and m["effectiveBackend"] == "shadow" and "shadow" in m["note"]
     assert ms.status(cfg(None))["effectiveBackend"] == "local"
+    assert ms.status(cfg("shadow"))["effectiveBackend"] == "shadow"
 
 
 def test_health_reports_the_backend(client):
