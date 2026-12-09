@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { Button } from '@/ui/components';
 import {
-  studioAudioUrl, studioToConcepts, studioToPage, studioToQuestions, normalizeCitations,
+  hoardJson, studioAudioUrl, studioToConcepts, studioToPage, studioToQuestions, normalizeCitations,
   type StudioItem, type StudioKind, type Citation,
 } from '@/data/hoardClient';
 import { useNotebook } from './NotebookContext';
@@ -95,6 +95,27 @@ export function StudioItemView({ item, onDelete }: StudioItemViewProps) {
   const { caps, showCitation } = useNotebook();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const english = navigator.language.toLowerCase().startsWith('en');
+  const label = english ? 'Publish in central memory' : 'Publicar en la memoria central';
+  const unavailable = english ? 'Central memory is unavailable.' : 'La memoria central no responde.';
+
+  const publish = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const result = await hoardJson<{ status: 'published' | 'pending' | 'unavailable' }>(
+        `/notebook/library/studio/${encodeURIComponent(item.id)}/publish`, { method: 'POST' },
+      );
+      const messages = english
+        ? { published: 'Published in central memory.', pending: 'Publication is pending.', unavailable }
+        : { published: 'Publicado en la memoria central.', pending: 'La publicación está pendiente.', unavailable };
+      setMsg({ ok: result.status !== 'unavailable', text: messages[result.status] });
+    } catch {
+      setMsg({ ok: false, text: unavailable });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const convert = async (which: 'concepts' | 'questions') => {
     setBusy(true);
@@ -189,7 +210,12 @@ export function StudioItemView({ item, onDelete }: StudioItemViewProps) {
           <Button size="sm" variant="secondary" onClick={() => void saveAsPage()} loading={busy}>Guardar como página de repaso</Button>
         </div>
       )}
-      {msg && <p className={`text-xs ${msg.ok ? 'text-sage-400' : 'text-rose-400'}`}>{msg.text}</p>}
+      {item.status === 'done' && ['study_guide', 'glossary'].includes(item.kind) && !!item.content && (
+        <div lang={english ? 'en' : 'es'}>
+          <Button size="sm" variant="secondary" onClick={() => void publish()} loading={busy}>{label}</Button>
+        </div>
+      )}
+      {msg && <p role="status" className={`text-xs ${msg.ok ? 'text-sage-400' : 'text-rose-400'}`}>{msg.text}</p>}
 
       {item.status === 'done' && item.citations.length > 0 && (
         <footer className="pt-3 border-t border-ink-800">

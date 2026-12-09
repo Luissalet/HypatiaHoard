@@ -1,10 +1,12 @@
 """Find material in the central memory and index a selected excerpt."""
 
+import json
 from hashlib import sha256
 from urllib.parse import quote
 
 from ..hoard_link import atomic, fam_know, fam_open, fam_related
-from . import sources, worker
+from ..mopple_shadow import scope_of
+from . import sources, studio, worker
 
 
 SCOPE = {"sphere": "personal"}
@@ -38,3 +40,21 @@ def add_excerpt(services, subject: str, uri: str, title: str, excerpt: str, loca
     if source["status"] == "pending":
         worker.submit_index(services, [source["id"]])
     return {"sourceId": source["id"], "sourceRef": original_ref, "status": source["status"], "change": change}
+
+
+def publish_studio(services, item_id: str) -> dict:
+    item = studio.get_item(services, item_id)
+    if item is None:
+        raise LookupError("Studio item not found.")
+    if item["status"] != "done" or item["kind"] not in ("study_guide", "glossary") or not item["content"]:
+        raise ValueError("Select a finished study guide or glossary.")
+    uri = f"hoard://hypatia/citation/{quote(f'studio:{item_id}', safe='')}"
+    record = {
+        "uri": uri, "kind": "citation", "title": item["title"] or studio.KINDS[item["kind"]],
+        "text": item["content"], "scope": scope_of(item["subjectId"]), "by_app": "hypatia",
+        "meta": {"studioKind": item["kind"]},
+    }
+    revision = sha256(json.dumps(record, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    outcome = fam_know.remember(record, idempotency_key=f"hypatia-studio-{revision}", timeout_s=6)
+    status = "published" if outcome.get("ok") else "pending" if outcome.get("queued") else "unavailable"
+    return {"uri": uri, "status": status}

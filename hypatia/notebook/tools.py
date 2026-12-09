@@ -207,6 +207,10 @@ def run_family_excerpt(services: Any, args: FamilyExcerptArgs) -> dict[str, Any]
     return family_library.add_excerpt(services, **args.model_dump())
 
 
+def run_publish_studio(services: Any, args: StudioGetArgs) -> dict[str, Any]:
+    return family_library.publish_studio(services, args.id)
+
+
 def run_notebook_ask(services: Any, args: NotebookAskArgs) -> dict[str, Any]:
     return ask_mod.ask(services, args.subject, args.question, topic=args.topic, source_ids=args.source_ids,
                        chat_id=args.chat_id)
@@ -318,6 +322,14 @@ NOTEBOOK_TOOLS: list[Tool] = [
         "Use the uri, title, locator and snippet from notebook_family_search. It becomes a local indexed source.\n"
         "Sinónimos: añadir extracto, incorporar material de la familia, import family excerpt.",
         FamilyExcerptArgs, ann(False, False, True), run_family_excerpt,
+    ),
+    Tool(
+        "notebook_studio_publish",
+        "Publish a finished study guide or glossary in central memory.\n"
+        "The item keeps its family address and stays in the scope of its subject. "
+        "Returns published, pending or unavailable.\n"
+        "Sinónimos: publicar guía, publicar glosario, enviar a la memoria central, publish study guide.",
+        StudioGetArgs, ann(False, False, True), run_publish_studio,
     ),
     Tool(
         "notebook_ask",

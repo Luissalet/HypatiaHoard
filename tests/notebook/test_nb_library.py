@@ -98,3 +98,31 @@ def test_add_an_excerpt_from_the_central_memory(client, monkeypatch):
     assert indexed["title"] == "Invented prism" and indexed["status"] == "indexed"
     [passage] = call_tool(client.services, "notebook_search", {"query": "fictitious"})["passages"]
     assert passage["sourceId"] == receipt["sourceId"]
+
+
+def test_publish_finished_study_material_with_a_stable_address(client, monkeypatch):
+    from hypatia.notebook import family_library
+
+    svc = client.services
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    with svc.db.tx() as conn:
+        conn.execute(
+            "INSERT INTO studio_items(id, subject_id, kind, status, title, content, created_at) VALUES (?,?,?,?,?,?,?)",
+            ("qa-guide", "sub1", "study_guide", "done", "Prism guide", "This invented prism refracts light.", "x"),
+        )
+    sent = []
+
+    def remember(record, *, idempotency_key, timeout_s):
+        sent.append((record, idempotency_key))
+        return {"ok": True} if len(sent) == 1 else {"ok": False, "queued": True}
+
+    monkeypatch.setattr(family_library.fam_know, "remember", remember)
+    published = client.post("/api/notebook/library/studio/qa-guide/publish")
+    assert published.status_code == 200 and published.json()["status"] == "published"
+    assert call_tool(svc, "notebook_studio_publish", {"id": "qa-guide"})["status"] == "pending"
+    assert sent[0] == sent[1]
+    record = sent[0][0]
+    assert record["uri"] == published.json()["uri"] == "hoard://hypatia/citation/studio%3Aqa-guide"
+    assert record["scope"] == {"sphere": "personal", "project": "hypatia:sub1"}
+    assert record["text"] == "This invented prism refracts light."
+    assert locate.locate(svc, "citation", "studio:qa-guide")["itemId"] == "qa-guide"

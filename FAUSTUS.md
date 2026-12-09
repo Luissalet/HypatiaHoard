@@ -11,3 +11,5 @@ La interfaz ofrece esta búsqueda en **Pasajes**, en el inicio. La API la expone
 `notebook_bookmark_save` guarda un pasaje y una nota opcional. `notebook_bookmarks` lista los pasajes guardados y sus direcciones. `notebook_bookmark_remove` retira una referencia. La interfaz los muestra en **Guardados** y la API los gestiona en `/api/notebook/library/bookmarks`.
 
 `notebook_family_search` consulta la memoria central personal y devuelve direcciones de otras aplicaciones. `notebook_family_add_excerpt` incorpora un extracto a una asignatura y conserva la dirección del original. La interfaz ofrece estas acciones en **Familia**. Las rutas son `GET /api/notebook/library/family` y `POST /api/notebook/library/family/excerpt`.
+
+`notebook_studio_publish` publica una guía o un glosario terminado en el ámbito de su asignatura. Devuelve su dirección y el estado de envío. La interfaz ofrece **Publicar en la memoria central** en el material de Estudio. La API ofrece `POST /api/notebook/library/studio/{item_id}/publish`.

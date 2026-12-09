@@ -58,3 +58,13 @@ def add_family_excerpt(request: Request, body: FamilyExcerptArgs):
         raise HTTPException(404, str(error)) from error
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
+
+
+@router.post("/studio/{item_id}/publish")
+def publish_studio(request: Request, item_id: str):
+    try:
+        return family_library.publish_studio(services(request), item_id)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
