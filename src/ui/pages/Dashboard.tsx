@@ -18,6 +18,7 @@ import { useRole } from '@/data/role';
 import { RoleSwitch } from '@/ui/components/RoleSwitch';
 import { LibrarySearch } from '@/ui/components/LibrarySearch';
 import { PassageBookmarks } from '@/ui/components/PassageBookmarks';
+import { FamilyLibrarySearch } from '@/ui/components/FamilyLibrarySearch';
 
 // Chip de sincronización con Hypatia's Hoard: solo se descarga en modo hoard.
 const HoardChip = import.meta.env.VITE_HOARD === '1' ? lazy(() => import('@/ui/components/HoardChip')) : null;
@@ -57,9 +58,10 @@ export function Dashboard() {
 
   // Global search state
   const [globalSearch, setGlobalSearch] = useState('');
-  const [searchMode, setSearchMode] = useState<'questions' | 'passages' | 'saved'>('questions');
+  const [searchMode, setSearchMode] = useState<'questions' | 'passages' | 'saved' | 'family'>('questions');
   const searchPassages = hoard && searchMode === 'passages';
   const showBookmarks = hoard && searchMode === 'saved';
+  const searchFamily = hoard && searchMode === 'family';
   const [globalSearchResults, setGlobalSearchResults] = useState<Array<{
     questionId: string;
     subjectId: string;
@@ -214,7 +216,7 @@ export function Dashboard() {
 
   // ── Global search ─────────────────────────────────────────────────────────
   useEffect(() => {
-    if (searchPassages || showBookmarks || !globalSearch.trim()) {
+    if (searchPassages || searchFamily || showBookmarks || !globalSearch.trim()) {
       setGlobalSearching(false);
       setGlobalSearchResults([]);
       return;
@@ -249,7 +251,7 @@ export function Dashboard() {
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [globalSearch, subjects, searchPassages, showBookmarks]);
+  }, [globalSearch, subjects, searchPassages, searchFamily, showBookmarks]);
 
   // ── PWA install prompt ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -691,12 +693,12 @@ export function Dashboard() {
             {/* Global search */}
             {hoard && (
               <div role="group" aria-label={english ? 'Search in' : 'Buscar en'} className="mb-1 flex gap-1">
-                {(['questions', 'passages', 'saved'] as const).map((mode) => (
+                {(['questions', 'passages', 'saved', 'family'] as const).map((mode) => (
                   <button type="button" key={mode} aria-pressed={searchMode === mode} onClick={() => setSearchMode(mode)}
                     className={`rounded-lg px-3 py-2 text-sm transition-colors ${searchMode === mode
                       ? 'bg-ink-800 text-amber-400' : 'text-ink-300 hover:bg-ink-800'}`}>
-                    {mode === 'questions' ? (english ? 'Questions' : 'Preguntas')
-                      : mode === 'passages' ? (english ? 'Passages' : 'Pasajes') : (english ? 'Saved' : 'Guardados')}
+                    {(english ? { questions: 'Questions', passages: 'Passages', saved: 'Saved', family: 'Family' }
+                      : { questions: 'Preguntas', passages: 'Pasajes', saved: 'Guardados', family: 'Familia' })[mode]}
                   </button>
                 ))}
               </div>
@@ -708,9 +710,11 @@ export function Dashboard() {
                 type="search"
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
-                placeholder={searchPassages ? (english ? 'Search the notebook library…' : 'Buscar en el cuaderno…')
+                placeholder={searchFamily ? (english ? 'Search central memory…' : 'Buscar en la memoria central…')
+                  : searchPassages ? (english ? 'Search the notebook library…' : 'Buscar en el cuaderno…')
                   : (english ? 'Search questions in all subjects…' : 'Buscar preguntas en todas las asignaturas…')}
-                aria-label={searchPassages ? (english ? 'Find study passages' : 'Buscar pasajes de estudio')
+                aria-label={searchFamily ? (english ? 'Find family sources' : 'Buscar fuentes de la familia')
+                  : searchPassages ? (english ? 'Find study passages' : 'Buscar pasajes de estudio')
                   : (english ? 'Find questions' : 'Buscar preguntas')}
                 className="w-full bg-ink-900 border border-ink-700 rounded-xl px-4 py-2.5 pl-9 text-sm text-ink-100 placeholder:text-ink-600 focus:outline-none focus:border-amber-500/60 transition-colors"
               />
@@ -729,7 +733,7 @@ export function Dashboard() {
                 </button>
               )}
               {/* Search results dropdown */}
-              {!searchPassages && globalSearch.trim() && (
+              {!searchPassages && !searchFamily && globalSearch.trim() && (
                 <div className="absolute top-full left-0 right-0 mt-1 bg-ink-800 border border-ink-700 rounded-xl shadow-2xl z-50 max-h-72 overflow-y-auto">
                   {globalSearching ? (
                     <p className="text-ink-500 text-sm p-4 text-center animate-pulse">Buscando…</p>
@@ -759,6 +763,9 @@ export function Dashboard() {
             </div>
             {searchPassages && globalSearch.trim() && (
               <LibrarySearch query={globalSearch.trim()} subjects={subjects} english={english} />
+            )}
+            {searchFamily && globalSearch.trim() && (
+              <FamilyLibrarySearch query={globalSearch.trim()} subjects={subjects} english={english} />
             )}
             </>}
             </div>

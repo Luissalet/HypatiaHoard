@@ -71,3 +71,30 @@ def test_save_and_reopen_a_bookmarked_passage(client):
     assert missing["uri"] is None and missing["snippet"] == listed["snippet"]
     assert call_tool(svc, "notebook_bookmark_remove", {"id": saved["id"]})["removed"]
     assert client.get("/api/notebook/library/bookmarks").json() == {"bookmarks": []}
+
+
+def test_add_an_excerpt_from_the_central_memory(client, monkeypatch):
+    from hypatia.notebook import family_library
+
+    client.services.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    origin = "hoard://sample/document/blue-prism"
+    hit = {"uri": origin, "title": "Invented prism", "kind": "document", "locator": "page:3",
+           "snippet": "The fictitious family prism splits light.", "scope": {"sphere": "personal"}}
+    monkeypatch.setattr(family_library.fam_know, "recall", lambda *a, **k: {"ok": True, "result": {"hits": [hit]}})
+    result = client.get("/api/notebook/library/family", params={"q": "prism"}).json()
+    assert result["available"]
+    [item] = result["items"]
+    assert item["uri"] == origin and item["locator"] == "page:3"
+
+    args = {"subject": "sub1", "uri": item["uri"], "title": item["title"],
+            "locator": item["locator"], "excerpt": item["snippet"]}
+    added = client.post("/api/notebook/library/family/excerpt", json=args)
+    assert added.status_code == 200
+    receipt = added.json()
+    assert receipt["sourceRef"] == origin + "#page:3"
+    same = call_tool(client.services, "notebook_family_add_excerpt", args)
+    assert same["sourceId"] == receipt["sourceId"]
+    indexed = sources.index_source(client.services, receipt["sourceId"], embed=False)
+    assert indexed["title"] == "Invented prism" and indexed["status"] == "indexed"
+    [passage] = call_tool(client.services, "notebook_search", {"query": "fictitious"})["passages"]
+    assert passage["sourceId"] == receipt["sourceId"]

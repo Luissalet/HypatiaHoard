@@ -3,8 +3,8 @@
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from ..notebook.retrieval import search_library
-from ..notebook import bookmarks
-from ..notebook.tools import BookmarkSaveArgs, PassageCardArgs, run_passage_card
+from ..notebook import bookmarks, family_library
+from ..notebook.tools import BookmarkSaveArgs, FamilyExcerptArgs, PassageCardArgs, run_passage_card
 from .deps import services
 
 
@@ -43,3 +43,18 @@ def save_bookmark(request: Request, body: BookmarkSaveArgs):
 @router.delete("/bookmarks/{bookmark_id}")
 def remove_bookmark(request: Request, bookmark_id: str):
     return {"removed": bookmarks.remove(services(request), bookmark_id)}
+
+
+@router.get("/family")
+def search_family(q: str = Query(..., min_length=1, max_length=2000), limit: int = Query(8, ge=1, le=20)):
+    return family_library.search(q, limit)
+
+
+@router.post("/family/excerpt")
+def add_family_excerpt(request: Request, body: FamilyExcerptArgs):
+    try:
+        return family_library.add_excerpt(services(request), **body.model_dump())
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error

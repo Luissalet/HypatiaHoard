@@ -12,7 +12,7 @@ from .. import bank
 from ..hoard_link import waiting
 from ..tooling import Tool, ann
 from . import ask as ask_mod
-from . import bookmarks, locate, retrieval, sources, studio, tutor, worker
+from . import bookmarks, family_library, locate, retrieval, sources, studio, tutor, worker
 from .llm import NoModel
 from .schema import rows
 
@@ -62,6 +62,19 @@ class BookmarkListArgs(BaseModel):
 
 class BookmarkRemoveArgs(BaseModel):
     id: str
+
+
+class FamilySearchArgs(BaseModel):
+    query: str = Field(..., min_length=1, max_length=2000)
+    limit: int = Field(8, ge=1, le=20)
+
+
+class FamilyExcerptArgs(BaseModel):
+    subject: str = Field(..., description=SUBJECT_DESC)
+    uri: str
+    title: str
+    excerpt: str
+    locator: Optional[str] = None
 
 
 class NotebookAskArgs(BaseModel):
@@ -186,6 +199,14 @@ def run_bookmark_remove(services: Any, args: BookmarkRemoveArgs) -> dict[str, An
     return {"removed": bookmarks.remove(services, args.id)}
 
 
+def run_family_search(services: Any, args: FamilySearchArgs) -> dict[str, Any]:
+    return family_library.search(args.query, args.limit)
+
+
+def run_family_excerpt(services: Any, args: FamilyExcerptArgs) -> dict[str, Any]:
+    return family_library.add_excerpt(services, **args.model_dump())
+
+
 def run_notebook_ask(services: Any, args: NotebookAskArgs) -> dict[str, Any]:
     return ask_mod.ask(services, args.subject, args.question, topic=args.topic, source_ids=args.source_ids,
                        chat_id=args.chat_id)
@@ -283,6 +304,20 @@ NOTEBOOK_TOOLS: list[Tool] = [
         "Use its bookmark id. The original source and passage stay in the notebook.\n"
         "Sinónimos: quitar marcador, eliminar pasaje guardado, remove bookmark.",
         BookmarkRemoveArgs, ann(False, True, True), run_bookmark_remove,
+    ),
+    Tool(
+        "notebook_family_search",
+        "Find passages and original addresses from other apps in the central memory.\n"
+        "Searches the personal sphere. Items may include a snippet for notebook_family_add_excerpt.\n"
+        "Sinónimos: buscar en la familia, buscar en memoria central, family search for study.",
+        FamilySearchArgs, ann(True), run_family_search,
+    ),
+    Tool(
+        "notebook_family_add_excerpt",
+        "Add an excerpt from another app to a subject notebook, with its source address.\n"
+        "Use the uri, title, locator and snippet from notebook_family_search. It becomes a local indexed source.\n"
+        "Sinónimos: añadir extracto, incorporar material de la familia, import family excerpt.",
+        FamilyExcerptArgs, ann(False, False, True), run_family_excerpt,
     ),
     Tool(
         "notebook_ask",
