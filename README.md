@@ -39,7 +39,7 @@ Install subject packages from the Marketplace or from a file. Local study record
 ### Notebook over your sources
 - Choose **Passages** in the home search to find text across the indexed library. Filter by subject and open the matching passage directly.
 - Create a practice card from a passage. The card keeps a link to the source and uses the selected passage as its answer when you leave the answer blank.
-- Save a passage with an optional note and reopen it from **Saved** in the home search.
+- Save a passage with an optional note and reopen it from **Saved** in the home search. Select several saved passages to create an indexed source with their notes and citations.
 - Use **Family** in the home search to find material in central memory. Open the original or add an excerpt to a subject notebook with its source address.
 - Publish a finished study guide or glossary to central memory in the subject’s scope. The published address opens the original study item.
 - Search PDF, Markdown, plain-text and DOCX sources. Ask for cited answers, generate study guides, briefings, FAQs, glossaries, timelines, a mind map or a two-voice audio overview, and practise with a Socratic tutor.

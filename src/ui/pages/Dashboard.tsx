@@ -718,7 +718,7 @@ export function Dashboard() {
                   ))}
                 </div>
               )}
-              {showBookmarks ? <PassageBookmarks english={english} /> : (
+              {showBookmarks ? <PassageBookmarks english={english} subjects={subjects} /> : (
                 <>
                   <div className="relative">
                     <input type="search" value={globalSearch} onChange={(event) => updateSearch('q', event.target.value)}

@@ -64,6 +64,12 @@ class BookmarkRemoveArgs(BaseModel):
     id: str
 
 
+class BookmarkSourceArgs(BaseModel):
+    subject: str = Field(..., description=SUBJECT_DESC)
+    title: str
+    bookmark_ids: list[str]
+
+
 class FamilySearchArgs(BaseModel):
     query: str = Field(..., min_length=1, max_length=2000)
     limit: int = Field(8, ge=1, le=20)
@@ -195,6 +201,10 @@ def run_bookmark_list(services: Any, args: BookmarkListArgs) -> dict[str, Any]:
     return {"bookmarks": bookmarks.list_saved(services, subject_id)}
 
 
+def run_bookmark_source(services: Any, args: BookmarkSourceArgs) -> dict[str, Any]:
+    return bookmarks.compile_source(services, **args.model_dump())
+
+
 def run_bookmark_remove(services: Any, args: BookmarkRemoveArgs) -> dict[str, Any]:
     return {"removed": bookmarks.remove(services, args.id)}
 
@@ -301,6 +311,13 @@ NOTEBOOK_TOOLS: list[Tool] = [
         "Omit subject for all bookmarks. A missing address means the original passage changed or disappeared.\n"
         "Sinónimos: pasajes guardados, marcadores de lectura, saved passages, bookmarks.",
         BookmarkListArgs, ann(True), run_bookmark_list,
+    ),
+    Tool(
+        "notebook_bookmarks_to_source",
+        "Combine selected saved passages into an indexed study source.\n"
+        "Keeps the passage text, notes and available citations. Use the ids from notebook_bookmarks.\n"
+        "Sinónimos: reunir pasajes guardados, recopilar apuntes, combine saved passages.",
+        BookmarkSourceArgs, ann(False, False, True), run_bookmark_source,
     ),
     Tool(
         "notebook_bookmark_remove",

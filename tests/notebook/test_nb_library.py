@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -126,3 +128,25 @@ def test_publish_finished_study_material_with_a_stable_address(client, monkeypat
     assert record["scope"] == {"sphere": "personal", "project": "hypatia:sub1"}
     assert record["text"] == "This invented prism refracts light."
     assert locate.locate(svc, "citation", "studio:qa-guide")["itemId"] == "qa-guide"
+
+
+def test_compile_saved_passages_with_notes_and_citations(client):
+    svc = client.services
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    svc.store.put("subject", {"id": "sub2", "name": "Review sheets"})
+    original, _ = sources.save_upload(svc, "sub1", "Lamp.md", b"# Invented concept\nThe brass lamp was used for optics.")
+    sources.index_source(svc, original["id"], embed=False)
+    hit = call_tool(svc, "notebook_search", {"query": "brass"})["passages"][0]
+    saved = call_tool(svc, "notebook_bookmark_save", {
+        "source_id": hit["sourceId"], "chunk_id": hit["chunkId"], "note": "Try a second configuration",
+    })["bookmark"]
+
+    args = {"subject": "sub2", "title": "Lamp review", "bookmark_ids": [saved["id"]]}
+    response = client.post("/api/notebook/library/bookmarks/source", json=args)
+    assert response.status_code == 200 and response.json()["included"] == 1
+    source_id = response.json()["sourceId"]
+    assert call_tool(svc, "notebook_bookmarks_to_source", args)["sourceId"] == source_id
+    indexed = sources.index_source(svc, source_id, embed=False)
+    text = Path(indexed["path"]).read_text(encoding="utf-8")
+    assert indexed["subject_id"] == "sub2"
+    assert all(value in text for value in ("The brass lamp", "Try a second configuration", hit["uri"]))

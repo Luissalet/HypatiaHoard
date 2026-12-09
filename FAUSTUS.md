@@ -8,7 +8,7 @@ La interfaz ofrece esta búsqueda en **Pasajes**, en el inicio. La API la expone
 
 `notebook_passage_card` crea una tarjeta a partir de los identificadores `sourceId` y `chunkId` devueltos por la búsqueda transversal. Recibe `source_id`, `chunk_id`, `prompt` y una respuesta opcional. En la interfaz, el control **Crear tarjeta** aparece junto al pasaje. La API ofrece la misma acción en `POST /api/notebook/library/passage-card`.
 
-`notebook_bookmark_save` guarda un pasaje y una nota opcional. `notebook_bookmarks` lista los pasajes guardados y sus direcciones. `notebook_bookmark_remove` retira una referencia. La interfaz los muestra en **Guardados** y la API los gestiona en `/api/notebook/library/bookmarks`.
+`notebook_bookmark_save` guarda un pasaje y una nota opcional. `notebook_bookmarks` lista los pasajes guardados y sus direcciones. `notebook_bookmark_remove` retira una referencia. La interfaz los muestra en **Guardados** y la API los gestiona en `/api/notebook/library/bookmarks`. `notebook_bookmarks_to_source` reúne los pasajes elegidos, sus notas y citas en una fuente de la asignatura. En la interfaz se hace desde **Reunir pasajes**.
 
 `notebook_family_search` consulta la memoria central personal y devuelve direcciones de otras aplicaciones. `notebook_family_add_excerpt` incorpora un extracto a una asignatura y conserva la dirección del original. La interfaz ofrece estas acciones en **Familia**. Las rutas son `GET /api/notebook/library/family` y `POST /api/notebook/library/family/excerpt`.
 

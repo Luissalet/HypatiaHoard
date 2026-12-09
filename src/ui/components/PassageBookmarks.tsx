@@ -18,12 +18,18 @@ const copy = {
         load: 'Cargando pasajes guardados…', loadError: 'No se han podido cargar los pasajes guardados.',
         saveError: 'No se ha podido guardar el pasaje.', removeError: 'No se ha podido quitar el pasaje.',
         empty: 'Guarda un pasaje desde los resultados de búsqueda.', retry: 'Reintentar',
-        remove: 'Quitar de guardados', unavailable: 'El pasaje original ya no está disponible.' },
+        remove: 'Quitar de guardados', unavailable: 'El pasaje original ya no está disponible.',
+        collect: 'Reunir pasajes', title: 'Título de la fuente', destination: 'Asignatura de destino',
+        choose: 'Elige una asignatura', create: 'Crear fuente', creating: 'Creando fuente…',
+        created: 'Fuente creada.', open: 'Abrir fuente', collectError: 'No se ha podido crear la fuente.' },
   en: { save: 'Save passage', note: 'Optional note', saved: 'Passage saved.', cancel: 'Cancel',
         load: 'Loading saved passages…', loadError: 'Saved passages could not be loaded.',
         saveError: 'The passage could not be saved.', removeError: 'The passage could not be removed.',
         empty: 'Save a passage from the search results.', retry: 'Try again',
-        remove: 'Remove from saved', unavailable: 'The original passage is no longer available.' },
+        remove: 'Remove from saved', unavailable: 'The original passage is no longer available.',
+        collect: 'Collect passages', title: 'Source title', destination: 'Destination subject',
+        choose: 'Choose a subject', create: 'Create source', creating: 'Creating source…',
+        created: 'Source created.', open: 'Open source', collectError: 'The source could not be created.' },
 };
 const path = '/notebook/library/bookmarks';
 
@@ -70,11 +76,39 @@ export function PassageBookmarkForm({ sourceId, chunkId, english, onCancel }: {
   );
 }
 
-export function PassageBookmarks({ english }: { english: boolean }) {
+export function PassageBookmarks({ english, subjects }: { english: boolean; subjects: { id: string; name: string }[] }) {
   const labels = english ? copy.en : copy.es;
   const [attempt, setAttempt] = useState(0);
   const [bookmarks, setBookmarks] = useState<Bookmark[] | null>();
   const [removeError, setRemoveError] = useState(false);
+  const [collecting, setCollecting] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [subject, setSubject] = useState('');
+  const [title, setTitle] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [collectError, setCollectError] = useState(false);
+  const [sourceId, setSourceId] = useState<string>();
+  const destination = subject || (subjects.length === 1 ? subjects[0].id : '');
+
+  async function createSource(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setCreating(true);
+    setCollectError(false);
+    try {
+      const result = await hoardJson<{ sourceId: string }>(`${path}/source`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subject: destination, title, bookmark_ids: selected }),
+      });
+      setSourceId(result.sourceId);
+      setCollecting(false);
+      setSelected([]);
+    } catch {
+      setCollectError(true);
+    } finally {
+      setCreating(false);
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -93,6 +127,7 @@ export function PassageBookmarks({ english }: { english: boolean }) {
     try {
       await hoardJson(`${path}/${encodeURIComponent(id)}`, { method: 'DELETE' });
       setBookmarks((previous) => previous?.filter((item) => item.id !== id));
+      setSelected((previous) => previous.filter((value) => value !== id));
     } catch {
       setRemoveError(true);
     }
@@ -110,10 +145,53 @@ export function PassageBookmarks({ english }: { english: boolean }) {
       )}
       {bookmarks?.length === 0 && <p>{labels.empty}</p>}
       {removeError && <p role="alert">{labels.removeError}</p>}
+      {sourceId && (
+        <p role="status" className="pb-2">
+          {labels.created}{' '}
+          <Link to={`/open/source/${encodeURIComponent(sourceId)}`} className="text-amber-400 underline">{labels.open}</Link>
+        </p>
+      )}
       {!!bookmarks?.length && (
+        <>
+        {collecting ? (
+          <form onSubmit={createSource} className="mb-2 flex flex-wrap items-end gap-2">
+            <label className="w-full sm:w-auto">
+              {labels.title}
+              <input required value={title} onChange={(event) => setTitle(event.target.value)}
+                className="mt-1 block w-full min-w-0 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-ink-100" />
+            </label>
+            <label className="w-full sm:w-auto">
+              {labels.destination}
+              <select value={destination} onChange={(event) => setSubject(event.target.value)}
+                className="mt-1 block w-full max-w-full rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-ink-100">
+                <option value="">{labels.choose}</option>
+                {subjects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+            <button type="submit" disabled={!selected.length || !destination || creating}
+              className="rounded-lg bg-amber-400 px-3 py-2 font-medium text-ink-950 disabled:opacity-70">
+              {creating ? labels.creating : labels.create}{selected.length ? ` (${selected.length})` : ''}
+            </button>
+            <button type="button" className="px-2 py-2 hover:text-ink-100"
+              onClick={() => { setCollecting(false); setCollectError(false); }}>{labels.cancel}</button>
+            {collectError && <p role="alert" className="w-full">{labels.collectError}</p>}
+          </form>
+        ) : (
+          <button type="button" onClick={() => { setCollecting(true); setSourceId(undefined); }}
+            className="mb-1 rounded-lg px-2 py-2 text-amber-400 hover:bg-ink-700">{labels.collect}</button>
+        )}
         <ul className="divide-y divide-ink-700">
           {bookmarks.map((item) => (
             <li key={item.id} className="py-2">
+              {collecting && (
+                <label className="mb-1 flex min-w-0 items-center gap-2">
+                  <input type="checkbox" checked={selected.includes(item.id)} disabled={creating}
+                    onChange={(event) => setSelected((previous) => event.target.checked
+                      ? [...previous, item.id] : previous.filter((id) => id !== item.id))}
+                    className="accent-amber-500" />
+                  <span className="break-words">{item.title}</span>
+                </label>
+              )}
               {item.chunkId === null ? (
                 <p className="break-words font-medium text-ink-100">{item.title}</p>
               ) : (
@@ -129,6 +207,7 @@ export function PassageBookmarks({ english }: { english: boolean }) {
             </li>
           ))}
         </ul>
+        </>
       )}
     </div>
   );

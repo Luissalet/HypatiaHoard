@@ -10,7 +10,7 @@ from hypatia.tooling import Tool
 EXPECTED_TOOLS = {"notebook_sources", "source_add", "notebook_search", "notebook_ask", "studio_generate",
                   "studio_get", "studio_to_questions", "studio_list", "tutor_turn",
                   "notebook_passage_card", "notebook_bookmark_save", "notebook_bookmarks",
-                  "notebook_bookmark_remove", "notebook_family_search", "notebook_family_add_excerpt",
+                  "notebook_bookmark_remove", "notebook_bookmarks_to_source", "notebook_family_search", "notebook_family_add_excerpt",
                   "notebook_studio_publish"}
 
 

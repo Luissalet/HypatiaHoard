@@ -380,6 +380,14 @@ def save_upload(services: Any, subject_id: str, filename: str, data: bytes) -> t
     return register_file(services, subject_id, target, "upload")
 
 
+def save_markdown(services: Any, subject_id: str, filename: str, title: str, text: str) -> tuple[dict[str, Any], str]:
+    """Store generated Markdown under the notebook's normal upload lifecycle."""
+    target = uploads_dir(services, subject_id) / safe_filename(filename)
+    with services.db.tx():
+        atomic.write_bytes_atomic(target, text.encode("utf-8"))
+        return register_file(services, subject_id, target, "upload", title=title)
+
+
 def add_paths(services: Any, subject_id: str, path: str) -> dict[str, Any]:
     """Register a local file or folder (read in place) as 'path' sources."""
     root = Path(path).expanduser()

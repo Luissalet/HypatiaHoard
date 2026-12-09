@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 
 from ..notebook.retrieval import search_library
 from ..notebook import bookmarks, family_library
-from ..notebook.tools import BookmarkSaveArgs, FamilyExcerptArgs, PassageCardArgs, run_passage_card
+from ..notebook.tools import BookmarkSaveArgs, BookmarkSourceArgs, FamilyExcerptArgs, PassageCardArgs, run_passage_card
 from .deps import services
 
 
@@ -38,6 +38,16 @@ def save_bookmark(request: Request, body: BookmarkSaveArgs):
         return {"bookmark": bookmarks.save(services(request), body.source_id, body.chunk_id, body.note)}
     except LookupError as error:
         raise HTTPException(404, str(error)) from error
+
+
+@router.post("/bookmarks/source")
+def bookmark_source(request: Request, body: BookmarkSourceArgs):
+    try:
+        return bookmarks.compile_source(services(request), **body.model_dump())
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
 
 
 @router.delete("/bookmarks/{bookmark_id}")

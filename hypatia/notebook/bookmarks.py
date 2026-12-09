@@ -5,7 +5,7 @@ from __future__ import annotations
 from hashlib import sha256
 from uuid import uuid4
 
-from . import locate, retrieval
+from . import locate, retrieval, sources, worker
 from .schema import row
 
 
@@ -44,6 +44,14 @@ def _public(entry: dict, chunk_id: int | None, page: int | None) -> dict:
             "chunkId": chunk_id, "page": page, "uri": uri}
 
 
+def _resolve_chunk(services, entry: dict) -> dict | None:
+    chunk = row(services, "SELECT id, page, text FROM chunks WHERE source_id=? AND ord=?",
+                (entry["sourceId"], entry["ord"]))
+    if chunk and _fingerprint(chunk["text"][:locate.PASSAGE_CHARS]) == entry["fingerprint"]:
+        return chunk
+    return None
+
+
 def list_saved(services, subject_id: str | None = None) -> list[dict]:
     entries = services.store.kv_get(KEY) or {}
     subjects = {s["id"]: s.get("name") for s in services.store.list("subject")}
@@ -51,13 +59,40 @@ def list_saved(services, subject_id: str | None = None) -> list[dict]:
     for entry in sorted(entries.values(), key=lambda value: value["savedAt"], reverse=True):
         if subject_id is not None and entry["subjectId"] != subject_id:
             continue
-        chunk = row(services, "SELECT id, page, text FROM chunks WHERE source_id=? AND ord=?",
-                    (entry["sourceId"], entry["ord"]))
-        if chunk and _fingerprint(chunk["text"][:locate.PASSAGE_CHARS]) != entry["fingerprint"]:
-            chunk = None
+        chunk = _resolve_chunk(services, entry)
         found.append({**_public(entry, chunk["id"] if chunk else None, chunk["page"] if chunk else None),
                       "subjectName": subjects.get(entry["subjectId"])})
     return found
+
+
+def compile_source(services, subject: str, title: str, bookmark_ids: list[str]) -> dict:
+    subject_id = services.resolve_subject(subject)["id"]
+    heading = " ".join(title.split())
+    if not heading:
+        raise ValueError("A title is needed for the study source.")
+    entries = services.store.kv_get(KEY) or {}
+    blocks = []
+    skipped = 0
+    for bookmark_id in dict.fromkeys(bookmark_ids):
+        entry = entries.get(bookmark_id)
+        if entry is None:
+            skipped += 1
+            continue
+        chunk = _resolve_chunk(services, entry)
+        block = [f"## {entry['title']}", chunk["text"] if chunk else entry["snippet"]]
+        if entry["note"]:
+            block.append(entry["note"])
+        if chunk:
+            block.append(retrieval.passage_address(entry["sourceId"], entry["ord"], chunk["id"], chunk["page"]))
+        blocks.append("\n\n".join(block))
+    if not blocks:
+        raise LookupError("Select at least one saved passage.")
+    text = "\n\n".join([f"# {heading}", *blocks]) + "\n"
+    filename = f"passages-{_fingerprint(text)[:20]}.md"
+    source, change = sources.save_markdown(services, subject_id, filename, heading, text)
+    if source["status"] == "pending":
+        worker.submit_index(services, [source["id"]])
+    return {"sourceId": source["id"], "status": source["status"], "change": change, "included": len(blocks), "skipped": skipped}
 
 
 def remove(services, bookmark_id: str) -> bool:
