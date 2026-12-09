@@ -110,6 +110,11 @@ def _uri(kind: str, ident: str) -> str:
     return f"hoard://hypatia/{kind}/{quote(ident, safe='')}"
 
 
+def _with_report_ref(report: dict) -> dict:
+    return {**report, "reportRef": {"uri": _uri("citation", f"evidence:{report['id']}"),
+                                    "revision": report["reference"]["revision"]}}
+
+
 def _address(ref: dict) -> str:
     locator = ref.get("locator")
     return ref["uri"] + ("#" + quote(locator, safe=":/-") if locator else "")
@@ -132,7 +137,7 @@ def get(services, report_id: str) -> dict:
         report = {**report, "sent": list(sent.values())}
     if active_cards:
         report = {**report, "reviewCards": active_cards}
-    return report
+    return _with_report_ref(report)
 
 
 def add_review_card(services, args: EvidenceReviewArgs) -> dict:
@@ -222,7 +227,7 @@ def create(services, args: EvidenceCreateArgs) -> dict:
                              "sourceId": entry["sourceId"], "chunkId": entry["chunkId"]})
         report = _save(services, subject, args.title, args.claim, args.questions, passages)
     _indexed(services, report)
-    return report
+    return _with_report_ref(report)
 
 
 def _receipt_key(request_id: str) -> str:
@@ -263,7 +268,7 @@ def import_passages(services, args: EvidenceImportArgs) -> dict:
                 "request_id": args.request_id,
                 "result": {"uri": _uri("subject", subject["id"]),
                            "revision": subject.get("updatedAt") or subject.get("createdAt") or _digest(subject)},
-                "outputs": [report["reference"]],
+                "outputs": [report["reference"], _with_report_ref(report)["reportRef"]],
                 "details": {"report_id": report["id"], "passages": len(passages)},
             }
             services.store.kv_set(key, {"digest": digest, "reply": reply})

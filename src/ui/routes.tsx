@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { FaustusCopilot } from './components/FaustusCopilot';
 
 // ── Rutas críticas: carga inmediata ────────────────────────────────────────
@@ -56,6 +56,15 @@ function PageLoader() {
   );
 }
 
+function FamilyOpenPage() {
+  const { kind, id } = useParams();
+  if (kind === 'citation' && id?.startsWith('evidence:')) {
+    const params = new URLSearchParams({ in: 'evidence', report: id.slice('evidence:'.length) });
+    return <Navigate to={`/?${params}`} replace />;
+  }
+  return OpenItemPage ? <OpenItemPage /> : null;
+}
+
 export function AppRouter() {
   return (
     <HashRouter>
@@ -71,7 +80,7 @@ export function AppRouter() {
             <Route path="/subject/:subjectId/notebook"         element={<NotebookPage />} />
           )}
           {OpenItemPage && (
-            <Route path="/open/:kind/:id"                      element={<OpenItemPage />} />
+            <Route path="/open/:kind/:id"                      element={<FamilyOpenPage />} />
           )}
           <Route path="/subject/:subjectId/read/:topicId"      element={<ReadModePage />} />
           <Route path="/subject/:subjectId/listen/:topicId"    element={<PdfListenMode />} />

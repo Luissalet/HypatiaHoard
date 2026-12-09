@@ -40,7 +40,7 @@ Selecciona preguntas en el buscador del inicio para practicar con una o varias a
 
 ### Cuaderno sobre tus fuentes
 
-En **Evidencias**, prepara un informe con una afirmación, preguntas pendientes y pasajes guardados con sus notas y enlaces. Convierte una pregunta pendiente en una tarjeta con respuesta de referencia y enlace al informe. Los pasajes recibidos aparecen con su página o fragmento y la revisión de origen. Envía un informe a la familia como descubrimiento, hipótesis de expediente o borrador editable y abre el resultado desde el recibo.
+En **Evidencias**, prepara un informe con una afirmación, preguntas pendientes y pasajes guardados con sus notas y enlaces. Convierte una pregunta pendiente en una tarjeta con respuesta de referencia y enlace al informe. Copia la dirección de familia para volver directamente a la ficha. Los pasajes recibidos aparecen con su página o fragmento y la revisión de origen. Envía un informe a la familia como descubrimiento, hipótesis de expediente o borrador editable y abre el resultado desde el recibo.
 
 En **Guardados**, archiva pasajes y sus notas en un documento de la familia con enlaces a los originales.
 

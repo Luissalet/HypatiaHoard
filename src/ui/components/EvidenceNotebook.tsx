@@ -35,6 +35,7 @@ export interface EvidenceReport extends Summary {
   context: { origin: EvidenceRef; project?: EvidenceRef } | null;
   sent?: EvidenceReceipt[];
   reviewCards?: Record<string, string>;
+  reportRef: EvidenceRef;
 }
 
 interface Bookmark {
@@ -57,7 +58,8 @@ const copy = {
     loading: 'Cargando evidencias…', failed: 'No se han podido cargar las evidencias.',
     saveError: 'No se ha podido guardar el informe.', retry: 'Reintentar', open: 'Ver pasaje',
     openError: 'No se ha podido abrir el pasaje.', source: 'Abrir como fuente', revision: 'Revisión',
-    citations: 'Pasajes citados', received: 'Recibido de',
+    citations: 'Pasajes citados', received: 'Recibido de', copyAddress: 'Copiar dirección',
+    copied: 'Dirección copiada.', copyError: 'Selecciona la dirección para copiarla.',
   },
   en: {
     create: 'New report', cancel: 'Cancel', back: 'Back to evidence', save: 'Save report',
@@ -67,7 +69,8 @@ const copy = {
     loading: 'Loading evidence…', failed: 'Evidence could not be loaded.',
     saveError: 'The report could not be saved.', retry: 'Try again', open: 'Open passage',
     openError: 'The passage could not be opened.', source: 'Open as a source', revision: 'Revision',
-    citations: 'Cited passages', received: 'Received from',
+    citations: 'Cited passages', received: 'Received from', copyAddress: 'Copy address',
+    copied: 'Address copied.', copyError: 'Select the address to copy it.',
   },
 };
 
@@ -197,6 +200,28 @@ function CitedPassage({ passage, labels }: { passage: Passage; labels: typeof co
   );
 }
 
+function ReportAddress({ uri, labels }: { uri: string; labels: typeof copy.es }) {
+  const [status, setStatus] = useState<'copied' | 'copyError'>();
+
+  async function copyAddress() {
+    try {
+      await navigator.clipboard.writeText(uri);
+      setStatus('copied');
+    } catch {
+      setStatus('copyError');
+    }
+  }
+
+  return (
+    <>
+      <Button size="sm" variant="ghost" onClick={() => void copyAddress()}>{labels.copyAddress}</Button>
+      {status && <p role="status" className="w-full break-all">
+        {labels[status]} {status === 'copyError' && <code>{uri}</code>}
+      </p>}
+    </>
+  );
+}
+
 export function EvidenceNotebook({ english, subjects }: { english: boolean; subjects: Subject[] }) {
   const labels = english ? copy.en : copy.es;
   const [params, setParams] = useSearchParams();
@@ -263,8 +288,11 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
               <h2 className="text-lg font-medium text-ink-100">{report.title}</h2>
               <p>{report.subjectName}</p>
               {report.context && <p className="text-xs">{labels.received} {report.context.origin.uri}</p>}
-              <Link to={`/open/source/${encodeURIComponent(report.sourceId)}`}
-                className="inline-block py-2 text-amber-400 underline">{labels.source}</Link>
+              <div className="flex flex-wrap items-center gap-x-3">
+                <Link to={`/open/source/${encodeURIComponent(report.sourceId)}`}
+                  className="inline-block py-2 text-amber-400 underline">{labels.source}</Link>
+                <ReportAddress key={report.id} uri={report.reportRef.uri} labels={labels} />
+              </div>
             </div>
             {report.claim && <p className="whitespace-pre-wrap break-words text-base text-ink-100">{report.claim}</p>}
             {report.questions.length > 0 && <section>

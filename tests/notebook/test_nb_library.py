@@ -432,3 +432,13 @@ def test_save_pending_evidence_question_as_a_review_card(client, monkeypatch):
         "questionId": question_id, "existing": True,
     }
     assert client.get(f"/api/notebook/library/evidence/{report['id']}").json()["reviewCards"] == {"0": question_id}
+
+
+def test_evidence_address_is_distinct_from_the_indexed_source_and_available_for_saved_reports(client):
+    svc = client.services
+    stored = {"id": "fic-report", "reference": {"uri": "hoard://hypatia/document/fic-source", "revision": "doc-r4"}}
+    svc.store.kv_set("studyEvidence:fic-report", stored)
+    api = client.get("/api/notebook/library/evidence/fic-report")
+    assert api.status_code == 200 and api.json() == call_tool(svc, "study_evidence_get", {"id": "fic-report"})
+    assert api.json()["reference"] == stored["reference"]
+    assert api.json()["reportRef"] == {"uri": "hoard://hypatia/citation/evidence%3Afic-report", "revision": "doc-r4"}
