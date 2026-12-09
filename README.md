@@ -37,6 +37,7 @@ Install subject packages from the Marketplace or from a file. Local study record
 - A day-by-day plan until the exam: scheduled reviews, new cards spread by topic, a weekly timed mock and one before the exam, weighted to weak topics, and a final review. Set the exam date, daily minutes, rest days and mock size; overloaded days are flagged. No model is involved.
 
 ### Notebook over your sources
+- Choose **Passages** in the home search to find text across the indexed library. Filter by subject and open the matching passage directly.
 - Search PDF, Markdown, plain-text and DOCX sources. Ask for cited answers, generate study guides, briefings, FAQs, glossaries, timelines, a mind map or a two-voice audio overview, and practise with a Socratic tutor.
 - Turn a finished FAQ into practice questions, a glossary into key concepts, or a guide, briefing or timeline into a review page.
 

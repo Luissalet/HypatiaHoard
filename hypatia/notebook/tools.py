@@ -32,7 +32,8 @@ class SourceAddArgs(BaseModel):
 
 
 class NotebookSearchArgs(BaseModel):
-    subject: str = Field(..., min_length=1, max_length=200, description=SUBJECT_DESC)
+    subject: Optional[str] = Field(None, min_length=1, max_length=200,
+                                   description=SUBJECT_DESC + " Omit to search the whole library.")
     query: str = Field(..., min_length=1, max_length=2000)
     topic: Optional[str] = Field(None, max_length=200, description=TOPIC_DESC)
     source_ids: Optional[list[str]] = Field(None, max_length=50)
@@ -111,6 +112,10 @@ def run_source_add(services: Any, args: SourceAddArgs) -> dict[str, Any]:
 
 
 def run_notebook_search(services: Any, args: NotebookSearchArgs) -> dict[str, Any]:
+    if args.subject is None:
+        if args.topic or args.source_ids:
+            raise ValueError("Provide a subject to filter by topic or source.")
+        return retrieval.search_library(services, args.query, k=args.k)
     subject = services.resolve_subject(args.subject)
     found = retrieval.search(services, subject["id"], args.query, topic=args.topic, source_ids=args.source_ids, k=args.k)
     out: dict[str, Any] = {"passages": [retrieval.public_passage(p) for p in found["passages"]]}
@@ -181,8 +186,9 @@ NOTEBOOK_TOOLS: list[Tool] = [
     ),
     Tool(
         "notebook_search",
-        "Search a subject's sources, return cited passages (buscar en apuntes/fuentes con citas, retrieval only).\n"
-        "Cheap retrieval (no model): best passages with [n], filename, page and snippet. Prefer it when you can "
+        "Search a subject or the whole notebook library for cited passages (buscar en apuntes con citas).\n"
+        "Omit subject to search across assignments: each match has its subject and a family address. "
+        "With a subject, returns passage text and can filter by topic or source. Prefer it when you can "
         "compose the answer yourself; cite with [n] and never invent sources.\n"
         "Sinónimos: buscar en el temario, buscar en los PDF, dónde dice, pasajes, fragmentos, search notes.",
         NotebookSearchArgs, ann(True), run_notebook_search,

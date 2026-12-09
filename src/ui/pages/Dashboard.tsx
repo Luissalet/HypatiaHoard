@@ -16,6 +16,7 @@ import { useTheme } from '@/ui/context/ThemeContext';
 import { useHoardMode } from '@/data/hoardMode';
 import { useRole } from '@/data/role';
 import { RoleSwitch } from '@/ui/components/RoleSwitch';
+import { LibrarySearch } from '@/ui/components/LibrarySearch';
 
 // Chip de sincronización con Hypatia's Hoard: solo se descarga en modo hoard.
 const HoardChip = import.meta.env.VITE_HOARD === '1' ? lazy(() => import('@/ui/components/HoardChip')) : null;
@@ -55,6 +56,8 @@ export function Dashboard() {
 
   // Global search state
   const [globalSearch, setGlobalSearch] = useState('');
+  const [searchMode, setSearchMode] = useState<'questions' | 'passages'>('questions');
+  const searchPassages = hoard && searchMode === 'passages';
   const [globalSearchResults, setGlobalSearchResults] = useState<Array<{
     questionId: string;
     subjectId: string;
@@ -209,7 +212,8 @@ export function Dashboard() {
 
   // ── Global search ─────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!globalSearch.trim()) {
+    if (searchPassages || !globalSearch.trim()) {
+      setGlobalSearching(false);
       setGlobalSearchResults([]);
       return;
     }
@@ -243,7 +247,7 @@ export function Dashboard() {
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [globalSearch, subjects]);
+  }, [globalSearch, subjects, searchPassages]);
 
   // ── PWA install prompt ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -683,12 +687,27 @@ export function Dashboard() {
             )}
 
             {/* Global search */}
-            <div className="relative mb-6">
+            {hoard && (
+              <div role="group" aria-label={english ? 'Search in' : 'Buscar en'} className="mb-1 flex gap-1">
+                {(['questions', 'passages'] as const).map((mode) => (
+                  <button type="button" key={mode} aria-pressed={searchMode === mode} onClick={() => setSearchMode(mode)}
+                    className={`rounded-lg px-3 py-2 text-sm transition-colors ${searchMode === mode
+                      ? 'bg-ink-800 text-amber-400' : 'text-ink-300 hover:bg-ink-800'}`}>
+                    {mode === 'questions' ? (english ? 'Questions' : 'Preguntas') : (english ? 'Passages' : 'Pasajes')}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="mb-6">
+            <div className="relative">
               <input
                 type="search"
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
-                placeholder="Buscar en todas las asignaturas…"
+                placeholder={searchPassages ? (english ? 'Search the notebook library…' : 'Buscar en el cuaderno…')
+                  : (english ? 'Search questions in all subjects…' : 'Buscar preguntas en todas las asignaturas…')}
+                aria-label={searchPassages ? (english ? 'Find study passages' : 'Buscar pasajes de estudio')
+                  : (english ? 'Find questions' : 'Buscar preguntas')}
                 className="w-full bg-ink-900 border border-ink-700 rounded-xl px-4 py-2.5 pl-9 text-sm text-ink-100 placeholder:text-ink-600 focus:outline-none focus:border-amber-500/60 transition-colors"
               />
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-600">
@@ -698,6 +717,7 @@ export function Dashboard() {
               </span>
               {globalSearch && (
                 <button
+                  aria-label={english ? 'Clear search' : 'Borrar búsqueda'}
                   onClick={() => { setGlobalSearch(''); setGlobalSearchResults([]); }}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-600 hover:text-ink-400 transition-colors text-xs"
                 >
@@ -705,7 +725,7 @@ export function Dashboard() {
                 </button>
               )}
               {/* Search results dropdown */}
-              {globalSearch.trim() && (
+              {!searchPassages && globalSearch.trim() && (
                 <div className="absolute top-full left-0 right-0 mt-1 bg-ink-800 border border-ink-700 rounded-xl shadow-2xl z-50 max-h-72 overflow-y-auto">
                   {globalSearching ? (
                     <p className="text-ink-500 text-sm p-4 text-center animate-pulse">Buscando…</p>
@@ -732,6 +752,10 @@ export function Dashboard() {
                   )}
                 </div>
               )}
+            </div>
+            {searchPassages && globalSearch.trim() && (
+              <LibrarySearch query={globalSearch.trim()} subjects={subjects} english={english} />
+            )}
             </div>
 
             {/* Mensajes de estado */}

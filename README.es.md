@@ -37,6 +37,7 @@ Instala paquetes de asignaturas desde el Marketplace o desde un archivo. Los reg
 - Un plan día a día hasta el examen: repasos programados, tarjetas nuevas repartidas por temas, un simulacro cronometrado semanal y otro antes del examen, ponderados hacia los temas débiles, y un repaso final. Fija la fecha del examen, los minutos diarios, los días de descanso y el tamaño del simulacro; los días sobrecargados se marcan. No interviene ningún modelo.
 
 ### Cuaderno sobre tus fuentes
+- Elige **Pasajes** en el buscador del inicio para encontrar texto en toda la biblioteca indexada. Filtra por asignatura y abre directamente el fragmento encontrado.
 - Busca en fuentes PDF, Markdown, texto plano y DOCX. Pide respuestas con citas, genera guías de estudio, informes, preguntas frecuentes, glosarios, cronologías, un mapa mental o un resumen de audio a dos voces, y practica con un tutor socrático.
 - Convierte una sección de preguntas frecuentes terminada en preguntas de práctica, un glosario en conceptos clave o una guía, un informe o una cronología en una página de repaso.
 

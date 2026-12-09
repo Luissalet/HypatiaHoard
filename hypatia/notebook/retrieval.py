@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import time
 from typing import Any, Optional
+from urllib.parse import quote
 
 from ..hashing import slugify
 from ..hoard_link.docs import textsearch, vecmath
@@ -214,6 +215,40 @@ def search(services: Any, subject_id: str, query: str, *, topic: Optional[str] =
                               local_ms=(time.perf_counter() - started) * 1000, in_scope=list(scope["sourceIds"]),
                               lane=mopple_shadow.lane_of(topic, source_ids))
     return result
+
+
+def search_library(services: Any, query: str, *, subject_id: str | None = None,
+                   k: int = DEFAULT_K) -> dict[str, Any]:
+    """Rank indexed passages across the study bank, with an optional subject filter."""
+    expression = fts_query(query)
+    subjects = {s["id"]: s.get("name") or s["id"] for s in services.store.list("subject")}
+    if not expression or not subjects or (subject_id is not None and subject_id not in subjects):
+        return {"passages": []}
+
+    selected = [subject_id] if subject_id is not None else list(subjects)
+    hits = rows(services, f"""
+        SELECT c.id, c.ord, c.source_id, c.page, c.heading, c.text, s.filename, s.title, s.subject_id
+        FROM chunks_fts
+        JOIN chunks c ON c.id = chunks_fts.rowid
+        JOIN sources s ON s.id = c.source_id
+        WHERE chunks_fts MATCH ? AND s.status = 'indexed' AND s.subject_id IN ({_marks(selected)})
+        ORDER BY bm25(chunks_fts), c.id LIMIT ?
+        """, [expression, *selected, k])
+    passages = []
+    for hit in hits:
+        source_id = quote(hit["source_id"], safe="")
+        locator = f"ord:{hit['ord']}/chunk:{hit['id']}"
+        if hit["page"] is not None:
+            locator += f"/page:{hit['page']}"
+        passages.append({
+            "n": len(passages) + 1,
+            "chunkId": hit["id"], "sourceId": hit["source_id"],
+            "subjectId": hit["subject_id"], "subjectName": subjects[hit["subject_id"]],
+            "title": hit["title"], "filename": hit["filename"], "page": hit["page"],
+            "heading": hit["heading"], "snippet": snippet(hit["text"]),
+            "uri": f"hoard://hypatia/document/{source_id}#{locator}",
+        })
+    return {"passages": passages}
 
 
 def material(services: Any, subject_id: str, *, topic: Optional[str] = None,
