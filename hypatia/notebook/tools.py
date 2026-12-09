@@ -83,6 +83,11 @@ class FamilyExcerptArgs(BaseModel):
     locator: Optional[str] = None
 
 
+class FamilyDocumentArgs(BaseModel):
+    subject: str = Field(..., description=SUBJECT_DESC)
+    uri: str
+
+
 class NotebookAskArgs(BaseModel):
     subject: str = Field(..., min_length=1, max_length=200, description=SUBJECT_DESC)
     question: str = Field(..., min_length=1, max_length=4000)
@@ -213,6 +218,10 @@ def run_family_search(services: Any, args: FamilySearchArgs) -> dict[str, Any]:
     return family_library.search(args.query, args.limit)
 
 
+def run_family_document(services: Any, args: FamilyDocumentArgs) -> dict[str, Any]:
+    return family_library.add_document(services, **args.model_dump())
+
+
 def run_family_excerpt(services: Any, args: FamilyExcerptArgs) -> dict[str, Any]:
     return family_library.add_excerpt(services, **args.model_dump())
 
@@ -332,6 +341,13 @@ NOTEBOOK_TOOLS: list[Tool] = [
         "Searches the personal sphere. Items may include a snippet for notebook_family_add_excerpt.\n"
         "Sinónimos: buscar en la familia, buscar en memoria central, family search for study.",
         FamilySearchArgs, ann(True), run_family_search,
+    ),
+    Tool(
+        "notebook_family_add_document",
+        "Add available text from an archived family document to the notebook.\n"
+        "Use a hoard://kafka/document address. Keeps the returned pages and their original addresses.\n"
+        "Sinónimos: añadir documento, traer texto del archivo, import archived document.",
+        FamilyDocumentArgs, ann(False, False, True), run_family_document,
     ),
     Tool(
         "notebook_family_add_excerpt",

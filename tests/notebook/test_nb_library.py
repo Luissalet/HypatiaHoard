@@ -150,3 +150,28 @@ def test_compile_saved_passages_with_notes_and_citations(client):
     text = Path(indexed["path"]).read_text(encoding="utf-8")
     assert indexed["subject_id"] == "sub2"
     assert all(value in text for value in ("The brass lamp", "Try a second configuration", hit["uri"]))
+
+
+def test_import_document_pages_with_original_addresses(client, monkeypatch):
+    from hypatia.notebook import family_library
+
+    svc = client.services
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    ref = "hoard://kafka/document/d_qa_prism"
+
+    def read_document(app, tool, args, *, timeout):
+        assert (app, tool, args) == ("kafka", "doc_get", {"doc": "d_qa_prism"})
+        return {"ok": True, "result": {"document": {"title": "Invented lamp manual"}, "pages": [
+            {"page": 2, "text": "The brass lamp illuminates the prism."},
+            {"page": 5, "text": "The movable holder adjusts the angle."},
+        ]}}
+
+    monkeypatch.setattr(family_library.family, "call", read_document)
+    args = {"subject": "sub1", "uri": ref + "#page:5"}
+    response = client.post("/api/notebook/library/family/document", json=args)
+    assert response.status_code == 200 and response.json()["pages"] == 2
+    source_id = response.json()["sourceId"]
+    assert call_tool(svc, "notebook_family_add_document", args)["sourceId"] == source_id
+    indexed = sources.index_source(svc, source_id, embed=False)
+    text = Path(indexed["path"]).read_text(encoding="utf-8")
+    assert all(value in text for value in ("brass lamp", "movable holder", ref + "#page:2", ref + "#page:5"))

@@ -16,13 +16,17 @@ const copy = {
         subject: 'Asignatura de destino', select: 'Elige una asignatura', open: 'Abrir original',
         add: 'Añadir extracto', adding: 'Añadiendo…', added: 'Extracto añadido al cuaderno.',
         openSource: 'Abrir fuente', openError: 'No se ha podido abrir el original.',
-        addError: 'No se ha podido añadir el extracto.' },
+        addError: 'No se ha podido añadir el extracto.', addDocument: 'Añadir texto del documento',
+        documentAdded: 'Texto añadido al cuaderno.', noText: 'El documento aún no tiene texto extraído.',
+        documentError: 'No se ha podido leer el documento.' },
   en: { loading: 'Searching central memory…', unavailable: 'Central memory is unavailable.',
         empty: 'No results in central memory.', retry: 'Try again', untitled: 'Untitled',
         subject: 'Destination subject', select: 'Choose a subject', open: 'Open original',
         add: 'Add excerpt', adding: 'Adding…', added: 'Excerpt added to the notebook.',
         openSource: 'Open source', openError: 'The original could not be opened.',
-        addError: 'The excerpt could not be added.' },
+        addError: 'The excerpt could not be added.', addDocument: 'Add document text',
+        documentAdded: 'Document text added to the notebook.', noText: 'The document has no extracted text yet.',
+        documentError: 'The document could not be read.' },
 };
 
 function FamilyResult({ item, subject, labels }: {
@@ -31,13 +35,33 @@ function FamilyResult({ item, subject, labels }: {
   labels: typeof copy.es;
 }) {
   const title = item.title === item.uri ? labels.untitled : item.title;
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<'excerpt' | 'document'>();
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState<{ sourceId: string; subject: string }>();
+  const [savedDocument, setSavedDocument] = useState<{ sourceId: string; subject: string }>();
+  const document = item.uri.startsWith('hoard://kafka/document/');
+
+  async function addDocument() {
+    setAdding('document');
+    setError('');
+    try {
+      const result = await hoardJson<{ status: string; sourceId?: string }>('/notebook/library/family/document', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subject, uri: item.uri }),
+      });
+      if (result.sourceId) setSavedDocument({ sourceId: result.sourceId, subject });
+      else setError(result.status === 'no_text' ? labels.noText : labels.documentError);
+    } catch {
+      setError(labels.documentError);
+    } finally {
+      setAdding(undefined);
+    }
+  }
 
   async function add() {
-    setAdding(true);
+    setAdding('excerpt');
     setError('');
     try {
       const result = await hoardJson<{ sourceId: string }>('/notebook/library/family/excerpt', {
@@ -49,7 +73,7 @@ function FamilyResult({ item, subject, labels }: {
     } catch {
       setError(labels.addError);
     } finally {
-      setAdding(false);
+      setAdding(undefined);
     }
   }
 
@@ -78,15 +102,29 @@ function FamilyResult({ item, subject, labels }: {
       <div className="mt-1 flex flex-wrap gap-x-3">
         <button type="button" disabled={opening} onClick={() => { void open(); }}
           className="py-2 text-sm text-ink-300 underline disabled:opacity-70">{labels.open}</button>
+        {document && savedDocument?.subject !== subject && (
+          <button type="button" disabled={!subject || !!adding} onClick={() => { void addDocument(); }}
+            className="py-2 text-sm text-amber-400 underline disabled:opacity-70">
+            {adding === 'document' ? labels.adding : labels.addDocument}
+          </button>
+        )}
         {item.snippet && saved?.subject !== subject && (
-          <button type="button" disabled={!subject || adding} onClick={() => { void add(); }}
-            className="py-2 text-sm text-amber-400 underline disabled:opacity-70">{adding ? labels.adding : labels.add}</button>
+          <button type="button" disabled={!subject || !!adding} onClick={() => { void add(); }}
+            className="py-2 text-sm text-amber-400 underline disabled:opacity-70">{adding === 'excerpt' ? labels.adding : labels.add}</button>
         )}
       </div>
       {saved && saved.subject === subject && (
         <p role="status" className="text-sm text-ink-300">
           {labels.added}{' '}
           <Link to={`/open/source/${encodeURIComponent(saved.sourceId)}`} className="text-amber-400 underline">
+            {labels.openSource}
+          </Link>
+        </p>
+      )}
+      {savedDocument && savedDocument.subject === subject && (
+        <p role="status" className="text-sm text-ink-300">
+          {labels.documentAdded}{' '}
+          <Link to={`/open/source/${encodeURIComponent(savedDocument.sourceId)}`} className="text-amber-400 underline">
             {labels.openSource}
           </Link>
         </p>

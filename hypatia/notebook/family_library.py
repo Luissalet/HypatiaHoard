@@ -4,7 +4,7 @@ import json
 from hashlib import sha256
 from urllib.parse import quote
 
-from ..hoard_link import atomic, fam_know, fam_open, fam_related
+from ..hoard_link import atomic, fam_know, fam_open, fam_related, family
 from ..mopple_shadow import scope_of
 from . import sources, studio, worker
 
@@ -40,6 +40,33 @@ def add_excerpt(services, subject: str, uri: str, title: str, excerpt: str, loca
     if source["status"] == "pending":
         worker.submit_index(services, [source["id"]])
     return {"sourceId": source["id"], "sourceRef": original_ref, "status": source["status"], "change": change}
+
+
+def add_document(services, subject: str, uri: str) -> dict:
+    original = fam_open.parse(uri)
+    if original is None or original["app"] != "kafka" or original["kind"] != "document":
+        raise ValueError("Select an archived document address.")
+    subject_id = services.resolve_subject(subject)["id"]
+    outcome = family.call("kafka", "doc_get", {"doc": original["id"]}, timeout=15)
+    if not outcome.get("ok"):
+        return {"status": "unavailable"}
+    result = outcome["result"]
+    ref = original["uri"]
+    title = " ".join((result["document"].get("title") or original["id"]).split())
+    pages = []
+    for page in result.get("pages", []):
+        text = (page.get("text") or "").strip()
+        if text:
+            number = page["page"]
+            pages.append(f"## {number}\n\n{text}\n\n{ref}#page:{number}")
+    if not pages:
+        return {"status": "no_text"}
+    filename = f"document-{sha256(ref.encode('utf-8')).hexdigest()[:20]}.md"
+    content = "\n\n".join([f"# {title}", *pages]) + "\n"
+    source, change = sources.save_markdown(services, subject_id, filename, title, content)
+    if source["status"] == "pending":
+        worker.submit_index(services, [source["id"]])
+    return {"sourceId": source["id"], "sourceRef": ref, "status": source["status"], "change": change, "pages": len(pages)}
 
 
 def publish_studio(services, item_id: str) -> dict:
