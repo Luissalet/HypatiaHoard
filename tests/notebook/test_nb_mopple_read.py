@@ -292,22 +292,20 @@ def test_the_passage_argument_is_sent_only_in_passage_mode(monkeypatch):
 
     seen = {}
 
-    def fake_read(op, args, timeout_s):
-        seen.update(op=op, args=args, t=timeout_s)
-        return {"ok": True}
+    def fake_read(*args, **kwargs):
+        raise AssertionError("the private reader must not be used")
 
-    def fake_recall(query, scope=None, kinds=None, as_of=None, limit=10, *, timeout_s=30):
-        seen["recall"] = {"query": query, "scope": scope, "kinds": kinds, "limit": limit}
+    def fake_recall(query, scope=None, kinds=None, as_of=None, limit=10, *, granularity=None, timeout_s=30, **rest):
+        seen["recall"] = {"query": query, "scope": scope, "kinds": kinds, "limit": limit, "granularity": granularity, "t": timeout_s, **rest}
         return {"ok": True}
 
     monkeypatch.setattr(fam_know, "_read", fake_read)
     monkeypatch.setattr(fam_know, "recall", fake_recall)
     scope = {"sphere": "personal", "project": "hypatia:sub1"}
     mr._call("q", "sub1", 24, True, 2.0)
-    assert seen["op"] == "recall" and seen["args"][mr.PASSAGE_PARAM] == mr.PASSAGE_VALUE and seen["t"] == 2.0
-    assert seen["args"]["scope"] == scope and seen["args"]["kinds"] == ["document"] and seen["args"]["limit"] == 24
+    assert seen["recall"] == {"query": "q", "scope": scope, "kinds": ["document"], "limit": 24, "granularity": mr.PASSAGE_VALUE, "t": 2.0}
     mr._call("q", "sub1", 24, False, 2.0)
-    assert seen["recall"] == {"query": "q", "scope": scope, "kinds": ["document"], "limit": 24}
+    assert seen["recall"] == {"query": "q", "scope": scope, "kinds": ["document"], "limit": 24, "granularity": None, "t": 2.0}
     assert mr.refuses_passages(REFUSAL)
     assert not mr.refuses_passages({"ok": False, "kind": "hub_down", "error": "hub unreachable"})
     assert not mr.refuses_passages({"ok": True}) and not mr.refuses_passages(None)

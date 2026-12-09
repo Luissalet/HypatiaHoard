@@ -211,7 +211,8 @@ def search(services: Any, subject_id: str, query: str, *, topic: Optional[str] =
         from .. import mopple_shadow
 
         mopple_shadow.observe(services, subject_id, query, result, k=k,
-                              local_ms=(time.perf_counter() - started) * 1000, in_scope=list(scope["sourceIds"]))
+                              local_ms=(time.perf_counter() - started) * 1000, in_scope=list(scope["sourceIds"]),
+                              lane=mopple_shadow.lane_of(topic, source_ids))
     return result
 
 

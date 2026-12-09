@@ -8,6 +8,11 @@ recorded then).
 
 The request path only calls `observe`, which never blocks and never raises. Standard library only at import time;
 the family client is imported inside the worker.
+
+Each row also names its `lane` (`subject`: the whole library of the subject; `topic`: narrowed to a topic; `sources`:
+narrowed to chosen sources) and its `local_recall`: the share of the local source ids the central answer also lists
+(the same number as `overlap`, under the name every app's shadow log uses; null when the local answer is empty or the
+call failed).
 """
 
 from __future__ import annotations
@@ -33,6 +38,7 @@ CALL_TIMEOUT_S = 3.0
 MAX_BYTES = 1_000_000  # past this the file is cut to its last KEEP_LINES lines
 KEEP_LINES = 1000
 _ORD_RE = re.compile(r"(?:^|/)ord:(\d+)(?:/|$)")
+LANES = ("subject", "topic", "sources")
 
 _lock = threading.Lock()
 _jobs: "queue.Queue[dict[str, Any]]" = queue.Queue(maxsize=QUEUE_SIZE)
@@ -118,12 +124,18 @@ def effective_backend(backend: str) -> str:
     return backend if backend in ("shadow", "mopple") else "local"
 
 
+def lane_of(topic: Optional[str], source_ids: Optional[list[str]]) -> str:
+    """`sources` (chosen sources), `topic` (one topic) or `subject` (the whole library)."""
+    return "sources" if source_ids else ("topic" if topic else "subject")
+
+
 def observe(services: Any, subject_id: str, query: str, found: dict[str, Any], *, k: int,
-            local_ms: float, in_scope: Optional[list[str]] = None) -> None:
+            local_ms: float, in_scope: Optional[list[str]] = None, lane: str = "subject") -> None:
     """Queue one comparison for the worker. Never blocks, never raises."""
     try:
         passages = found.get("passages") or []
         job = {"query": str(query), "subject": str(subject_id), "k": int(k), "localMs": round(local_ms, 2),
+               "lane": lane if lane in LANES else "subject",
                "local": [str(p["sourceId"]) for p in passages], "inScope": list(in_scope) if in_scope is not None else None,
                "dataDir": str(services.config.data_dir)}
         _jobs.put_nowait(job)
@@ -191,11 +203,12 @@ def _process(job: dict[str, Any]) -> None:
         error = f"exception: {str(exc)[:200]}"
     mopple_ms = round((time.perf_counter() - start) * 1000, 2)
     row = {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "query_sha": hashlib.sha256(job["query"].strip().lower().encode("utf-8")).hexdigest()[:12],
-           "query_len": len(job["query"]), "subject": job["subject"], "k": job["k"],
+           "query_len": len(job["query"]), "subject": job["subject"], "lane": job.get("lane") or "subject", "k": job["k"],
            "local": _unique(job["local"]), "localMs": job["localMs"], "moppleMs": mopple_ms, "error": error}
     row.update(compare(job["local"], hits, job["inScope"]) if error is None else
                {"mopple": [], "mopplePassages": [], "overlap": None, "missingInMopple": [], "missingLocally": [],
                 "unmapped": [], "outOfScope": []})
+    row["local_recall"] = row["overlap"]
     with _lock:
         _stats["comparisons"] += 1
         _stats["lastAt"] = row["at"]

@@ -21,7 +21,12 @@ starts only when the local answer is needed: Mopple failed, took longer than `TI
 `MAX_IN_FLIGHT` questions are already waiting on it ("busy"). That local answer is then served and counted as a fallback
 (not when it is empty too: then the empty answer counts as served). A blank query stays local (`localOnly`). At most
 `MAX_IN_FLIGHT` Mopple questions run at once; a question that outlives its deadline ends on its own (the Hub call has
-its own timeout) and its answer is dropped. Nothing here writes and no query text is kept."""
+its own timeout) and its answer is dropped. Nothing here writes and no query text is kept.
+
+Mopple's paged matching options are not used: on the 150 evaluation questions (Spanish and English, scoped to the
+subject, passages, 5 hits) none matched the wanted passage better than the default recall (2026-12-09: default r@5
+0.45 / 0.32; `match: all` alone, with `with_title` or with `prefix` and `match: phrase` found nothing for 147 to 150 of
+150 questions; `match: text` 0.44 / 0.17 and with `prefix` 0.43 / 0.25, both about 60 % slower)."""
 
 from __future__ import annotations
 
@@ -81,11 +86,8 @@ def chunk_id_of(locator: Any) -> Optional[int]:
 def _call(query: str, subject: str, limit: int, passages: bool, timeout_s: float) -> dict[str, Any]:
     from .hoard_link import fam_know  # imported here: `local` never loads the family client for this
 
-    scope = scope_of(subject)
-    if not passages:
-        return fam_know.recall(query, scope=scope, kinds=["document"], limit=limit, timeout_s=timeout_s)
-    args = {"query": query, "scope": scope, "kinds": ["document"], "limit": limit, PASSAGE_PARAM: PASSAGE_VALUE}
-    return fam_know._read("recall", args, timeout_s)  # recall() has no slot for the passage argument
+    mode = {PASSAGE_PARAM: PASSAGE_VALUE} if passages else {}
+    return fam_know.recall(query, scope=scope_of(subject), kinds=["document"], limit=limit, timeout_s=timeout_s, **mode)
 
 
 def refuses_passages(envelope: Any) -> bool:

@@ -85,12 +85,27 @@ def test_shadow_answers_exactly_like_local_and_records_a_comparison(indexed, mon
     row = lines(indexed)[0]
     assert "query" not in row and len(row["query_sha"]) == 12 and row["query_len"] == len(QUERY) and row["subject"] == "sub1" and row["error"] is None
     assert row["local"] == local_ids and row["mopple"] == local_ids and row["overlap"] == 1.0
+    assert row["lane"] == "subject" and row["local_recall"] == 1.0
     assert row["missingInMopple"] == [] and row["missingLocally"] == [] and row["unmapped"] == []
     assert row["mopplePassages"][0] == {"sourceId": local_ids[0], "ord": 0}
     assert row["localMs"] >= 0 and row["moppleMs"] >= 0 and row["at"]
     assert seen == [(QUERY, "sub1", max(retrieval.DEFAULT_K * 2, 10))]
     st = ms.status(indexed.config)
     assert st["comparisons"] == 1 and st["meanOverlap"] == 1.0 and st["moppleReachable"] is True and st["errors"] == 0
+
+
+def test_lane_names_how_the_search_was_narrowed():
+    assert ms.lane_of(None, None) == "subject" and ms.lane_of("t1", None) == "topic"
+    assert ms.lane_of(None, ["a"]) == "sources" and ms.lane_of("t1", ["a"]) == "sources" and ms.lane_of(None, []) == "subject"
+
+
+def test_a_failed_comparison_has_no_local_recall(indexed, monkeypatch):
+    faking(monkeypatch, response={"ok": False, "kind": "hub_down", "error": "hub unreachable"})
+    indexed.config.knowledge_backend = "shadow"
+    retrieval.search(indexed, "sub1", QUERY)
+    assert wait_for(lambda: len(lines(indexed)) == 1)
+    row = lines(indexed)[0]
+    assert row["lane"] == "subject" and row["local_recall"] is None and row["overlap"] is None
 
 
 def test_scope_and_kinds_sent_to_mopple(monkeypatch):
