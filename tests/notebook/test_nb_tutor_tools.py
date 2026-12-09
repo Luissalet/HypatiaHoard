@@ -12,7 +12,7 @@ EXPECTED_TOOLS = {"notebook_sources", "source_add", "notebook_search", "notebook
                   "notebook_passage_card", "notebook_bookmark_save", "notebook_bookmarks",
                   "notebook_bookmark_remove", "notebook_bookmarks_to_source", "notebook_family_search", "notebook_family_add_excerpt",
                   "notebook_studio_publish", "notebook_studio_archive", "notebook_family_add_document", "notebook_practice_selection",
-                  "notebook_passage_related"}
+                  "notebook_passage_related", "notebook_citation_target"}
 
 
 def _questions(svc):
@@ -136,7 +136,7 @@ def test_tool_catalog_shape():
         assert set(t.annotations) >= {"readOnlyHint", "destructiveHint", "idempotentHint"}
     ro = {t.name for t in NOTEBOOK_TOOLS if t.annotations["readOnlyHint"]}
     assert ro == {"notebook_sources", "notebook_search", "studio_get", "studio_list",
-                  "notebook_bookmarks", "notebook_family_search", "notebook_passage_related"}
+                  "notebook_bookmarks", "notebook_family_search", "notebook_passage_related", "notebook_citation_target"}
 
 
 def _tool(name):

@@ -217,6 +217,30 @@ def search(services: Any, subject_id: str, query: str, *, topic: Optional[str] =
     return result
 
 
+def citation_target(services: Any, source_id: str, page: int | None, excerpt: str | None) -> dict[str, Any]:
+    """Resolve an existing citation to a unique indexed passage when possible."""
+    if not row(services, "SELECT id FROM sources WHERE id=?", (source_id,)):
+        raise LookupError("Citation source not found.")
+    base = f"hoard://hypatia/document/{quote(source_id, safe='')}"
+    fallback = {"sourceId": source_id, "chunkId": None, "uri": base}
+    quoted = " ".join((excerpt or "").split())
+    if not quoted and page is None:
+        return fallback
+    query = "SELECT id, ord, page, text FROM chunks WHERE source_id=?"
+    params = (source_id,)
+    if page is not None:
+        query += " AND page=?"
+        params = (source_id, page)
+    candidates = rows(services, query, params)
+    if quoted:
+        candidates = [chunk for chunk in candidates if snippet(chunk["text"]) == quoted]
+    if len(candidates) != 1:
+        return fallback
+    match = candidates[0]
+    return {"sourceId": source_id, "chunkId": match["id"],
+            "uri": passage_address(source_id, match["ord"], match["id"], match["page"])}
+
+
 def passage_address(source_id: str, ordinal: int, chunk_id: int, page: int | None) -> str:
     locator = f"ord:{ordinal}/chunk:{chunk_id}"
     if page is not None:

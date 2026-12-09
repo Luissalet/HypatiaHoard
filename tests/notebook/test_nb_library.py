@@ -244,3 +244,19 @@ def test_find_family_material_from_an_exact_passage(client, monkeypatch):
     assert call_tool(svc, "notebook_passage_related", args) == response.json()
     assert calls[0] == calls[1]
     assert calls[0]["uri"] == hit["uri"] and "The prism splits light." in calls[0]["text"]
+
+
+def test_open_a_cited_passage_or_its_source(client):
+    svc = client.services
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    source, _ = sources.save_upload(svc, "sub1", "Blue prism.md", b"# Invented concept\nThe prism splits light.")
+    sources.index_source(svc, source["id"], embed=False)
+    hit = call_tool(svc, "notebook_search", {"query": "prism"})["passages"][0]
+    svc.db.conn.execute("INSERT INTO chunks (source_id, ord, text) VALUES (?, ?, ?)",
+                        (source["id"], 10, "The same prism can also reflect light."))
+    args = {"source_id": hit["sourceId"], "page": hit["page"], "excerpt": hit["snippet"]}
+    destination = client.post("/api/notebook/library/citation-target", json=args)
+    assert destination.status_code == 200 and destination.json()["uri"] == hit["uri"]
+    assert call_tool(svc, "notebook_citation_target", args) == destination.json()
+    fallback = call_tool(svc, "notebook_citation_target", {**args, "excerpt": "A quote from an older copy"})
+    assert fallback["chunkId"] is None and fallback["uri"] == hit["uri"].split("#")[0]

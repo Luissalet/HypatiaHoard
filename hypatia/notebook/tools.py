@@ -51,6 +51,12 @@ class PassageArgs(BaseModel):
     chunk_id: int = Field(..., gt=0)
 
 
+class CitationTargetArgs(BaseModel):
+    source_id: str
+    page: int | None = None
+    excerpt: str | None = None
+
+
 class PassageCardArgs(PassageArgs):
     prompt: str = Field(..., min_length=1, max_length=2000)
     answer: Optional[str] = Field(None, max_length=8000, description="Defaults to the selected passage text.")
@@ -222,6 +228,10 @@ def run_bookmark_remove(services: Any, args: BookmarkRemoveArgs) -> dict[str, An
     return {"removed": bookmarks.remove(services, args.id)}
 
 
+def run_citation_target(services: Any, args: CitationTargetArgs) -> dict[str, Any]:
+    return retrieval.citation_target(services, **args.model_dump())
+
+
 def run_passage_related(services: Any, args: PassageArgs) -> dict[str, Any]:
     return family_library.related_passage(services, args.source_id, args.chunk_id)
 
@@ -357,6 +367,12 @@ NOTEBOOK_TOOLS: list[Tool] = [
         "Use its bookmark id. The original source and passage stay in the notebook.\n"
         "Sinónimos: quitar marcador, eliminar pasaje guardado, remove bookmark.",
         BookmarkRemoveArgs, ann(False, True, True), run_bookmark_remove,
+    ),
+    Tool(
+        "notebook_citation_target",
+        "Find the notebook passage referenced by a citation, or its source when the passage is ambiguous.\n"
+        "Sinónimos: abrir cita, localizar pasaje citado, abrir fuente citada.",
+        CitationTargetArgs, ann(True), run_citation_target,
     ),
     Tool(
         "notebook_passage_related",
