@@ -39,6 +39,8 @@ Install subject packages from the Marketplace or from a file. Local study record
 Select questions in the home search to start a practice session across subjects.
 
 ### Notebook over your sources
+
+Use **Find related materials** on a passage to open matching items from the family or add an excerpt to the same subject.
 - Choose **Passages** in the home search to find text across the indexed library. Filter by subject and open the matching passage directly.
 - Create a practice card from a passage. The card keeps a link to the source and uses the selected passage as its answer when you leave the answer blank.
 - Save a passage with an optional note and reopen it from **Saved** in the home search. Select several saved passages to create an indexed source with their notes and citations.

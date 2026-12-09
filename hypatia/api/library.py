@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 
 from ..notebook.retrieval import search_library
 from ..notebook import bookmarks, family_library
-from ..notebook.tools import BookmarkSaveArgs, BookmarkSourceArgs, FamilyDocumentArgs, FamilyExcerptArgs, PassageCardArgs, run_passage_card
+from ..notebook.tools import BookmarkSaveArgs, BookmarkSourceArgs, FamilyDocumentArgs, FamilyExcerptArgs, PassageArgs, PassageCardArgs, run_passage_card
 from .deps import services
 
 
@@ -53,6 +53,14 @@ def bookmark_source(request: Request, body: BookmarkSourceArgs):
 @router.delete("/bookmarks/{bookmark_id}")
 def remove_bookmark(request: Request, bookmark_id: str):
     return {"removed": bookmarks.remove(services(request), bookmark_id)}
+
+
+@router.post("/passage/related")
+def passage_related(request: Request, body: PassageArgs):
+    try:
+        return family_library.related_passage(services(request), body.source_id, body.chunk_id)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
 
 
 @router.get("/family")

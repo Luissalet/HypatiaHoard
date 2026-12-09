@@ -39,6 +39,8 @@ Instala paquetes de asignaturas desde el Marketplace o desde un archivo. Los reg
 Selecciona preguntas en el buscador del inicio para practicar con una o varias asignaturas.
 
 ### Cuaderno sobre tus fuentes
+
+Usa **Ver relacionados** en un pasaje para abrir material de la familia o incorporar un extracto a la misma asignatura.
 - Elige **Pasajes** en el buscador del inicio para encontrar texto en toda la biblioteca indexada. Filtra por asignatura y abre directamente el fragmento encontrado.
 - Crea una tarjeta de repaso desde un pasaje. La tarjeta conserva un enlace a la fuente y toma el texto del pasaje como respuesta si dejas el campo en blanco.
 - Guarda un pasaje con una nota opcional y vuelve a él desde **Guardados**, en el buscador del inicio. Selecciona varios pasajes guardados para reunirlos en una fuente indexada con sus notas y citas.

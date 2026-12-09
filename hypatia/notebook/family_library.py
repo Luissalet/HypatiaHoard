@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 from ..hoard_link import atomic, fam_know, fam_open, fam_related, family
 from ..mopple_shadow import scope_of
-from . import sources, studio, worker
+from . import locate, retrieval, sources, studio, worker
 
 
 SCOPE = {"sphere": "personal"}
@@ -18,6 +18,17 @@ def search(query: str, limit: int) -> dict:
         return {"available": False, "items": []}
     found = (response.get("result") or {}).get("hits") or []
     return {"available": True, "items": fam_related.select(found, exclude=["hypatia"], scope=fam_related.normalize_scope(SCOPE), limit=limit)}
+
+
+def related_passage(services, source_id: str, chunk_id: int) -> dict:
+    source = locate.locate(services, "source", source_id, chunk=chunk_id)
+    passage = source["passage"]
+    if passage is None:
+        raise LookupError("Passage not found in this source.")
+    ref = retrieval.passage_address(source_id, passage["ord"], passage["chunk"], passage["page"])
+    result = fam_related.related(uri=ref, title=passage["heading"] or source["title"], text=passage["text"],
+                                 scope=SCOPE, exclude_app="hypatia", limit=6)
+    return {"available": result["ok"], "items": result.get("items") or []}
 
 
 def add_excerpt(services, subject: str, uri: str, title: str, excerpt: str, locator: str | None = None) -> dict:

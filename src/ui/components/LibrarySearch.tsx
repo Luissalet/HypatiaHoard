@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { hoardJson } from '@/data/hoardClient';
+import { FamilyResults, type FamilyItem } from './FamilyLibrarySearch';
 import { PassageBookmarkForm } from './PassageBookmarks';
 
 interface Passage {
   chunkId: number;
   sourceId: string;
+  subjectId: string;
   subjectName: string;
   title: string | null;
   filename: string;
@@ -25,13 +27,17 @@ const copy = {
         retry: 'Reintentar', page: 'pág.', create: 'Crear tarjeta', prompt: 'Pregunta', answer: 'Respuesta',
         fallbackAnswer: 'Usar el texto del pasaje', save: 'Guardar tarjeta', saving: 'Guardando…',
         cancel: 'Cancelar', saved: 'Tarjeta añadida al repaso.', existing: 'La tarjeta ya estaba en el banco.',
-        open: 'Abrir tarjeta', cardFailed: 'No se ha podido guardar la tarjeta.' },
+        open: 'Abrir tarjeta', cardFailed: 'No se ha podido guardar la tarjeta.',
+        related: 'Ver relacionados', relatedLoading: 'Buscando material relacionado…',
+        relatedError: 'No se ha podido consultar el material relacionado.', relatedEmpty: 'No hay material relacionado.' },
   en: { subject: 'Filter by subject', all: 'All subjects', loading: 'Searching the notebook…',
         empty: 'No passages match your search.', failed: 'The notebook search failed.',
         retry: 'Try again', page: 'p.', create: 'Create card', prompt: 'Question', answer: 'Answer',
         fallbackAnswer: 'Use the passage text', save: 'Save card', saving: 'Saving…',
         cancel: 'Cancel', saved: 'Card added to review.', existing: 'This card is already in your bank.',
-        open: 'Open card', cardFailed: 'The card could not be saved.' },
+        open: 'Open card', cardFailed: 'The card could not be saved.',
+        related: 'Find related materials', relatedLoading: 'Looking up related materials…',
+        relatedError: 'Related materials could not be loaded.', relatedEmpty: 'No related materials found.' },
 };
 
 function PassageCardForm({ passage, labels, onCancel }: {
@@ -100,6 +106,46 @@ function PassageCardForm({ passage, labels, onCancel }: {
   );
 }
 
+function PassageRelated({ passage, english, onClose }: { passage: Passage; english: boolean; onClose: () => void }) {
+  const labels = english ? copy.en : copy.es;
+  const [attempt, setAttempt] = useState(0);
+  const [items, setItems] = useState<FamilyItem[] | null>();
+  const { sourceId, chunkId } = passage;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void hoardJson<{ available: boolean; items: FamilyItem[] }>('/notebook/library/passage/related', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source_id: sourceId, chunk_id: chunkId }),
+      signal: controller.signal,
+    }).then(({ available, items }) => {
+      if (!controller.signal.aborted) setItems(available ? items : null);
+    }).catch(() => {
+      if (!controller.signal.aborted) setItems(null);
+    });
+    return () => controller.abort();
+  }, [sourceId, chunkId, attempt]);
+
+  return (
+    <div className="px-2 pb-2">
+      <button type="button" onClick={onClose} className="py-2 text-sm text-ink-300 underline">
+        {english ? 'Hide related materials' : 'Ocultar relacionados'}
+      </button>
+      {items === undefined && <p role="status" className="text-sm text-ink-300">{labels.relatedLoading}</p>}
+      {items === null && (
+        <div className="flex flex-wrap items-center gap-x-3">
+          <p role="alert" className="text-sm text-ink-300">{labels.relatedError}</p>
+          <button type="button" onClick={() => { setItems(undefined); setAttempt((n) => n + 1); }}
+            className="py-2 text-sm text-amber-400 underline">{labels.retry}</button>
+        </div>
+      )}
+      {items?.length === 0 && <p role="status" className="text-sm text-ink-300">{labels.relatedEmpty}</p>}
+      {!!items?.length && <FamilyResults items={items} subject={passage.subjectId} english={english} />}
+    </div>
+  );
+}
+
 export function LibrarySearch({ query, subjects, english }: {
   query: string;
   subjects: { id: string; name: string }[];
@@ -109,6 +155,7 @@ export function LibrarySearch({ query, subjects, english }: {
   const [subject, setSubject] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState<{ chunkId: number; action: 'card' | 'bookmark' }>();
+  const [relatedChunk, setRelatedChunk] = useState<number>();
   const [result, setResult] = useState<SearchResult>();
   const request = JSON.stringify([query, subject, attempt]);
   const passages = result?.request === request ? result.passages : undefined;
@@ -178,8 +225,16 @@ export function LibrarySearch({ query, subjects, english }: {
                       className="rounded-md px-2 py-2 text-sm text-ink-300 hover:bg-ink-700">
                       {english ? 'Save passage' : 'Guardar pasaje'}
                     </button>
+                    {relatedChunk !== passage.chunkId && (
+                      <button type="button" onClick={() => setRelatedChunk(passage.chunkId)}
+                        className="rounded-md px-2 py-2 text-sm text-ink-300 hover:bg-ink-700">
+                        {labels.related}
+                      </button>
+                    )}
                   </div>
                 )}
+                {relatedChunk === passage.chunkId && <PassageRelated passage={passage} english={english}
+                  onClose={() => setRelatedChunk(undefined)} />}
               </li>
             ))}
           </ul>

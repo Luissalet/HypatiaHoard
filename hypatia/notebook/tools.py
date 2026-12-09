@@ -222,6 +222,10 @@ def run_bookmark_remove(services: Any, args: BookmarkRemoveArgs) -> dict[str, An
     return {"removed": bookmarks.remove(services, args.id)}
 
 
+def run_passage_related(services: Any, args: PassageArgs) -> dict[str, Any]:
+    return family_library.related_passage(services, args.source_id, args.chunk_id)
+
+
 def run_family_search(services: Any, args: FamilySearchArgs) -> dict[str, Any]:
     return family_library.search(args.query, args.limit)
 
@@ -353,6 +357,13 @@ NOTEBOOK_TOOLS: list[Tool] = [
         "Use its bookmark id. The original source and passage stay in the notebook.\n"
         "Sinónimos: quitar marcador, eliminar pasaje guardado, remove bookmark.",
         BookmarkRemoveArgs, ann(False, True, True), run_bookmark_remove,
+    ),
+    Tool(
+        "notebook_passage_related",
+        "Find material in other family apps related to one indexed notebook passage.\n"
+        "Pass the source and chunk ids returned by notebook_search.\n"
+        "Sinónimos: material relacionado, buscar a partir de un pasaje.",
+        PassageArgs, ann(True), run_passage_related,
     ),
     Tool(
         "notebook_family_search",

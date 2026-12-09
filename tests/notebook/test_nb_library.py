@@ -220,3 +220,27 @@ def test_start_practice_for_the_selected_questions(client):
     assert svc.store.get("session", session["id"]) == session
     assert "modelAnswer" not in response.text
     assert call_tool(svc, "notebook_practice_selection", args)["session"]["questionIds"] == session["questionIds"]
+
+
+def test_find_family_material_from_an_exact_passage(client, monkeypatch):
+    from hypatia.notebook import family_library
+
+    svc = client.services
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    source, _ = sources.save_upload(svc, "sub1", "Blue prism.md", b"# Invented concept\nThe prism splits light.")
+    sources.index_source(svc, source["id"], embed=False)
+    hit = call_tool(svc, "notebook_search", {"query": "prism"})["passages"][0]
+    related = [{"uri": "hoard://sample/document/fictitious-prism", "locator": "page:4"}]
+    calls = []
+
+    def find(**kwargs):
+        calls.append(kwargs)
+        return {"ok": True, "items": related}
+
+    monkeypatch.setattr(family_library.fam_related, "related", find)
+    args = {"source_id": hit["sourceId"], "chunk_id": hit["chunkId"]}
+    response = client.post("/api/notebook/library/passage/related", json=args)
+    assert response.status_code == 200 and response.json() == {"available": True, "items": related}
+    assert call_tool(svc, "notebook_passage_related", args) == response.json()
+    assert calls[0] == calls[1]
+    assert calls[0]["uri"] == hit["uri"] and "The prism splits light." in calls[0]["text"]

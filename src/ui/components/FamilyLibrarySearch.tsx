@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { hoardJson } from '@/data/hoardClient';
 import { openFamilyAddress } from '@/data/familyOpen';
 
-interface FamilyItem {
+export interface FamilyItem {
   uri: string;
   locator: string | null;
   title: string;
@@ -130,6 +130,15 @@ function FamilyResult({ item, subject, labels }: {
   );
 }
 
+export function FamilyResults({ items, subject, english }: { items: FamilyItem[]; subject: string; english: boolean }) {
+  const labels = english ? copy.en : copy.es;
+  return (
+    <ul className="mt-1 divide-y divide-ink-700">
+      {items.map((item) => <FamilyResult key={item.uri} item={item} subject={subject} labels={labels} />)}
+    </ul>
+  );
+}
+
 export function FamilyLibrarySearch({ query, subjects, english }: {
   query: string;
   subjects: { id: string; name: string }[];
@@ -186,9 +195,7 @@ export function FamilyLibrarySearch({ query, subjects, english }: {
               {subjects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
           </label>
-          <ul className="mt-1 divide-y divide-ink-700">
-            {items.map((item) => <FamilyResult key={item.uri} item={item} subject={subject} labels={labels} />)}
-          </ul>
+          <FamilyResults items={items} subject={subject} english={english} />
         </>
       )}
     </div>
