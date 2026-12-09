@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 from ..hoard_link import atomic, fam_know, fam_open, fam_related, family
 from ..mopple_shadow import scope_of
-from . import locate, retrieval, sources, studio, worker
+from . import bookmarks, locate, retrieval, sources, studio, worker
 
 
 SCOPE = {"sphere": "personal"}
@@ -89,11 +89,9 @@ def _finished_studio(services, item_id: str) -> tuple[dict, str]:
     return item, f"hoard://hypatia/citation/{quote(f'studio:{item_id}', safe='')}"
 
 
-def archive_studio(services, item_id: str) -> dict:
-    item, source_ref = _finished_studio(services, item_id)
-    title = item["title"] or studio.KINDS[item["kind"]]
+def _archive_text(title: str, text: str) -> dict:
     result = family.call("kafka", "doc_add_text", {
-        "title": title[:160], "text": f"{item['content']}\n\n{source_ref}", "kind": "other",
+        "title": title[:160], "text": text, "kind": "other",
         "reason": "Archivar material de estudio desde el cuaderno.",
     }, timeout=25)
     if not result.get("ok"):
@@ -103,8 +101,22 @@ def archive_studio(services, item_id: str) -> dict:
     doc_id = documents[0]["id"] if documents else payload.get("duplicate_of")
     if not doc_id:
         return {"status": "unavailable"}
-    return {"status": "archived", "created": bool(payload.get("created")), "uri": f"hoard://kafka/document/{quote(doc_id, safe='')}",
-            "sourceRef": source_ref}
+    return {"status": "archived", "created": bool(payload.get("created")),
+            "uri": f"hoard://kafka/document/{quote(doc_id, safe='')}"}
+
+
+def archive_bookmarks(services, title: str, bookmark_ids: list[str]) -> dict:
+    heading, text, included, skipped = bookmarks.compile_text(services, title, bookmark_ids)
+    return {**_archive_text(heading, text), "included": included, "skipped": skipped}
+
+
+def archive_studio(services, item_id: str) -> dict:
+    item, source_ref = _finished_studio(services, item_id)
+    title = item["title"] or studio.KINDS[item["kind"]]
+    result = _archive_text(title, f"{item['content']}\n\n{source_ref}")
+    if result["status"] == "archived":
+        result["sourceRef"] = source_ref
+    return result
 
 
 def publish_studio(services, item_id: str) -> dict:

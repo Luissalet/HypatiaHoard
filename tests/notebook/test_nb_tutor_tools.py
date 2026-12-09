@@ -13,7 +13,7 @@ EXPECTED_TOOLS = {"notebook_sources", "source_add", "notebook_search", "notebook
                   "notebook_bookmark_remove", "notebook_bookmarks_to_source", "notebook_family_search", "notebook_family_add_excerpt",
                   "notebook_studio_publish", "notebook_studio_archive", "notebook_family_add_document", "notebook_practice_selection",
                   "notebook_passage_related", "notebook_citation_target", "notebook_practice_sets",
-                  "notebook_practice_set_save", "notebook_practice_set_remove"}
+                  "notebook_practice_set_save", "notebook_practice_set_remove", "notebook_bookmarks_archive"}
 
 
 def _questions(svc):

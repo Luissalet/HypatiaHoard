@@ -86,10 +86,13 @@ class BookmarkRemoveArgs(BaseModel):
     id: str
 
 
-class BookmarkSourceArgs(BaseModel):
-    subject: str = Field(..., description=SUBJECT_DESC)
+class BookmarkArchiveArgs(BaseModel):
     title: str
     bookmark_ids: list[str]
+
+
+class BookmarkSourceArgs(BookmarkArchiveArgs):
+    subject: str = Field(..., description=SUBJECT_DESC)
 
 
 class FamilySearchArgs(BaseModel):
@@ -260,6 +263,10 @@ def run_passage_related(services: Any, args: PassageArgs) -> dict[str, Any]:
     return family_library.related_passage(services, args.source_id, args.chunk_id)
 
 
+def run_bookmark_archive(services: Any, args: BookmarkArchiveArgs) -> dict[str, Any]:
+    return family_library.archive_bookmarks(services, **args.model_dump())
+
+
 def run_family_search(services: Any, args: FamilySearchArgs) -> dict[str, Any]:
     return family_library.search(args.query, args.limit)
 
@@ -395,6 +402,12 @@ NOTEBOOK_TOOLS: list[Tool] = [
         "Omit subject for all bookmarks. A missing address means the original passage changed or disappeared.\n"
         "Sinónimos: pasajes guardados, marcadores de lectura, saved passages, bookmarks.",
         BookmarkListArgs, ann(True), run_bookmark_list,
+    ),
+    Tool(
+        "notebook_bookmarks_archive",
+        "Archive saved notebook passages and notes as a family document with links back.\n"
+        "Sinónimos: archivar pasajes, exportar notas del cuaderno, archive saved passages.",
+        BookmarkArchiveArgs, ann(False, False, True), run_bookmark_archive,
     ),
     Tool(
         "notebook_bookmarks_to_source",

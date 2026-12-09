@@ -278,3 +278,34 @@ def test_save_and_reuse_a_named_practice_set(client):
     assert client.delete("/api/study/practice-sets/" + saved["id"]).json() == {"removed": True}
     assert client.get("/api/study/practice-sets").json() == {"sets": []}
     assert all(svc.store.get("session", session["id"]) for session in sessions)
+
+
+def test_archive_saved_passages_with_notes_and_exact_links(client, monkeypatch):
+    from hypatia.notebook import family_library
+
+    svc = client.services
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    source, _ = sources.save_upload(svc, "sub1", "Prism.md", b"# Invented concept\nThe prism splits light.")
+    sources.index_source(svc, source["id"], embed=False)
+    hit = call_tool(svc, "notebook_search", {"query": "prism"})["passages"][0]
+    saved = call_tool(svc, "notebook_bookmark_save", {"source_id": hit["sourceId"], "chunk_id": hit["chunkId"],
+                                                       "note": "Check the spectrum next time."})["bookmark"]
+    calls = []
+
+    def archive(app, tool, args, **kwargs):
+        assert (app, tool) == ("kafka", "doc_add_text")
+        calls.append(args)
+        result = {"created": True, "documents": [{"id": "prism-archive"}]} if len(calls) == 1 else {
+            "created": False, "duplicate_of": "prism-archive",
+        }
+        return {"ok": True, "result": result}
+
+    monkeypatch.setattr(family_library.family, "call", archive)
+    args = {"title": "Prism notes", "bookmark_ids": [saved["id"], saved["id"], "missing"]}
+    response = client.post("/api/notebook/library/bookmarks/archive", json=args)
+    assert response.status_code == 200 and response.json() == {
+        "status": "archived", "created": True, "uri": "hoard://kafka/document/prism-archive", "included": 1, "skipped": 1,
+    }
+    receipt = call_tool(svc, "notebook_bookmarks_archive", args)
+    assert receipt["uri"] == response.json()["uri"] and not receipt["created"]
+    assert calls[0] == calls[1] and hit["uri"] in calls[0]["text"] and "Check the spectrum next time." in calls[0]["text"]

@@ -65,8 +65,7 @@ def list_saved(services, subject_id: str | None = None) -> list[dict]:
     return found
 
 
-def compile_source(services, subject: str, title: str, bookmark_ids: list[str]) -> dict:
-    subject_id = services.resolve_subject(subject)["id"]
+def compile_text(services, title: str, bookmark_ids: list[str]) -> tuple[str, str, int, int]:
     heading = " ".join(title.split())
     if not heading:
         raise ValueError("A title is needed for the study source.")
@@ -88,11 +87,17 @@ def compile_source(services, subject: str, title: str, bookmark_ids: list[str]) 
     if not blocks:
         raise LookupError("Select at least one saved passage.")
     text = "\n\n".join([f"# {heading}", *blocks]) + "\n"
+    return heading, text, len(blocks), skipped
+
+
+def compile_source(services, subject: str, title: str, bookmark_ids: list[str]) -> dict:
+    subject_id = services.resolve_subject(subject)["id"]
+    heading, text, included, skipped = compile_text(services, title, bookmark_ids)
     filename = f"passages-{_fingerprint(text)[:20]}.md"
     source, change = sources.save_markdown(services, subject_id, filename, heading, text)
     if source["status"] == "pending":
         worker.submit_index(services, [source["id"]])
-    return {"sourceId": source["id"], "status": source["status"], "change": change, "included": len(blocks), "skipped": skipped}
+    return {"sourceId": source["id"], "status": source["status"], "change": change, "included": included, "skipped": skipped}
 
 
 def remove(services, bookmark_id: str) -> bool:

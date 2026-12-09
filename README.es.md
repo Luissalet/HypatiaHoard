@@ -40,6 +40,8 @@ Selecciona preguntas en el buscador del inicio para practicar con una o varias a
 
 ### Cuaderno sobre tus fuentes
 
+En **Guardados**, archiva pasajes y sus notas en un documento de la familia con enlaces a los originales.
+
 Usa **Ver relacionados** en un pasaje para abrir material de la familia o incorporar un extracto a la misma asignatura. En una cita, **Ver en el cuaderno** abre el pasaje indexado o su fuente.
 - Elige **Pasajes** en el buscador del inicio para encontrar texto en toda la biblioteca indexada. Filtra por asignatura y abre directamente el fragmento encontrado.
 - Crea una tarjeta de repaso desde un pasaje. La tarjeta conserva un enlace a la fuente y toma el texto del pasaje como respuesta si dejas el campo en blanco.

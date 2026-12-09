@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { hoardJson } from '@/data/hoardClient';
+import { openFamilyAddress } from '@/data/familyOpen';
 
 interface Bookmark {
   id: string;
@@ -21,7 +22,10 @@ const copy = {
         remove: 'Quitar de guardados', unavailable: 'El pasaje original ya no está disponible.',
         collect: 'Reunir pasajes', title: 'Título de la fuente', destination: 'Asignatura de destino',
         choose: 'Elige una asignatura', create: 'Crear fuente', creating: 'Creando fuente…',
-        created: 'Fuente creada.', open: 'Abrir fuente', collectError: 'No se ha podido crear la fuente.' },
+        created: 'Fuente creada.', open: 'Abrir fuente', collectError: 'No se ha podido crear la fuente.',
+        archive: 'Archivar pasajes', archiveTitle: 'Título del documento', archiving: 'Archivando…',
+        archived: 'Pasajes archivados.', openArchive: 'Abrir documento', opening: 'Abriendo…',
+        archiveError: 'No se han podido archivar los pasajes.', openError: 'No se ha podido abrir el documento.' },
   en: { save: 'Save passage', note: 'Optional note', saved: 'Passage saved.', cancel: 'Cancel',
         load: 'Loading saved passages…', loadError: 'Saved passages could not be loaded.',
         saveError: 'The passage could not be saved.', removeError: 'The passage could not be removed.',
@@ -29,7 +33,10 @@ const copy = {
         remove: 'Remove from saved', unavailable: 'The original passage is no longer available.',
         collect: 'Collect passages', title: 'Source title', destination: 'Destination subject',
         choose: 'Choose a subject', create: 'Create source', creating: 'Creating source…',
-        created: 'Source created.', open: 'Open source', collectError: 'The source could not be created.' },
+        created: 'Source created.', open: 'Open source', collectError: 'The source could not be created.',
+        archive: 'Archive passages', archiveTitle: 'Document title', archiving: 'Archiving…',
+        archived: 'Passages archived.', openArchive: 'Open document', opening: 'Opening…',
+        archiveError: 'The passages could not be archived.', openError: 'The document could not be opened.' },
 };
 const path = '/notebook/library/bookmarks';
 
@@ -81,27 +88,38 @@ export function PassageBookmarks({ english, subjects }: { english: boolean; subj
   const [attempt, setAttempt] = useState(0);
   const [bookmarks, setBookmarks] = useState<Bookmark[] | null>();
   const [removeError, setRemoveError] = useState(false);
-  const [collecting, setCollecting] = useState(false);
+  const [collecting, setCollecting] = useState<'source' | 'archive'>();
   const [selected, setSelected] = useState<string[]>([]);
   const [subject, setSubject] = useState('');
   const [title, setTitle] = useState('');
   const [creating, setCreating] = useState(false);
   const [collectError, setCollectError] = useState(false);
   const [sourceId, setSourceId] = useState<string>();
+  const [archiveUri, setArchiveUri] = useState<string>();
+  const [openingArchive, setOpeningArchive] = useState(false);
+  const [archiveOpenError, setArchiveOpenError] = useState(false);
+  const archiving = collecting === 'archive';
   const destination = subject || (subjects.length === 1 ? subjects[0].id : '');
 
-  async function createSource(event: FormEvent<HTMLFormElement>) {
+  async function collectPassages(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setCreating(true);
     setCollectError(false);
     try {
-      const result = await hoardJson<{ sourceId: string }>(`${path}/source`, {
+      const data = { title, bookmark_ids: selected };
+      const result = await hoardJson<{ sourceId?: string; uri?: string }>(`${path}/${collecting}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subject: destination, title, bookmark_ids: selected }),
+        body: JSON.stringify(archiving ? data : { ...data, subject: destination }),
       });
+      if (!result.sourceId && !result.uri) {
+        setCollectError(true);
+        return;
+      }
       setSourceId(result.sourceId);
-      setCollecting(false);
+      setArchiveUri(result.uri);
+      setArchiveOpenError(false);
+      setCollecting(undefined);
       setSelected([]);
     } catch {
       setCollectError(true);
@@ -121,6 +139,19 @@ export function PassageBookmarks({ english, subjects }: { english: boolean; subj
       });
     return () => controller.abort();
   }, [attempt]);
+
+  async function openArchive() {
+    if (!archiveUri) return;
+    setOpeningArchive(true);
+    setArchiveOpenError(false);
+    try {
+      await openFamilyAddress(archiveUri);
+    } catch {
+      setArchiveOpenError(true);
+    } finally {
+      setOpeningArchive(false);
+    }
+  }
 
   async function remove(id: string) {
     setRemoveError(false);
@@ -151,34 +182,49 @@ export function PassageBookmarks({ english, subjects }: { english: boolean; subj
           <Link to={`/open/source/${encodeURIComponent(sourceId)}`} className="text-amber-400 underline">{labels.open}</Link>
         </p>
       )}
+      {archiveUri && (
+        <div className="flex flex-wrap items-center gap-x-3 pb-2">
+          <p role="status">{labels.archived}</p>
+          <button type="button" disabled={openingArchive} onClick={() => void openArchive()}
+            className="py-2 text-amber-400 underline disabled:opacity-70">
+            {openingArchive ? labels.opening : labels.openArchive}
+          </button>
+          {archiveOpenError && <p role="alert" className="w-full">{labels.openError}</p>}
+        </div>
+      )}
       {!!bookmarks?.length && (
         <>
         {collecting ? (
-          <form onSubmit={createSource} className="mb-2 flex flex-wrap items-end gap-2">
+          <form onSubmit={collectPassages} className="mb-2 flex flex-wrap items-end gap-2">
             <label className="w-full sm:w-auto">
-              {labels.title}
+              {archiving ? labels.archiveTitle : labels.title}
               <input required value={title} onChange={(event) => setTitle(event.target.value)}
                 className="mt-1 block w-full min-w-0 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-ink-100" />
             </label>
-            <label className="w-full sm:w-auto">
+            {!archiving && <label className="w-full sm:w-auto">
               {labels.destination}
               <select value={destination} onChange={(event) => setSubject(event.target.value)}
                 className="mt-1 block w-full max-w-full rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-ink-100">
                 <option value="">{labels.choose}</option>
                 {subjects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
               </select>
-            </label>
-            <button type="submit" disabled={!selected.length || !destination || creating}
+            </label>}
+            <button type="submit" disabled={!selected.length || (!archiving && !destination) || creating}
               className="rounded-lg bg-amber-400 px-3 py-2 font-medium text-ink-950 disabled:opacity-70">
-              {creating ? labels.creating : labels.create}{selected.length ? ` (${selected.length})` : ''}
+              {archiving ? (creating ? labels.archiving : labels.archive) : (creating ? labels.creating : labels.create)}
+              {selected.length ? ` (${selected.length})` : ''}
             </button>
-            <button type="button" className="px-2 py-2 hover:text-ink-100"
-              onClick={() => { setCollecting(false); setCollectError(false); }}>{labels.cancel}</button>
-            {collectError && <p role="alert" className="w-full">{labels.collectError}</p>}
+            <button type="button" disabled={creating} className="px-2 py-2 hover:text-ink-100 disabled:opacity-70"
+              onClick={() => { setCollecting(undefined); setCollectError(false); }}>{labels.cancel}</button>
+            {collectError && <p role="alert" className="w-full">{archiving ? labels.archiveError : labels.collectError}</p>}
           </form>
         ) : (
-          <button type="button" onClick={() => { setCollecting(true); setSourceId(undefined); }}
-            className="mb-1 rounded-lg px-2 py-2 text-amber-400 hover:bg-ink-700">{labels.collect}</button>
+          <div className="mb-1 flex flex-wrap gap-1">
+            <button type="button" onClick={() => setCollecting('source')}
+              className="rounded-lg px-2 py-2 text-amber-400 hover:bg-ink-700">{labels.collect}</button>
+            <button type="button" onClick={() => setCollecting('archive')}
+              className="rounded-lg px-2 py-2 text-amber-400 hover:bg-ink-700">{labels.archive}</button>
+          </div>
         )}
         <ul className="divide-y divide-ink-700">
           {bookmarks.map((item) => (
