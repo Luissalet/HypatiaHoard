@@ -3,7 +3,7 @@
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from ..notebook.retrieval import search_library
-from ..notebook import bookmarks, family_library
+from ..notebook import bookmarks, evidence, family_library
 from ..notebook.tools import (
     BookmarkArchiveArgs, BookmarkSaveArgs, BookmarkSourceArgs, CitationTargetArgs, FamilyDocumentArgs, FamilyExcerptArgs,
     PassageArgs, PassageCardArgs, run_citation_target, run_passage_card,
@@ -12,6 +12,29 @@ from .deps import services
 
 
 router = APIRouter(prefix="/api/notebook/library")
+
+
+@router.get("/evidence")
+def list_evidence(request: Request):
+    return evidence.listing(services(request))
+
+
+@router.get("/evidence/{report_id}")
+def get_evidence(request: Request, report_id: str):
+    try:
+        return evidence.get(services(request), report_id)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+@router.post("/evidence")
+def create_evidence(request: Request, body: evidence.EvidenceCreateArgs):
+    try:
+        return evidence.create(services(request), body)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
 
 
 @router.get("/search")

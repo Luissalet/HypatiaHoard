@@ -40,6 +40,8 @@ Select questions in the home search to start a practice session across subjects.
 
 ### Notebook over your sources
 
+Under **Evidence**, build an evidence report from saved passages, keeping their notes and links alongside a claim and open questions.
+
 From **Saved**, archive selected passages and their notes as a family document with links to the original passages.
 
 Use **Find related materials** on a passage to open matching items from the family or add an excerpt to the same subject. In a citation, **Open in notebook** takes you to the indexed passage or its source.

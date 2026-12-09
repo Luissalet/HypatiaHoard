@@ -1,0 +1,281 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { openFamilyAddress } from '@/data/familyOpen';
+import { hoardJson } from '@/data/hoardClient';
+import { Button } from '@/ui/components';
+
+export interface EvidenceRef {
+  uri: string;
+  locator?: string | null;
+  revision: string;
+}
+
+interface Summary {
+  id: string;
+  title: string;
+  subjectName: string;
+}
+
+interface Passage {
+  source: EvidenceRef;
+  excerpt: string;
+  note?: string;
+  title?: string;
+  sourceId?: string;
+  chunkId?: number;
+}
+
+export interface EvidenceReport extends Summary {
+  claim: string;
+  questions: string[];
+  passages: Passage[];
+  sourceId: string;
+}
+
+interface Bookmark {
+  id: string;
+  chunkId: number | null;
+  title: string;
+  snippet: string;
+  note: string;
+}
+
+type Subject = { id: string; name: string };
+const endpoint = '/notebook/library/evidence';
+
+const copy = {
+  es: {
+    create: 'Nuevo informe', cancel: 'Cancelar', back: 'Volver a evidencias', save: 'Guardar informe',
+    subject: 'Asignatura', subjectEmpty: 'Elige una asignatura', title: 'Título', claim: 'Afirmación',
+    questions: 'Preguntas pendientes', questionHint: 'Una pregunta por línea', passages: 'Pasajes guardados',
+    emptyPassages: 'Guarda un pasaje para citarlo en el informe.', empty: 'Aún no hay informes de evidencias.',
+    loading: 'Cargando evidencias…', failed: 'No se han podido cargar las evidencias.',
+    saveError: 'No se ha podido guardar el informe.', retry: 'Reintentar', open: 'Ver pasaje',
+    openError: 'No se ha podido abrir el pasaje.', source: 'Abrir como fuente', revision: 'Revisión',
+    citations: 'Pasajes citados',
+  },
+  en: {
+    create: 'New report', cancel: 'Cancel', back: 'Back to evidence', save: 'Save report',
+    subject: 'Subject', subjectEmpty: 'Choose a subject', title: 'Title', claim: 'Claim',
+    questions: 'Open questions', questionHint: 'One question per line', passages: 'Saved passages',
+    emptyPassages: 'Save a passage to cite it here.', empty: 'No evidence reports yet.',
+    loading: 'Loading evidence…', failed: 'Evidence could not be loaded.',
+    saveError: 'The report could not be saved.', retry: 'Try again', open: 'Open passage',
+    openError: 'The passage could not be opened.', source: 'Open as a source', revision: 'Revision',
+    citations: 'Cited passages',
+  },
+};
+
+const field = 'mt-1 block w-full min-w-0 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-ink-100';
+
+function ReportForm({ labels, subjects, onSave, onCancel }: {
+  labels: typeof copy.es; subjects: Subject[]; onSave: (report: EvidenceReport) => void; onCancel: () => void;
+}) {
+  const [bookmarks, setBookmarks] = useState<Bookmark[] | null>();
+  const [attempt, setAttempt] = useState(0);
+  const [subject, setSubject] = useState(subjects.length === 1 ? subjects[0].id : '');
+  const [title, setTitle] = useState('');
+  const [claim, setClaim] = useState('');
+  const [questions, setQuestions] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void hoardJson<{ bookmarks: Bookmark[] }>('/notebook/library/bookmarks', { signal: controller.signal })
+      .then(({ bookmarks }) => {
+        if (!controller.signal.aborted) setBookmarks(bookmarks.filter((item) => item.chunkId !== null));
+      }).catch(() => {
+        if (!controller.signal.aborted) setBookmarks(null);
+      });
+    return () => controller.abort();
+  }, [attempt]);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setFailed(false);
+    try {
+      onSave(await hoardJson<EvidenceReport>(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subject, title, claim, questions: questions.split('\n'), bookmark_ids: selected }),
+      }));
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="space-y-3">
+      <label className="block text-sm">
+        {labels.subject}
+        <select value={subject} onChange={(event) => setSubject(event.target.value)} className={field}>
+          <option value="">{labels.subjectEmpty}</option>
+          {subjects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>
+      <label className="block text-sm">{labels.title}
+        <input value={title} onChange={(event) => setTitle(event.target.value)} className={field} />
+      </label>
+      <label className="block text-sm">{labels.claim}
+        <textarea value={claim} onChange={(event) => setClaim(event.target.value)} className={field} rows={2} />
+      </label>
+      <label className="block text-sm">{labels.questions}
+        <textarea value={questions} onChange={(event) => setQuestions(event.target.value)}
+          className={field} placeholder={labels.questionHint} rows={2} />
+      </label>
+      <fieldset className="space-y-1">
+        <legend className="text-sm font-medium text-ink-100">{labels.passages}</legend>
+        {bookmarks === undefined && <p role="status">{labels.loading}</p>}
+        {bookmarks === null && <div className="flex flex-wrap items-center gap-2">
+          <p role="alert">{labels.failed}</p><Button size="sm" variant="ghost"
+            onClick={() => { setBookmarks(undefined); setAttempt((n) => n + 1); }}>{labels.retry}</Button>
+        </div>}
+        {bookmarks?.length === 0 && <p>{labels.emptyPassages}</p>}
+        <div className="max-h-60 divide-y divide-ink-700 overflow-y-auto">
+          {bookmarks?.map((passage) => (
+            <label key={passage.id} className="flex min-w-0 items-start gap-2 py-2">
+              <input type="checkbox" checked={selected.includes(passage.id)} className="mt-1 shrink-0 accent-amber-500"
+                onChange={(event) => setSelected((older) => event.target.checked
+                  ? [...older, passage.id] : older.filter((id) => id !== passage.id))} />
+              <span className="min-w-0 break-words">
+                <span className="block font-medium text-ink-100">{passage.title}</span>
+                {passage.note || passage.snippet}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {failed && <p role="alert">{labels.saveError}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="sm" loading={saving} disabled={!subject || !title.trim() || !selected.length}>{labels.save}</Button>
+        <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={onCancel}>{labels.cancel}</Button>
+      </div>
+    </form>
+  );
+}
+
+function CitedPassage({ passage, labels }: { passage: Passage; labels: typeof copy.es }) {
+  const [opening, setOpening] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function openOriginal() {
+    setOpening(true);
+    setFailed(false);
+    try {
+      await openFamilyAddress(passage.source.uri, passage.source.locator);
+    } catch {
+      setFailed(true);
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  return (
+    <li className="space-y-1 break-words py-3">
+      <p className="font-medium text-ink-100">{passage.title || passage.source.uri}</p>
+      <blockquote className="whitespace-pre-wrap border-l-2 border-amber-500/60 pl-2">{passage.excerpt}</blockquote>
+      {passage.note && <p className="whitespace-pre-wrap">{passage.note}</p>}
+      <p className="text-xs">{[passage.source.locator, `${labels.revision} ${passage.source.revision}`].filter(Boolean).join(' · ')}</p>
+      {passage.sourceId && passage.chunkId !== undefined ? (
+        <Link to={`/open/source/${encodeURIComponent(passage.sourceId)}?chunk=${passage.chunkId}`}
+          className="inline-block py-2 text-amber-400 underline">{labels.open}</Link>
+      ) : (
+        <Button size="sm" variant="ghost" loading={opening} onClick={() => void openOriginal()}>{labels.open}</Button>
+      )}
+      {failed && <p role="alert">{labels.openError}</p>}
+    </li>
+  );
+}
+
+export function EvidenceNotebook({ english, subjects }: { english: boolean; subjects: Subject[] }) {
+  const labels = english ? copy.en : copy.es;
+  const [params, setParams] = useSearchParams();
+  const reportId = params.get('report');
+  const [creating, setCreating] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [data, setData] = useState<{ route: string; reports?: Summary[]; report?: EvidenceReport; failed?: boolean }>();
+  const route = reportId ?? '';
+
+  function select(id?: string) {
+    setCreating(false);
+    const next = new URLSearchParams(params);
+    if (id) next.set('report', id);
+    else next.delete('report');
+    setParams(next);
+  }
+
+  useEffect(() => {
+    if (creating) return;
+    const controller = new AbortController();
+    const url = reportId ? `${endpoint}/${encodeURIComponent(reportId)}` : endpoint;
+    void hoardJson<EvidenceReport | { reports: Summary[] }>(url, { signal: controller.signal })
+      .then((response) => {
+        if (!controller.signal.aborted) setData('reports' in response
+          ? { route, reports: response.reports } : { route, report: response });
+      }).catch(() => {
+        if (!controller.signal.aborted) setData({ route, failed: true });
+      });
+    return () => controller.abort();
+  }, [reportId, route, creating, attempt]);
+
+  const result = data?.route === route ? data : undefined;
+  const report = result?.report;
+
+  return (
+    <section lang={english ? 'en' : 'es'} className="space-y-3 rounded-xl border border-ink-700 bg-ink-800 p-3 text-sm text-ink-300">
+      {creating ? (
+        <ReportForm labels={labels} subjects={subjects} onSave={(saved) => {
+          setData({ route: saved.id, report: saved });
+          select(saved.id);
+        }} onCancel={() => setCreating(false)} />
+      ) : (
+        <>
+          <Button size="sm" variant="secondary" onClick={() => reportId ? select() : setCreating(true)}>
+            {reportId ? labels.back : labels.create}
+          </Button>
+          {!result && <p role="status">{labels.loading}</p>}
+          {result?.failed && <div className="flex flex-wrap items-center gap-2">
+            <p role="alert">{labels.failed}</p>
+            <Button size="sm" variant="ghost" onClick={() => { setData(undefined); setAttempt((n) => n + 1); }}>{labels.retry}</Button>
+          </div>}
+          {result?.reports?.length === 0 && <p>{labels.empty}</p>}
+          {!!result?.reports?.length && <ul className="divide-y divide-ink-700">
+            {result.reports.map((item) => <li key={item.id}>
+              <button type="button" onClick={() => select(item.id)}
+                className="block w-full break-words rounded-lg py-3 text-left hover:bg-ink-700">
+                <span className="block font-medium text-amber-400 underline">{item.title}</span>
+                <span className="block text-xs">{item.subjectName}</span>
+              </button>
+            </li>)}
+          </ul>}
+          {report && <article className="space-y-3">
+            <div className="break-words">
+              <h2 className="text-lg font-medium text-ink-100">{report.title}</h2>
+              <p>{report.subjectName}</p>
+              <Link to={`/open/source/${encodeURIComponent(report.sourceId)}`}
+                className="inline-block py-2 text-amber-400 underline">{labels.source}</Link>
+            </div>
+            {report.claim && <p className="whitespace-pre-wrap break-words text-base text-ink-100">{report.claim}</p>}
+            {report.questions.length > 0 && <section>
+              <h3 className="font-medium text-ink-100">{labels.questions}</h3>
+              <ul className="list-disc space-y-1 break-words pl-5">
+                {report.questions.map((question, index) => <li key={index}>{question}</li>)}
+              </ul>
+            </section>}
+            <section>
+              <h3 className="font-medium text-ink-100">{labels.citations}</h3>
+              <ol className="divide-y divide-ink-700">
+                {report.passages.map((passage, index) => <CitedPassage key={index} passage={passage} labels={labels} />)}
+              </ol>
+            </section>
+          </article>}
+        </>
+      )}
+    </section>
+  );
+}

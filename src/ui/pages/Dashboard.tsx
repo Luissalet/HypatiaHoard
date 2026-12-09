@@ -19,6 +19,7 @@ import { useRole } from '@/data/role';
 import { RoleSwitch } from '@/ui/components/RoleSwitch';
 import { LibrarySearch } from '@/ui/components/LibrarySearch';
 import { PassageBookmarks } from '@/ui/components/PassageBookmarks';
+import { EvidenceNotebook } from '@/ui/components/EvidenceNotebook';
 import { PracticeSets } from '@/ui/components/PracticeSets';
 import { FamilyLibrarySearch } from '@/ui/components/FamilyLibrarySearch';
 
@@ -79,6 +80,7 @@ export function Dashboard() {
   };
   const searchPassages = hoard && searchMode === 'passages';
   const showBookmarks = hoard && searchMode === 'saved';
+  const showEvidence = hoard && searchMode === 'evidence';
   const searchFamily = hoard && searchMode === 'family';
   const [globalSearchResults, setGlobalSearchResults] = useState<SearchQuestion[]>([]);
   const [globalSearching, setGlobalSearching] = useState(false);
@@ -272,7 +274,7 @@ export function Dashboard() {
   // ── Global search ─────────────────────────────────────────────────────────
   useEffect(() => {
     setGlobalSearchError(false);
-    if (searchPassages || searchFamily || showBookmarks || !globalSearch.trim()) {
+    if (searchPassages || searchFamily || showBookmarks || showEvidence || !globalSearch.trim()) {
       setGlobalSearching(false);
       setGlobalSearchResults([]);
       return;
@@ -312,7 +314,7 @@ export function Dashboard() {
       current = false;
       clearTimeout(timer);
     };
-  }, [globalSearch, subjects, searchPassages, searchFamily, showBookmarks]);
+  }, [globalSearch, subjects, searchPassages, searchFamily, showBookmarks, showEvidence]);
 
   // ── PWA install prompt ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -754,18 +756,19 @@ export function Dashboard() {
             <div className="mb-6" lang={english ? 'en' : 'es'}>
               {hoard && (
                 <div role="group" aria-label={english ? 'Search in' : 'Buscar en'} className="mb-1 flex flex-wrap gap-1">
-                  {(['questions', 'passages', 'saved', 'family'] as const).map((mode) => (
+                  {(['questions', 'passages', 'saved', 'family', 'evidence'] as const).map((mode) => (
                     <button type="button" key={mode} aria-pressed={searchMode === mode}
                       onClick={() => updateSearch('in', mode === 'questions' ? '' : mode)}
                       className={`rounded-lg px-3 py-2 text-sm transition-colors ${searchMode === mode
                         ? 'bg-ink-800 text-amber-400' : 'text-ink-300 hover:bg-ink-800'}`}>
-                      {(english ? { questions: 'Questions', passages: 'Passages', saved: 'Saved', family: 'Family' }
-                        : { questions: 'Preguntas', passages: 'Pasajes', saved: 'Guardados', family: 'Familia' })[mode]}
+                      {(english ? { questions: 'Questions', passages: 'Passages', saved: 'Saved', family: 'Family', evidence: 'Evidence' }
+                        : { questions: 'Preguntas', passages: 'Pasajes', saved: 'Guardados', family: 'Familia', evidence: 'Evidencias' })[mode]}
                     </button>
                   ))}
                 </div>
               )}
-              {showBookmarks ? <PassageBookmarks english={english} subjects={subjects} /> : (
+              {showEvidence ? <EvidenceNotebook english={english} subjects={subjects} />
+                : showBookmarks ? <PassageBookmarks english={english} subjects={subjects} /> : (
                 <>
                   <div className="relative">
                     <input type="search" value={globalSearch} onChange={(event) => updateSearch('q', event.target.value)}

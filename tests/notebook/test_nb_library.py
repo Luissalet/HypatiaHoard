@@ -309,3 +309,30 @@ def test_archive_saved_passages_with_notes_and_exact_links(client, monkeypatch):
     receipt = call_tool(svc, "notebook_bookmarks_archive", args)
     assert receipt["uri"] == response.json()["uri"] and not receipt["created"]
     assert calls[0] == calls[1] and hit["uri"] in calls[0]["text"] and "Check the spectrum next time." in calls[0]["text"]
+
+
+def test_save_an_evidence_report_from_an_annotated_passage(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    monkeypatch.setattr(evidence.worker, "submit_index", lambda *args: None)
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    source, _ = sources.save_upload(svc, "sub1", "Evidence.md", b"# Invented concept\nThe prism splits light.")
+    sources.index_source(svc, source["id"], embed=False)
+    hit = call_tool(svc, "notebook_search", {"query": "prism"})["passages"][0]
+    entry = call_tool(svc, "notebook_bookmark_save", {"source_id": hit["sourceId"], "chunk_id": hit["chunkId"],
+                                                       "note": "Check the shape of the spectrum."})["bookmark"]
+    args = {"subject": "sub1", "title": "Synthetic prism", "claim": "The prism bends light.",
+            "questions": ["What changes with angle?"], "bookmark_ids": [entry["id"]]}
+    response = client.post("/api/notebook/library/evidence", json=args)
+    assert response.status_code == 200
+    report = response.json()
+    assert report["claim"] == args["claim"] and report["questions"] == args["questions"]
+    passage, = report["passages"]
+    assert passage["note"] == entry["note"] and passage["chunkId"] == hit["chunkId"]
+    assert passage["source"]["revision"] == source["sha256"]
+    assert evidence._address(passage["source"]) == hit["uri"]
+    assert call_tool(svc, "study_evidence_create", args) == report
+    assert client.get("/api/notebook/library/evidence/" + report["id"]).json() == report
+    indexed = sources.index_source(svc, report["sourceId"], embed=False)
+    assert indexed["status"] == "indexed"

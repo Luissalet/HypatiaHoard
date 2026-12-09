@@ -12,7 +12,7 @@ from .. import bank, study
 from ..hoard_link import waiting
 from ..tooling import Tool, ann
 from . import ask as ask_mod
-from . import bookmarks, family_library, locate, retrieval, sources, studio, tutor, worker
+from . import bookmarks, evidence, family_library, locate, retrieval, sources, studio, tutor, worker
 from .llm import NoModel
 from .schema import rows
 
@@ -331,6 +331,24 @@ def run_tutor_turn(services: Any, args: TutorTurnArgs) -> dict[str, Any]:
 
 
 NOTEBOOK_TOOLS: list[Tool] = [
+    Tool(
+        "study_evidence_create",
+        "Create an evidence report from saved passages, a claim and open questions.\n"
+        "Sinónimos: cuaderno de evidencias, informe con pasajes y notas, evidence report.",
+        evidence.EvidenceCreateArgs, ann(False, False, True), evidence.create,
+    ),
+    Tool(
+        "study_evidence_list",
+        "List evidence reports available in the notebook library.\n"
+        "Sinónimos: listar evidencias, informes de evidencias, list evidence reports.",
+        evidence.EvidenceListArgs, ann(True), lambda services, args: evidence.listing(services),
+    ),
+    Tool(
+        "study_evidence_get",
+        "Read an evidence report with its open questions and exact source references.\n"
+        "Sinónimos: abrir informe de evidencias, ver pasajes citados, get evidence report.",
+        evidence.EvidenceGetArgs, ann(True), lambda services, args: evidence.get(services, args.id),
+    ),
     Tool(
         "notebook_practice_sets",
         "List named sets of questions available for practice.\n"

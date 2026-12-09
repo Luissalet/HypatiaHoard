@@ -40,6 +40,8 @@ Selecciona preguntas en el buscador del inicio para practicar con una o varias a
 
 ### Cuaderno sobre tus fuentes
 
+En **Evidencias**, prepara un informe con una afirmación, preguntas pendientes y pasajes guardados con sus notas y enlaces.
+
 En **Guardados**, archiva pasajes y sus notas en un documento de la familia con enlaces a los originales.
 
 Usa **Ver relacionados** en un pasaje para abrir material de la familia o incorporar un extracto a la misma asignatura. En una cita, **Ver en el cuaderno** abre el pasaje indexado o su fuente.
