@@ -40,7 +40,7 @@ Select questions in the home search to start a practice session across subjects.
 
 ### Notebook over your sources
 
-Search or filter reports by subject under **Evidence**. Build a report from saved passages, keeping their notes and links alongside a claim and open questions. Turn an open question into a study card with a reference answer and a link back to its evidence. Practise the saved cards together from the report. Copy the report’s family address to reopen the report itself. Open related material or add an excerpt to the report’s subject. Publish it to central memory with its citations and original revisions. Passages sent by other apps appear there with their original page or fragment and revision. Send a report to the family as a discovery, a case hypothesis or an editable draft, and open the result from its receipt.
+Search or filter reports by subject under **Evidence**. Build a report from saved passages, keeping their notes and links alongside a claim and open questions. Turn an open question into a study card with a reference answer and a link back to its evidence. Practise the saved cards together from the report. Copy the report’s family address to reopen the report itself. Prepare a linked revision when you change the claim, questions or passages. Open related material or add an excerpt to the report’s subject. Publish it to central memory with its citations and original revisions. Passages sent by other apps appear there with their original page or fragment and revision. Send a report to the family as a discovery, a case hypothesis or an editable draft, and open the result from its receipt.
 
 From **Saved**, archive selected passages and their notes as a family document with links to the original passages.
 

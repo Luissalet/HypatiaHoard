@@ -5,7 +5,7 @@ from hashlib import sha256
 from urllib.parse import quote
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .. import bank, study
 from ..hashing import normalize_text
@@ -84,6 +84,17 @@ class EvidenceCreateArgs(BaseModel):
     claim: str
     questions: list[str]
     bookmark_ids: list[str]
+
+
+class EvidenceRevisionBody(BaseModel):
+    title: str
+    claim: str
+    questions: list[str]
+    bookmark_ids: list[str] = Field(default_factory=list)
+
+
+class EvidenceRevisionArgs(EvidenceRevisionBody):
+    id: str
 
 
 class EvidenceListArgs(BaseModel):
@@ -218,17 +229,21 @@ def _report_text(report: dict) -> str:
         blocks.append("\n".join(f"- {question}" for question in report["questions"]))
     if report["context"]:
         blocks.append(_address(report["context"]["origin"]))
+    if report.get("previous"):
+        blocks.append(_address(report["previous"]))
     return "\n\n".join(blocks) + "\n"
 
 
 def _save(services, subject: dict, title: str, claim: str, questions: list[str], passages: list[dict],
-          context: dict | None = None) -> dict:
+          context: dict | None = None, previous: dict | None = None) -> dict:
     title = " ".join(title.split())
     if not title or not passages:
         raise ValueError("An evidence report needs a title and at least one passage.")
     fields = {"subjectId": subject["id"], "title": title, "claim": claim.strip(),
               "questions": [value.strip() for value in questions if value.strip()], "passages": passages,
               "context": context}
+    if previous:
+        fields["previous"] = previous
     report_id = _digest(fields)[:32]
     key = f"studyEvidence:{report_id}"
     existing = services.store.kv_get(key)
@@ -245,24 +260,61 @@ def _save(services, subject: dict, title: str, claim: str, questions: list[str],
     return report
 
 
+def _saved_passages(services, bookmark_ids: list[str]) -> list[dict]:
+    if not bookmark_ids:
+        return []
+    saved = {entry["id"]: entry for entry in bookmarks.list_saved(services)}
+    passages = []
+    for ident in dict.fromkeys(bookmark_ids):
+        entry = saved.get(ident)
+        if not entry or not entry["uri"]:
+            continue
+        original = fam_open.parse(entry["uri"])
+        chunk = row(services, "SELECT text FROM chunks WHERE id=?", (entry["chunkId"],))
+        source = row(services, "SELECT sha256 FROM sources WHERE id=?", (entry["sourceId"],))
+        passages.append({"source": {"uri": original["uri"], "locator": original["locator"], "revision": source["sha256"]},
+                         "excerpt": chunk["text"], "note": entry["note"], "title": entry["title"],
+                         "sourceId": entry["sourceId"], "chunkId": entry["chunkId"]})
+    return passages
+
+
 def create(services, args: EvidenceCreateArgs) -> dict:
     with services.db.tx():
         subject = services.resolve_subject(args.subject)
-        saved = {entry["id"]: entry for entry in bookmarks.list_saved(services)}
-        passages = []
-        for ident in dict.fromkeys(args.bookmark_ids):
-            entry = saved.get(ident)
-            if not entry or not entry["uri"]:
-                continue
-            original = fam_open.parse(entry["uri"])
-            chunk = row(services, "SELECT text FROM chunks WHERE id=?", (entry["chunkId"],))
-            source = row(services, "SELECT sha256 FROM sources WHERE id=?", (entry["sourceId"],))
-            passages.append({"source": {"uri": original["uri"], "locator": original["locator"], "revision": source["sha256"]},
-                             "excerpt": chunk["text"], "note": entry["note"], "title": entry["title"],
-                             "sourceId": entry["sourceId"], "chunkId": entry["chunkId"]})
+        passages = _saved_passages(services, args.bookmark_ids)
         report = _save(services, subject, args.title, args.claim, args.questions, passages)
     _indexed(services, report)
     return _with_report_ref(report)
+
+
+def revise(services, args: EvidenceRevisionArgs) -> dict:
+    with services.db.tx():
+        base = get(services, args.id)
+        subject = services.resolve_subject(base["subjectId"])
+        title = " ".join(args.title.split())
+        claim = args.claim.strip()
+        questions = [question.strip() for question in args.questions if question.strip()]
+        passages = list(base["passages"])
+        seen = {_digest(item["source"]) for item in passages}
+        for item in _saved_passages(services, args.bookmark_ids):
+            ref = _digest(item["source"])
+            if ref not in seen:
+                passages.append(item)
+                seen.add(ref)
+        if (title, claim, questions, passages) == (base["title"], base["claim"], base["questions"], base["passages"]):
+            return base
+        previous = {**base["reportRef"], "id": base["id"]}
+        updated = _save(services, subject, title, claim, questions, passages, base["context"], previous)
+        old_cards = base.get("reviewCards", {})
+        by_question = {base["questions"][int(index)]: card for index, card in old_cards.items()}
+        inherited = {str(index): by_question[question] for index, question in enumerate(questions) if question in by_question}
+        if inherited:
+            key = f"studyEvidenceReview:{updated['id']}"
+            saved = services.store.kv_get(key) or {}
+            services.store.kv_set(key, {**inherited, **saved})
+        updated = get(services, updated["id"])
+    _indexed(services, updated)
+    return updated
 
 
 def _receipt_key(request_id: str) -> str:

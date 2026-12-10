@@ -538,3 +538,27 @@ def test_filter_evidence_catalogue_including_older_unspecialized_entries(client)
     assert response.status_code == 200 and response.json() == {"reports": [old]}
     assert call_tool(svc, "study_evidence_list", args) == response.json()
     assert client.get("/api/notebook/library/evidence").json()["reports"] == [unrelated, other, old]
+
+
+def test_save_evidence_revision_without_rewriting_the_original(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    monkeypatch.setattr(evidence.worker, "submit_index", lambda *args: None)
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    with svc.db.tx():
+        base = evidence._save(svc, svc.resolve_subject("sub1"), "A synthetic study", "Prism claim one.",
+                              ["What is the angle?", "What is the speed?"],
+                              [{"source": {"uri": "hoard://kafka/document/prism", "revision": "doc-r4", "locator": "page:8"},
+                                "excerpt": "A fictitious beam divides.", "note": "Recheck the position."}])
+    card = evidence.add_review_card(svc, evidence.EvidenceReviewArgs(id=base["id"], index=0, answer="A fictitious angle."))
+    args = {"title": base["title"], "claim": "Prism claim two.", "questions": ["New question?", "What is the angle?"]}
+    url = f"/api/notebook/library/evidence/{base['id']}/revisions"
+    response = client.post(url, json=args)
+    assert response.status_code == 200
+    updated = response.json()
+    assert updated["id"] != base["id"] and updated["reference"]["revision"] != base["reference"]["revision"]
+    assert updated["previous"]["id"] == base["id"] and updated["previous"]["revision"] == base["reference"]["revision"]
+    assert updated["passages"] == base["passages"] and updated["reviewCards"] == {"1": card["questionId"]}
+    assert evidence.get(svc, base["id"])["claim"] == base["claim"]
+    assert call_tool(svc, "study_evidence_revise", {**args, "id": base["id"]}) == updated

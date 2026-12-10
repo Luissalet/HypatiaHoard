@@ -39,6 +39,7 @@ export interface EvidenceReport extends Summary {
   reviewCards?: Record<string, string>;
   reportRef: EvidenceRef;
   publication?: Publication;
+  previous?: EvidenceRef & { id: string };
 }
 
 interface Publication extends EvidenceRef {
@@ -58,6 +59,8 @@ const endpoint = '/notebook/library/evidence';
 
 const copy = {
   es: {
+    revise: 'Preparar revisión', saveRevision: 'Guardar revisión', previous: 'Ver revisión anterior',
+    morePassages: 'Añadir pasajes guardados',
     create: 'Nuevo informe', cancel: 'Cancelar', back: 'Volver a evidencias', save: 'Guardar informe',
     subject: 'Asignatura', subjectEmpty: 'Elige una asignatura', title: 'Título', claim: 'Afirmación',
     searchReports: 'Buscar informes', searchHint: 'Título o asignatura', allSubjects: 'Todas las asignaturas',
@@ -73,6 +76,8 @@ const copy = {
     pending: 'Publicación pendiente.', unavailable: 'La memoria central no ha confirmado la publicación.',
   },
   en: {
+    revise: 'Prepare revision', saveRevision: 'Save revision', previous: 'Open previous revision',
+    morePassages: 'Add saved passages',
     create: 'New report', cancel: 'Cancel', back: 'Back to evidence', save: 'Save report',
     subject: 'Subject', subjectEmpty: 'Choose a subject', title: 'Title', claim: 'Claim',
     searchReports: 'Find reports', searchHint: 'Title or subject', allSubjects: 'All subjects',
@@ -91,15 +96,15 @@ const copy = {
 
 const field = 'mt-1 block w-full min-w-0 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-ink-100';
 
-function ReportForm({ labels, subjects, onSave, onCancel }: {
-  labels: typeof copy.es; subjects: Subject[]; onSave: (report: EvidenceReport) => void; onCancel: () => void;
+function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
+  labels: typeof copy.es; subjects: Subject[]; previous?: EvidenceReport; onSave: (report: EvidenceReport) => void; onCancel: () => void;
 }) {
   const [bookmarks, setBookmarks] = useState<Bookmark[] | null>();
   const [attempt, setAttempt] = useState(0);
   const [subject, setSubject] = useState(subjects.length === 1 ? subjects[0].id : '');
-  const [title, setTitle] = useState('');
-  const [claim, setClaim] = useState('');
-  const [questions, setQuestions] = useState('');
+  const [title, setTitle] = useState(previous?.title ?? '');
+  const [claim, setClaim] = useState(previous?.claim ?? '');
+  const [questions, setQuestions] = useState(previous?.questions.join('\n') ?? '');
   const [selected, setSelected] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -120,10 +125,12 @@ function ReportForm({ labels, subjects, onSave, onCancel }: {
     setSaving(true);
     setFailed(false);
     try {
-      onSave(await hoardJson<EvidenceReport>(endpoint, {
+      const url = previous ? `${endpoint}/${encodeURIComponent(previous.id)}/revisions` : endpoint;
+      const fields = { title, claim, questions: questions.split('\n'), bookmark_ids: selected };
+      onSave(await hoardJson<EvidenceReport>(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subject, title, claim, questions: questions.split('\n'), bookmark_ids: selected }),
+        body: JSON.stringify(previous ? fields : { ...fields, subject }),
       }));
     } catch {
       setFailed(true);
@@ -134,13 +141,13 @@ function ReportForm({ labels, subjects, onSave, onCancel }: {
 
   return (
     <form onSubmit={save} className="space-y-3">
-      <label className="block text-sm">
+      {previous ? <p>{previous.subjectName}</p> : <label className="block text-sm">
         {labels.subject}
         <select value={subject} onChange={(event) => setSubject(event.target.value)} className={field}>
           <option value="">{labels.subjectEmpty}</option>
           {subjects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
         </select>
-      </label>
+      </label>}
       <label className="block text-sm">{labels.title}
         <input value={title} onChange={(event) => setTitle(event.target.value)} className={field} />
       </label>
@@ -152,7 +159,7 @@ function ReportForm({ labels, subjects, onSave, onCancel }: {
           className={field} placeholder={labels.questionHint} rows={2} />
       </label>
       <fieldset className="space-y-1">
-        <legend className="text-sm font-medium text-ink-100">{labels.passages}</legend>
+        <legend className="text-sm font-medium text-ink-100">{previous ? labels.morePassages : labels.passages}</legend>
         {bookmarks === undefined && <p role="status">{labels.loading}</p>}
         {bookmarks === null && <div className="flex flex-wrap items-center gap-2">
           <p role="alert">{labels.failed}</p><Button size="sm" variant="ghost"
@@ -175,7 +182,8 @@ function ReportForm({ labels, subjects, onSave, onCancel }: {
       </fieldset>
       {failed && <p role="alert">{labels.saveError}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" loading={saving} disabled={!subject || !title.trim() || !selected.length}>{labels.save}</Button>
+        <Button type="submit" size="sm" loading={saving} disabled={!title.trim() || (!previous && (!subject || !selected.length))}>
+          {previous ? labels.saveRevision : labels.save}</Button>
         <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={onCancel}>{labels.cancel}</Button>
       </div>
     </form>
@@ -277,6 +285,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
   if (subject) filters.set('subject', subject);
   const listSearch = filters.toString();
   const [creating, setCreating] = useState(false);
+  const [revisionBase, setRevisionBase] = useState<EvidenceReport>();
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<{ route: string; reports?: Summary[]; report?: EvidenceReport; failed?: boolean }>();
   const route = reportId ?? `list:${listSearch}`;
@@ -290,6 +299,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
 
   function select(id?: string) {
     setCreating(false);
+    setRevisionBase(undefined);
     const next = new URLSearchParams(params);
     if (id) next.set('report', id);
     else next.delete('report');
@@ -318,10 +328,10 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
   return (
     <section lang={english ? 'en' : 'es'} className="space-y-3 rounded-xl border border-ink-700 bg-ink-800 p-3 text-sm text-ink-300">
       {creating ? (
-        <ReportForm labels={labels} subjects={subjects} onSave={(saved) => {
+        <ReportForm labels={labels} subjects={subjects} previous={revisionBase} onSave={(saved) => {
           setData({ route: saved.id, report: saved });
           select(saved.id);
-        }} onCancel={() => setCreating(false)} />
+        }} onCancel={() => { setCreating(false); setRevisionBase(undefined); }} />
       ) : (
         <>
           <Button size="sm" variant="secondary" onClick={() => reportId ? select() : setCreating(true)}>
@@ -367,6 +377,12 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
               <div className="flex flex-wrap items-center gap-x-3">
                 <Link to={`/open/source/${encodeURIComponent(report.sourceId)}`}
                   className="inline-block py-2 text-amber-400 underline">{labels.source}</Link>
+                {report.previous && <Button size="sm" variant="ghost" onClick={() => select(report.previous?.id)}>
+                  {labels.previous}
+                </Button>}
+                <Button size="sm" variant="secondary" onClick={() => { setRevisionBase(report); setCreating(true); }}>
+                  {labels.revise}
+                </Button>
                 <ReportAddress key={report.id} uri={report.reportRef.uri} labels={labels} />
               </div>
             </div>
