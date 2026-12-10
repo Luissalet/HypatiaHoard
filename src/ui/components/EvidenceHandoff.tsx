@@ -135,7 +135,7 @@ export function EvidenceHandoff({ report, english, onPassage }: {
   }
 
   return (
-    <details className="rounded-lg border border-ink-700" onToggle={(event) => {
+    <details id="evidence-handoff" className="rounded-lg border border-ink-700" onToggle={(event) => {
       if (event.currentTarget.open) setOpened(true);
     }}>
       <summary className="cursor-pointer rounded-lg px-3 py-2 font-medium text-ink-100">{labels.title}</summary>

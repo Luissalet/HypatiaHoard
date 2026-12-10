@@ -88,7 +88,7 @@ const copy = {
     loading: 'Cargando evidencias…', failed: 'No se han podido cargar las evidencias.',
     saveError: 'No se ha podido guardar el informe.', retry: 'Reintentar', open: 'Ver pasaje',
     openError: 'No se ha podido abrir el pasaje.', source: 'Abrir como fuente', revision: 'Revisión',
-    searchCitations: 'Buscar citas', citationHint: 'Página, fragmento, título o nota',
+    openHandoff: 'Ir al envío', searchCitations: 'Buscar citas', citationHint: 'Página, fragmento, título o nota',
     citationNav: 'Navegar por las citas', previousCitation: 'Cita anterior', nextCitation: 'Cita siguiente',
     citationOf: 'de', citation: 'Cita', noCitationsFound: 'Ninguna cita coincide con la búsqueda.',
     citations: 'Pasajes citados', received: 'Recibido de', openOrigin: 'Abrir origen',
@@ -117,7 +117,7 @@ const copy = {
     loading: 'Loading evidence…', failed: 'Evidence could not be loaded.',
     saveError: 'The report could not be saved.', retry: 'Try again', open: 'Open passage',
     openError: 'The passage could not be opened.', source: 'Open as a source', revision: 'Revision',
-    searchCitations: 'Find citations', citationHint: 'Page, excerpt, title or note',
+    openHandoff: 'Go to delivery', searchCitations: 'Find citations', citationHint: 'Page, excerpt, title or note',
     citationNav: 'Navigate citations', previousCitation: 'Previous citation', nextCitation: 'Next citation',
     citationOf: 'of', citation: 'Citation', noCitationsFound: 'No citations match the search.',
     citations: 'Cited passages', received: 'Received from', openOrigin: 'Open delivery origin',
@@ -615,6 +615,14 @@ function CitationSearch({ passages, labels, onSelect }: {
   </details>;
 }
 
+function openEvidenceHandoff() {
+  const panel = document.querySelector<HTMLDetailsElement>('#evidence-handoff');
+  if (!panel) return;
+  panel.open = true;
+  panel.querySelector('summary')?.focus({ preventScroll: true });
+  panel.scrollIntoView({ block: 'start' });
+}
+
 function focusPassage(position: string | number) {
   const passage = document.getElementById(`evidence-passage-${position}`);
   passage?.focus({ preventScroll: true });
@@ -761,6 +769,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
             <EvidenceHistory reportId={report.id} english={english} open={showHistory}
               onOpen={setShowHistory} onSelect={select} />
             {report.claim && <p className="whitespace-pre-wrap break-words text-base text-ink-100">{report.claim}</p>}
+            <Button size="sm" variant="ghost" onClick={openEvidenceHandoff}>{labels.openHandoff}</Button>
             {report.passages.length > 0 && <CitationSearch key={`citation-search-${report.id}`} passages={report.passages}
               labels={labels} onSelect={(position) => select(report.id, position)} />}
             {report.questions.length > 0 && <section>
