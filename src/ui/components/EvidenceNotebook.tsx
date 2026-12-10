@@ -88,7 +88,8 @@ const copy = {
     saveError: 'No se ha podido guardar el informe.', retry: 'Reintentar', open: 'Ver pasaje',
     openError: 'No se ha podido abrir el pasaje.', source: 'Abrir como fuente', revision: 'Revisión',
     searchCitations: 'Buscar citas', citationHint: 'Página, fragmento, título o nota',
-    citation: 'Cita', noCitationsFound: 'Ninguna cita coincide con la búsqueda.',
+    citationNav: 'Navegar por las citas', previousCitation: 'Cita anterior', nextCitation: 'Cita siguiente',
+    citationOf: 'de', citation: 'Cita', noCitationsFound: 'Ninguna cita coincide con la búsqueda.',
     citations: 'Pasajes citados', received: 'Recibido de', openOrigin: 'Abrir origen',
     openOriginError: 'No se ha podido abrir el origen de la entrega. Vuelve a intentarlo.', copyAddress: 'Copiar dirección', copyPassage: 'Copiar dirección del pasaje',
     copied: 'Dirección copiada.', copyError: 'Selecciona la dirección para copiarla.',
@@ -115,7 +116,8 @@ const copy = {
     saveError: 'The report could not be saved.', retry: 'Try again', open: 'Open passage',
     openError: 'The passage could not be opened.', source: 'Open as a source', revision: 'Revision',
     searchCitations: 'Find citations', citationHint: 'Page, excerpt, title or note',
-    citation: 'Citation', noCitationsFound: 'No citations match the search.',
+    citationNav: 'Navigate citations', previousCitation: 'Previous citation', nextCitation: 'Next citation',
+    citationOf: 'of', citation: 'Citation', noCitationsFound: 'No citations match the search.',
     citations: 'Cited passages', received: 'Received from', openOrigin: 'Open delivery origin',
     openOriginError: 'The delivery origin could not be opened. Try again.', copyAddress: 'Copy address', copyPassage: 'Copy passage address',
     copied: 'Address copied.', copyError: 'Select the address to copy it.',
@@ -363,8 +365,9 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
   );
 }
 
-function CitedPassage({ passage, labels, position, address, selected, onSelect }: {
-  passage: Passage; labels: typeof copy.es; position: number; address?: EvidenceRef; selected: boolean;
+function CitedPassage({ passage, labels, position, total, reportId, address, selected, onSelect }: {
+  passage: Passage; labels: typeof copy.es; position: number; total: number; reportId: string;
+  address?: EvidenceRef; selected: boolean;
   onSelect: (id: string, position: number) => void;
 }) {
   const origin = passage.reusedFrom;
@@ -404,6 +407,17 @@ function CitedPassage({ passage, labels, position, address, selected, onSelect }
         </Button>}
       </div>
       {failed && <p role="alert">{labels.openError}</p>}
+      {selected && total > 1 && <nav aria-label={labels.citationNav} className="space-y-1 border-t border-ink-700 pt-2">
+        <p className="text-xs">{labels.citation} {position} {labels.citationOf} {total}</p>
+        <div className="flex flex-wrap gap-2">
+          {position > 1 && <Button size="sm" variant="secondary" onClick={() => onSelect(reportId, position - 1)}>
+            {labels.previousCitation}
+          </Button>}
+          {position < total && <Button size="sm" variant="secondary" onClick={() => onSelect(reportId, position + 1)}>
+            {labels.nextCitation}
+          </Button>}
+        </div>
+      </nav>}
     </li>
   );
 }
@@ -746,6 +760,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
               <ol className="divide-y divide-ink-700">
                 {report.passages.map((passage, index) => (
                   <CitedPassage key={index} passage={passage} labels={labels} position={index + 1}
+                    total={report.passages.length} reportId={report.id}
                     address={report.passageRefs?.[index]} selected={selectedPassage === String(index + 1)} onSelect={select} />
                 ))}
               </ol>
