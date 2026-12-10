@@ -590,3 +590,19 @@ def test_archive_evidence_and_reopen_its_saved_receipt(client, monkeypatch):
     assert (app, tool) == ("kafka", "doc_add_text")
     assert {"hoard://kafka/document/prism#page:8", "Revision: doc-r4", "Check the spectrum.",
             response.json()["reportRef"]["uri"]} <= set(args["text"].splitlines())
+
+
+def test_evidence_passage_addresses_preserve_the_order_and_report_revision(client):
+    svc = client.services
+    origin = {"uri": "hoard://kafka/document/prism", "revision": "doc-r4"}
+    passages = [{"source": {**origin, "locator": "page:8"}, "excerpt": "A fictitious beam divides."},
+                {"source": {**origin, "locator": "page:11"}, "excerpt": "A fictitious beam reflects."}]
+    svc.store.kv_set("studyEvidence:prism-report", {
+        "id": "prism-report", "reference": {"revision": "report-r2"}, "passages": passages,
+    })
+    response = client.get("/api/notebook/library/evidence/prism-report")
+    assert response.status_code == 200 and response.json()["passages"] == passages
+    refs = response.json()["passageRefs"]
+    assert refs == [{"uri": f"hoard://hypatia/citation/evidence%3Aprism-report%3Aquote%3A{n}", "revision": "report-r2"}
+                    for n in (1, 2)]
+    assert call_tool(svc, "study_evidence_get", {"id": "prism-report"})["passageRefs"] == refs

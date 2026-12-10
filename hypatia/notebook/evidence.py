@@ -125,8 +125,14 @@ def _uri(kind: str, ident: str) -> str:
 
 
 def _with_report_ref(report: dict) -> dict:
-    return {**report, "reportRef": {"uri": _uri("citation", f"evidence:{report['id']}"),
-                                    "revision": report["reference"]["revision"]}}
+    ident = f"evidence:{report['id']}"
+    revision = report["reference"]["revision"]
+    return {
+        **report,
+        "reportRef": {"uri": _uri("citation", ident), "revision": revision},
+        "passageRefs": [{"uri": _uri("citation", f"{ident}:quote:{number}"), "revision": revision}
+                        for number, _ in enumerate(report.get("passages", []), 1)],
+    }
 
 
 def _address(ref: dict) -> str:

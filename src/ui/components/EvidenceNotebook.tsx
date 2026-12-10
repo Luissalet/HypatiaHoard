@@ -38,6 +38,7 @@ export interface EvidenceReport extends Summary {
   sent?: EvidenceReceipt[];
   reviewCards?: Record<string, string>;
   reportRef: EvidenceRef;
+  passageRefs?: EvidenceRef[];
   publication?: Publication;
   archive?: ArchiveReceipt;
   previous?: EvidenceRef & { id: string };
@@ -77,7 +78,7 @@ const copy = {
     loading: 'Cargando evidencias…', failed: 'No se han podido cargar las evidencias.',
     saveError: 'No se ha podido guardar el informe.', retry: 'Reintentar', open: 'Ver pasaje',
     openError: 'No se ha podido abrir el pasaje.', source: 'Abrir como fuente', revision: 'Revisión',
-    citations: 'Pasajes citados', received: 'Recibido de', copyAddress: 'Copiar dirección',
+    citations: 'Pasajes citados', received: 'Recibido de', copyAddress: 'Copiar dirección', copyPassage: 'Copiar dirección del pasaje',
     copied: 'Dirección copiada.', copyError: 'Selecciona la dirección para copiarla.',
     archive: 'Archivar informe', archived: 'Informe archivado.', openArchive: 'Abrir documento archivado',
     archiveError: 'No se ha podido archivar el informe.', openArchiveError: 'No se ha podido abrir el documento archivado.',
@@ -96,7 +97,7 @@ const copy = {
     loading: 'Loading evidence…', failed: 'Evidence could not be loaded.',
     saveError: 'The report could not be saved.', retry: 'Try again', open: 'Open passage',
     openError: 'The passage could not be opened.', source: 'Open as a source', revision: 'Revision',
-    citations: 'Cited passages', received: 'Received from', copyAddress: 'Copy address',
+    citations: 'Cited passages', received: 'Received from', copyAddress: 'Copy address', copyPassage: 'Copy passage address',
     copied: 'Address copied.', copyError: 'Select the address to copy it.',
     archive: 'Archive report', archived: 'Report archived.', openArchive: 'Open archived document',
     archiveError: 'The report could not be archived.', openArchiveError: 'The archived document could not be opened.',
@@ -201,7 +202,9 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
   );
 }
 
-function CitedPassage({ passage, labels }: { passage: Passage; labels: typeof copy.es }) {
+function CitedPassage({ passage, labels, position, address, selected }: {
+  passage: Passage; labels: typeof copy.es; position: number; address?: EvidenceRef; selected: boolean;
+}) {
   const [opening, setOpening] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -218,23 +221,30 @@ function CitedPassage({ passage, labels }: { passage: Passage; labels: typeof co
   }
 
   return (
-    <li className="space-y-1 break-words py-3">
+    <li id={`evidence-passage-${position}`} tabIndex={selected ? -1 : undefined}
+      data-selected-passage={selected || undefined}
+      className={`space-y-1 break-words py-3 ${selected ? 'rounded border border-amber-500 px-2' : ''}`}>
       <p className="font-medium text-ink-100">{passage.title || passage.source.uri}</p>
       <blockquote className="whitespace-pre-wrap border-l-2 border-amber-500/60 pl-2">{passage.excerpt}</blockquote>
       {passage.note && <p className="whitespace-pre-wrap">{passage.note}</p>}
       <p className="text-xs">{[passage.source.locator, `${labels.revision} ${passage.source.revision}`].filter(Boolean).join(' · ')}</p>
-      {passage.sourceId && passage.chunkId !== undefined ? (
-        <Link to={`/open/source/${encodeURIComponent(passage.sourceId)}?chunk=${passage.chunkId}`}
-          className="inline-block py-2 text-amber-400 underline">{labels.open}</Link>
-      ) : (
-        <Button size="sm" variant="ghost" loading={opening} onClick={() => void openOriginal()}>{labels.open}</Button>
-      )}
+      <div className="flex flex-wrap items-center gap-x-3">
+        {passage.sourceId && passage.chunkId !== undefined ? (
+          <Link to={`/open/source/${encodeURIComponent(passage.sourceId)}?chunk=${passage.chunkId}`}
+            className="inline-block py-2 text-amber-400 underline">{labels.open}</Link>
+        ) : (
+          <Button size="sm" variant="ghost" loading={opening} onClick={() => void openOriginal()}>{labels.open}</Button>
+        )}
+        {address && <ReportAddress uri={address.uri} labels={labels} copyLabel={labels.copyPassage} />}
+      </div>
       {failed && <p role="alert">{labels.openError}</p>}
     </li>
   );
 }
 
-function ReportAddress({ uri, labels }: { uri: string; labels: typeof copy.es }) {
+function ReportAddress({ uri, labels, copyLabel = labels.copyAddress }: {
+  uri: string; labels: typeof copy.es; copyLabel?: string;
+}) {
   const [status, setStatus] = useState<'copied' | 'copyError'>();
 
   async function copyAddress() {
@@ -248,7 +258,7 @@ function ReportAddress({ uri, labels }: { uri: string; labels: typeof copy.es })
 
   return (
     <>
-      <Button size="sm" variant="ghost" onClick={() => void copyAddress()}>{labels.copyAddress}</Button>
+      <Button size="sm" variant="ghost" onClick={() => void copyAddress()}>{copyLabel}</Button>
       {status && <p role="status" className="w-full break-all">
         {labels[status]} {status === 'copyError' && <code>{uri}</code>}
       </p>}
@@ -326,6 +336,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
   const labels = english ? copy.en : copy.es;
   const [params, setParams] = useSearchParams();
   const reportId = params.get('report');
+  const selectedPassage = params.get('passage');
   const query = params.get('evidence_q') ?? '';
   const subject = params.get('evidence_subject') ?? '';
   const filters = new URLSearchParams();
@@ -351,6 +362,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
     const next = new URLSearchParams(params);
     if (id) next.set('report', id);
     else next.delete('report');
+    next.delete('passage');
     setParams(next);
   }
 
@@ -372,6 +384,13 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
 
   const result = data?.route === route ? data : undefined;
   const report = result?.report;
+
+  useEffect(() => {
+    if (!report || creating || !selectedPassage) return;
+    const passage = document.getElementById(`evidence-passage-${selectedPassage}`);
+    passage?.focus({ preventScroll: true });
+    passage?.scrollIntoView({ block: 'center' });
+  }, [report, creating, selectedPassage]);
 
   return (
     <section lang={english ? 'en' : 'es'} className="space-y-3 rounded-xl border border-ink-700 bg-ink-800 p-3 text-sm text-ink-300">
@@ -442,7 +461,10 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
             <section>
               <h3 className="font-medium text-ink-100">{labels.citations}</h3>
               <ol className="divide-y divide-ink-700">
-                {report.passages.map((passage, index) => <CitedPassage key={index} passage={passage} labels={labels} />)}
+                {report.passages.map((passage, index) => (
+                  <CitedPassage key={index} passage={passage} labels={labels} position={index + 1}
+                    address={report.passageRefs?.[index]} selected={selectedPassage === String(index + 1)} />
+                ))}
               </ol>
             </section>
             <ArchiveEvidence key={`archive-${report.id}`} report={report} labels={labels} />

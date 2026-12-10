@@ -58,8 +58,11 @@ function PageLoader() {
 
 function FamilyOpenPage() {
   const { kind, id } = useParams();
-  if (kind === 'citation' && id?.startsWith('evidence:')) {
-    const params = new URLSearchParams({ in: 'evidence', report: id.slice('evidence:'.length) });
+  const target = kind === 'citation' ? /^evidence:([^:]+)(?::quote:(\d+))?$/.exec(id ?? '') : null;
+  if (target) {
+    const [, report, quote] = target;
+    const params = new URLSearchParams({ in: 'evidence', report });
+    if (quote) params.set('passage', quote);
     return <Navigate to={`/?${params}`} replace />;
   }
   return OpenItemPage ? <OpenItemPage /> : null;
