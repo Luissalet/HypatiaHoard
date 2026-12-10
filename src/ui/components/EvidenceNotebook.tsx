@@ -89,7 +89,8 @@ const copy = {
     openError: 'No se ha podido abrir el pasaje.', source: 'Abrir como fuente', revision: 'Revisión',
     searchCitations: 'Buscar citas', citationHint: 'Página, fragmento, título o nota',
     citation: 'Cita', noCitationsFound: 'Ninguna cita coincide con la búsqueda.',
-    citations: 'Pasajes citados', received: 'Recibido de', copyAddress: 'Copiar dirección', copyPassage: 'Copiar dirección del pasaje',
+    citations: 'Pasajes citados', received: 'Recibido de', openOrigin: 'Abrir origen',
+    openOriginError: 'No se ha podido abrir el origen de la entrega. Vuelve a intentarlo.', copyAddress: 'Copiar dirección', copyPassage: 'Copiar dirección del pasaje',
     copied: 'Dirección copiada.', copyError: 'Selecciona la dirección para copiarla.',
     exportMarkdown: 'Descargar Markdown', exportFailed: 'No se ha podido descargar el informe. Vuelve a intentarlo.',
     archive: 'Archivar informe', archived: 'Informe archivado.', openArchive: 'Abrir documento archivado',
@@ -115,7 +116,8 @@ const copy = {
     openError: 'The passage could not be opened.', source: 'Open as a source', revision: 'Revision',
     searchCitations: 'Find citations', citationHint: 'Page, excerpt, title or note',
     citation: 'Citation', noCitationsFound: 'No citations match the search.',
-    citations: 'Cited passages', received: 'Received from', copyAddress: 'Copy address', copyPassage: 'Copy passage address',
+    citations: 'Cited passages', received: 'Received from', openOrigin: 'Open delivery origin',
+    openOriginError: 'The delivery origin could not be opened. Try again.', copyAddress: 'Copy address', copyPassage: 'Copy passage address',
     copied: 'Address copied.', copyError: 'Select the address to copy it.',
     exportMarkdown: 'Download Markdown', exportFailed: 'The report could not be downloaded. Try again.',
     archive: 'Archive report', archived: 'Report archived.', openArchive: 'Open archived document',
@@ -496,6 +498,34 @@ function ArchiveEvidence({ report, labels }: { report: EvidenceReport; labels: t
   );
 }
 
+function EvidenceOrigin({ origin, labels }: { origin: EvidenceRef; labels: typeof copy.es }) {
+  const [opening, setOpening] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function open() {
+    setOpening(true);
+    setFailed(false);
+    try {
+      await openFamilyAddress(origin.uri, origin.locator);
+    } catch {
+      setFailed(true);
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  return <div>
+    <p className="text-xs break-all">{labels.received} {origin.uri}</p>
+    <div className="flex flex-wrap items-center gap-x-2">
+      <Button size="sm" variant="ghost" loading={opening} onClick={() => void open()}>{labels.openOrigin}</Button>
+      <p className="min-w-0 break-words text-xs">
+        {[origin.locator, `${labels.revision} ${origin.revision}`].filter(Boolean).join(' · ')}
+      </p>
+    </div>
+    {failed && <p role="alert">{labels.openOriginError}</p>}
+  </div>;
+}
+
 function ExportEvidence({ reportId, english, labels }: { reportId: string; english: boolean; labels: typeof copy.es }) {
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -688,7 +718,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
             <div className="break-words">
               <h2 className="text-lg font-medium text-ink-100">{report.title}</h2>
               <p>{report.subjectName}</p>
-              {receivedFrom && <p className="text-xs break-all">{labels.received} {receivedFrom.uri}</p>}
+              {receivedFrom && <EvidenceOrigin key={`origin-${report.id}`} origin={receivedFrom} labels={labels} />}
               <div className="flex flex-wrap items-center gap-x-3">
                 <Link to={`/open/source/${encodeURIComponent(report.sourceId)}`}
                   className="inline-block py-2 text-amber-400 underline">{labels.source}</Link>
