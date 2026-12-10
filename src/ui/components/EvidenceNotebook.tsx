@@ -77,7 +77,7 @@ const copy = {
     reuse: 'Añadir citas de otros informes', reportSearch: 'Buscar informe de origen',
     sourceReport: 'Informe de origen', chooseReport: 'Elige un informe',
     noOtherReports: 'Todavía no hay otros informes con citas.', originalCitation: 'Ver cita de origen',
-    editNote: 'Editar nota', noteForCitation: 'Nota de la cita',
+    editFocusedNote: 'Editar esta nota', editNote: 'Editar nota', noteForCitation: 'Nota de la cita',
     keepPassage: 'Conservar cita', moveUp: 'Subir cita', moveDown: 'Bajar cita',
     create: 'Nuevo informe', cancel: 'Cancelar', back: 'Volver a evidencias', save: 'Guardar informe',
     subject: 'Asignatura', subjectEmpty: 'Elige una asignatura', title: 'Título', claim: 'Afirmación',
@@ -106,7 +106,7 @@ const copy = {
     reuse: 'Add citations from other reports', reportSearch: 'Find a source report',
     sourceReport: 'Source report', chooseReport: 'Choose a report',
     noOtherReports: 'There are no other reports with citations yet.', originalCitation: 'Open citation in source report',
-    editNote: 'Edit note', noteForCitation: 'Note for citation',
+    editFocusedNote: 'Edit this note', editNote: 'Edit note', noteForCitation: 'Note for citation',
     keepPassage: 'Keep citation', moveUp: 'Move citation up', moveDown: 'Move citation down',
     create: 'New report', cancel: 'Cancel', back: 'Back to evidence', save: 'Save report',
     subject: 'Subject', subjectEmpty: 'Choose a subject', title: 'Title', claim: 'Claim',
@@ -230,8 +230,9 @@ function ReportCitationPicker({ exclude, selections, onChange, labels }: {
   </details>;
 }
 
-function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
-  labels: typeof copy.es; subjects: Subject[]; previous?: EvidenceReport; onSave: (report: EvidenceReport) => void; onCancel: () => void;
+function ReportForm({ labels, subjects, previous, initialNotePosition, onSave, onCancel }: {
+  labels: typeof copy.es; subjects: Subject[]; previous?: EvidenceReport; initialNotePosition?: number;
+  onSave: (report: EvidenceReport, position?: number) => void; onCancel: () => void;
 }) {
   const [bookmarks, setBookmarks] = useState<Bookmark[] | null>();
   const [attempt, setAttempt] = useState(0);
@@ -275,11 +276,13 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
     try {
       const url = previous ? `${endpoint}/${encodeURIComponent(previous.id)}/revisions` : endpoint;
       const fields = { title, claim, questions: questions.split('\n'), bookmark_ids: selected, citations };
-      onSave(await hoardJson<EvidenceReport>(url, {
+      const saved = await hoardJson<EvidenceReport>(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(previous ? { ...fields, passage_order: retained, passage_notes: notes } : { ...fields, subject }),
-      }));
+      });
+      const position = initialNotePosition === undefined ? 0 : retained.indexOf(initialNotePosition) + 1;
+      onSave(saved, position || undefined);
     } catch {
       setFailed(true);
     } finally {
@@ -330,10 +333,10 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
                   <Button type="button" size="sm" variant="ghost" aria-label={`${labels.moveDown} ${position}`}
                     disabled={index === cited.length - 1} onClick={() => move(index, 1)}>↓</Button>
                 </div>
-                {keep && <details className="w-full ps-5">
+                {keep && <details className="w-full ps-5" open={initialNotePosition === position || undefined}>
                   <summary className="cursor-pointer rounded py-1 text-amber-400">{labels.editNote}</summary>
                   <textarea rows={2} className={field} aria-label={`${labels.noteForCitation} ${position}`}
-                    value={notes[position] ?? passage.note ?? ''}
+                    value={notes[position] ?? passage.note ?? ''} autoFocus={initialNotePosition === position}
                     onChange={(event) => {
                       const value = event.target.value;
                       setNotes((previous) => ({ ...previous, [position]: value }));
@@ -377,10 +380,10 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
   );
 }
 
-function CitedPassage({ passage, labels, position, total, reportId, english, address, selected, onSelect, onSend }: {
+function CitedPassage({ passage, labels, position, total, reportId, english, address, selected, onSelect, onSend, onEdit }: {
   passage: Passage; labels: typeof copy.es; position: number; total: number; reportId: string;
   english: boolean; address?: EvidenceRef; selected: boolean;
-  onSelect: (id: string, position: number) => void; onSend: () => void;
+  onSelect: (id: string, position: number) => void; onSend: () => void; onEdit: () => void;
 }) {
   const origin = passage.reusedFrom;
   const [opening, setOpening] = useState(false);
@@ -416,6 +419,7 @@ function CitedPassage({ passage, labels, position, total, reportId, english, add
         {address && <ReportAddress uri={address.uri} labels={labels} copyLabel={labels.copyPassage} />}
         {selected && <ExportEvidence reportId={reportId} position={position} english={english} labels={labels} />}
         {selected && <Button size="sm" variant="ghost" onClick={onSend}>{labels.sendCitation}</Button>}
+        {selected && <Button size="sm" variant="ghost" onClick={onEdit}>{labels.editFocusedNote}</Button>}
         {origin && <Button size="sm" variant="ghost" onClick={() => onSelect(origin.reportId, origin.position)}>
           {labels.originalCitation}
         </Button>}
@@ -651,6 +655,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
   const listSearch = filters.toString();
   const [creating, setCreating] = useState(false);
   const [revisionBase, setRevisionBase] = useState<EvidenceReport>();
+  const [revisionNotePosition, setRevisionNotePosition] = useState<number>();
   const [handoffSelection, setHandoffSelection] = useState<{ reportId: string; position: number }>();
   const [showHistory, setShowHistory] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -664,13 +669,20 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
     setParams(next, { replace: true });
   }
 
+  function prepareRevision(base: EvidenceReport, position?: number) {
+    setRevisionBase(base);
+    setRevisionNotePosition(position);
+    setCreating(true);
+  }
+
   function select(id?: string, passage?: number) {
-    if (id === reportId && passage !== undefined && String(passage) === selectedPassage) {
+    if (!creating && id === reportId && passage !== undefined && String(passage) === selectedPassage) {
       focusPassage(passage);
       return;
     }
     setCreating(false);
     setRevisionBase(undefined);
+    setRevisionNotePosition(undefined);
     if (id !== reportId) setHandoffSelection(undefined);
     const next = new URLSearchParams(params);
     if (id) next.set('report', id);
@@ -711,10 +723,11 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
   return (
     <section lang={english ? 'en' : 'es'} className="space-y-3 rounded-xl border border-ink-700 bg-ink-800 p-3 text-sm text-ink-300">
       {creating ? (
-        <ReportForm labels={labels} subjects={subjects} previous={revisionBase} onSave={(saved) => {
-          setData({ route: saved.id, report: saved });
-          select(saved.id);
-        }} onCancel={() => { setCreating(false); setRevisionBase(undefined); }} />
+        <ReportForm labels={labels} subjects={subjects} previous={revisionBase} initialNotePosition={revisionNotePosition}
+          onSave={(saved, position) => {
+            setData({ route: saved.id, report: saved });
+            select(saved.id, position);
+          }} onCancel={() => { setCreating(false); setRevisionBase(undefined); setRevisionNotePosition(undefined); }} />
       ) : (
         <>
           <Button size="sm" variant="secondary" onClick={() => reportId ? select() : setCreating(true)}>
@@ -768,7 +781,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
                 {report.previous && <Button size="sm" variant="ghost" onClick={() => select(report.previous?.id)}>
                   {labels.previous}
                 </Button>}
-                <Button size="sm" variant="secondary" onClick={() => { setRevisionBase(report); setCreating(true); }}>
+                <Button size="sm" variant="secondary" onClick={() => prepareRevision(report)}>
                   {labels.revise}
                 </Button>
                 <ReportAddress key={report.id} uri={report.reportRef.uri} labels={labels} />
@@ -792,7 +805,8 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
                   <CitedPassage key={index} passage={passage} labels={labels} position={index + 1}
                     total={report.passages.length} reportId={report.id} english={english}
                     address={report.passageRefs?.[index]} selected={selectedPassage === String(index + 1)} onSelect={select}
-                    onSend={() => { setHandoffSelection({ reportId: report.id, position: index + 1 }); openEvidenceHandoff(); }} />
+                    onSend={() => { setHandoffSelection({ reportId: report.id, position: index + 1 }); openEvidenceHandoff(); }}
+                    onEdit={() => prepareRevision(report, index + 1)} />
                 ))}
               </ol>
             </section>
