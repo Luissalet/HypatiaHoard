@@ -377,6 +377,12 @@ function ArchiveEvidence({ report, labels }: { report: EvidenceReport; labels: t
   );
 }
 
+function focusPassage(position: string | number) {
+  const passage = document.getElementById(`evidence-passage-${position}`);
+  passage?.focus({ preventScroll: true });
+  passage?.scrollIntoView({ block: 'center' });
+}
+
 export function EvidenceNotebook({ english, subjects }: { english: boolean; subjects: Subject[] }) {
   const labels = english ? copy.en : copy.es;
   const [params, setParams] = useSearchParams();
@@ -405,6 +411,10 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
   }
 
   function select(id?: string, passage?: number) {
+    if (id === reportId && passage !== undefined && String(passage) === selectedPassage) {
+      focusPassage(passage);
+      return;
+    }
     setCreating(false);
     setRevisionBase(undefined);
     const next = new URLSearchParams(params);
@@ -440,9 +450,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
 
   useEffect(() => {
     if (!report || creating || !selectedPassage) return;
-    const passage = document.getElementById(`evidence-passage-${selectedPassage}`);
-    passage?.focus({ preventScroll: true });
-    passage?.scrollIntoView({ block: 'center' });
+    focusPassage(selectedPassage);
   }, [report, creating, selectedPassage]);
 
   return (
@@ -530,7 +538,8 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
             <ArchiveEvidence key={`archive-${report.id}`} report={report} labels={labels} />
             <PublishEvidence key={`publish-${report.id}`} report={report} labels={labels} />
             <EvidenceRelated key={`related-${report.id}`} report={report} english={english} />
-            <EvidenceHandoff key={report.id} report={report} english={english} />
+            <EvidenceHandoff key={report.id} report={report} english={english}
+              onPassage={(position) => select(report.id, position)} />
           </article>}
         </>
       )}

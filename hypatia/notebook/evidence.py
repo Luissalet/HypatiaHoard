@@ -406,12 +406,12 @@ def _inherit_review_cards(services, base: dict, updated: dict) -> None:
         services.store.kv_set(key, {**inherited, **saved})
 
 
-def _select_passages(passages: list[dict], order: list[int] | None) -> list[dict]:
+def _passage_positions(size: int, order: list[int] | None) -> list[int]:
     if order is None:
-        return passages
-    if any(position < 1 or position > len(passages) for position in order):
+        return list(range(1, size + 1))
+    if any(position < 1 or position > size for position in order):
         raise LookupError("Evidence passage not found in this revision.")
-    return [passages[position - 1] for position in dict.fromkeys(order)]
+    return list(dict.fromkeys(order))
 
 
 def revise(services, args: EvidenceRevisionArgs) -> dict:
@@ -421,7 +421,8 @@ def revise(services, args: EvidenceRevisionArgs) -> dict:
         title = " ".join(args.title.split())
         claim = args.claim.strip()
         questions = [question.strip() for question in args.questions if question.strip()]
-        passages = list(_select_passages(base["passages"], args.passage_order))
+        positions = _passage_positions(len(base["passages"]), args.passage_order)
+        passages = [base["passages"][position - 1] for position in positions]
         seen = {_digest(item["source"]) for item in passages}
         for item in _saved_passages(services, args.bookmark_ids):
             ref = _digest(item["source"])
@@ -575,7 +576,8 @@ def publish(services, args: EvidenceGetArgs) -> dict:
     return publication
 
 
-def _save_remote_reply(services, report_id: str, app: str, request_id: str, response: dict) -> dict:
+def _save_remote_reply(services, report_id: str, app: str, request_id: str, response: dict,
+                       sent_evidence: dict | None = None) -> dict:
     key = f"studyEvidenceSent:{report_id}"
     reply = response.get("result") if response.get("ok") else None
     status = reply.get("status") if isinstance(reply, dict) else None
@@ -593,6 +595,9 @@ def _save_remote_reply(services, report_id: str, app: str, request_id: str, resp
         previous = sent.get(request_id)
         if previous and previous["status"] == "done":
             return previous
+        selection = (previous or {}).get("sentEvidence", sent_evidence)
+        if selection is not None:
+            entry["sentEvidence"] = selection
         sent[request_id] = entry
         services.store.kv_set(key, sent)
     return entry
@@ -622,7 +627,8 @@ def send(services, args: EvidenceSendArgs) -> dict:
     claim = (args.claim or report["claim"]).strip()
     if not claim:
         raise ValueError("Write the claim supported by the evidence.")
-    passages = _select_passages(report["passages"], args.passage_order)
+    positions = _passage_positions(len(report["passages"]), args.passage_order)
+    passages = [report["passages"][position - 1] for position in positions]
     quotes = [{"source": {key: value for key, value in item["source"].items() if value is not None},
                "excerpt": item["excerpt"]} for item in passages]
     if args.app == "writer":
@@ -640,5 +646,10 @@ def send(services, args: EvidenceSendArgs) -> dict:
     previous = next((entry for entry in report.get("sent", []) if entry["request_id"] == request_id), None)
     if previous:
         return send_status(services, EvidenceSendStatusArgs(id=args.id, request_id=request_id))
+    sent_evidence = {
+        "claim": claim,
+        "citations": [{"position": position, "ref": report["passageRefs"][position - 1], "source": item["source"]}
+                      for position, item in zip(positions, quotes)],
+    }
     response = family.call(args.app, HANDOFFS[args.app], envelope, timeout=20)
-    return _save_remote_reply(services, args.id, args.app, request_id, response)
+    return _save_remote_reply(services, args.id, args.app, request_id, response, sent_evidence)

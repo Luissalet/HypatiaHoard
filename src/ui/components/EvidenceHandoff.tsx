@@ -10,6 +10,7 @@ export interface EvidenceReceipt {
   status: 'done' | 'pending' | 'failed';
   request_id: string;
   result?: EvidenceRef;
+  sentEvidence?: { claim: string; citations: { position: number; ref: EvidenceRef; source: EvidenceRef }[] };
 }
 
 const destinations = { darwin: 'Darwin', coase: 'Coase', writer: 'Writer' };
@@ -18,12 +19,14 @@ const copy = {
   es: { title: 'Enviar evidencias', application: 'Destino', claim: 'Afirmación que se envía',
         atlas: 'Proyecto en Atlas', case: 'Expediente en Coase', draft: 'Proyecto en Writer',
         address: 'Dirección', revision: 'Revisión', citations: 'Citas que se envían', send: 'Enviar informe', sent: 'Enviado',
+        sentCitations: 'Citas enviadas', viewCitation: 'Ver cita', noneSent: 'Envío sin citas.',
         pending: 'Pendiente', refresh: 'Consultar estado', open: 'Abrir resultado',
         error: 'El destino no ha confirmado el envío. Vuelve a intentarlo.',
         openError: 'No se ha podido abrir el resultado.' },
   en: { title: 'Send evidence', application: 'Destination', claim: 'Claim to send',
         atlas: 'Atlas project', case: 'Coase case', draft: 'Writer project',
         address: 'Address', revision: 'Revision', citations: 'Citations to send', send: 'Send report', sent: 'Sent',
+        sentCitations: 'Sent citations', viewCitation: 'View citation', noneSent: 'No citations were sent.',
         pending: 'Pending', refresh: 'Check status', open: 'Open result',
         error: 'The destination has not confirmed the delivery. Try again.',
         openError: 'The result could not be opened.' },
@@ -49,7 +52,9 @@ function ReferenceFields({ title, reference, onChange, labels }: {
   );
 }
 
-export function EvidenceHandoff({ report, english }: { report: EvidenceReport; english: boolean }) {
+export function EvidenceHandoff({ report, english, onPassage }: {
+  report: EvidenceReport; english: boolean; onPassage: (position: number) => void;
+}) {
   const labels = english ? copy.en : copy.es;
   const [app, setApp] = useState<Destination>('darwin');
   const [project, setProject] = useState(emptyRef);
@@ -119,10 +124,28 @@ export function EvidenceHandoff({ report, english }: { report: EvidenceReport; e
         {!!receipts.length && (
           <ul className="divide-y divide-ink-700">
             {receipts.map((receipt) => (
-              <li key={receipt.request_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="break-words">{destinations[receipt.app]} · {receipt.result ? labels.sent : labels.pending}</span>
-                <Button size="sm" variant="ghost" loading={pending === receipt.request_id} disabled={!!pending}
-                  onClick={() => void follow(receipt)}>{receipt.result ? labels.open : labels.refresh}</Button>
+              <li key={receipt.request_id} className="space-y-1 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>{destinations[receipt.app]} · {receipt.result ? labels.sent : labels.pending}</span>
+                  <Button size="sm" variant="ghost" loading={pending === receipt.request_id} disabled={!!pending}
+                    onClick={() => void follow(receipt)}>{receipt.result ? labels.open : labels.refresh}</Button>
+                </div>
+                {receipt.sentEvidence && <details>
+                  <summary className="cursor-pointer rounded py-1 font-medium text-ink-100">
+                    {labels.sentCitations} · {receipt.sentEvidence.citations.length}
+                  </summary>
+                  <p className="whitespace-pre-wrap break-words">{receipt.sentEvidence.claim}</p>
+                  {receipt.sentEvidence.citations.length ? <ol>
+                    {receipt.sentEvidence.citations.map(({ position, source, ref }) => (
+                      <li key={ref.uri}>
+                        <button type="button" className="min-h-9 rounded text-left text-amber-400 underline"
+                          onClick={() => onPassage(position)}>
+                          {[labels.viewCitation + ' ' + position, source.locator].filter(Boolean).join(' · ')}
+                        </button>
+                      </li>
+                    ))}
+                  </ol> : <p>{labels.noneSent}</p>}
+                </details>}
               </li>
             ))}
           </ul>

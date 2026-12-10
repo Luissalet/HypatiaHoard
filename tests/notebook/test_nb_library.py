@@ -771,3 +771,41 @@ def test_filter_evidence_to_the_latest_revision_of_each_branch(client, monkeypat
     assert {item["id"] for item in response.json()["reports"]} == {latest["id"], alternative["id"]}
     assert len(evidence.listing(svc)["reports"]) == 4
     assert evidence.listing(svc, q="first", latest_only=True)["reports"] == []
+
+
+def test_sent_evidence_receipt_keeps_selected_pages_when_confirmed(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    subject = {"id": "sub1", "name": "Invented optics"}
+    svc.store.put("subject", subject)
+    document = {"uri": "hoard://kafka/document/prism", "revision": "doc-r4"}
+    passages = [{"source": {**document, "locator": f"page:{page}"}, "excerpt": f"Invented page {page}"}
+                for page in (2, 8, 11)]
+    with svc.db.tx():
+        saved = evidence._save(svc, subject, "Prism report", "Fictitious claim", [], passages)
+    report = evidence.get(svc, saved["id"])
+    calls = []
+
+    def remote(app, tool, envelope, **kwargs):
+        calls.append(tool)
+        if tool == "family_delivery_get":
+            return {"ok": True, "result": {"status": "done",
+                                          "result": {"uri": "hoard://darwin/idea/optics", "revision": "idea-r1"}}}
+        return {"ok": True, "result": {"status": "pending", "job_id": "invented-evidence-job"}}
+
+    monkeypatch.setattr(evidence.family, "call", remote)
+    args = {"app": "darwin", "claim": "Claim used in the delivery", "passage_order": [3, 1],
+            "project": {"uri": "hoard://atlas/project/optics", "revision": "p1"}}
+    path = f"/api/notebook/library/evidence/{report['id']}"
+    receipt = client.post(f"{path}/send", json=args).json()
+    selection = {"claim": args["claim"], "citations": [
+        {"position": position, "ref": report["passageRefs"][position - 1],
+         "source": passages[position - 1]["source"]} for position in (3, 1)
+    ]}
+    assert receipt["status"] == "pending" and receipt["sentEvidence"] == selection
+    confirmed = client.post(f"{path}/sent/{receipt['request_id']}").json()
+    assert confirmed["status"] == "done" and confirmed["sentEvidence"] == selection
+    assert call_tool(svc, "study_evidence_send", {"id": report["id"], **args}) == confirmed
+    assert client.get(path).json()["sent"] == [confirmed]
+    assert calls == ["discovery_from_evidence", "family_delivery_get"]
