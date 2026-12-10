@@ -77,6 +77,7 @@ const copy = {
     reuse: 'Añadir citas de otros informes', reportSearch: 'Buscar informe de origen',
     sourceReport: 'Informe de origen', chooseReport: 'Elige un informe',
     noOtherReports: 'Todavía no hay otros informes con citas.', originalCitation: 'Ver cita de origen',
+    editNote: 'Editar nota', noteForCitation: 'Nota de la cita',
     keepPassage: 'Conservar cita', moveUp: 'Subir cita', moveDown: 'Bajar cita',
     create: 'Nuevo informe', cancel: 'Cancelar', back: 'Volver a evidencias', save: 'Guardar informe',
     subject: 'Asignatura', subjectEmpty: 'Elige una asignatura', title: 'Título', claim: 'Afirmación',
@@ -105,6 +106,7 @@ const copy = {
     reuse: 'Add citations from other reports', reportSearch: 'Find a source report',
     sourceReport: 'Source report', chooseReport: 'Choose a report',
     noOtherReports: 'There are no other reports with citations yet.', originalCitation: 'Open citation in source report',
+    editNote: 'Edit note', noteForCitation: 'Note for citation',
     keepPassage: 'Keep citation', moveUp: 'Move citation up', moveDown: 'Move citation down',
     create: 'New report', cancel: 'Cancel', back: 'Back to evidence', save: 'Save report',
     subject: 'Subject', subjectEmpty: 'Choose a subject', title: 'Title', claim: 'Claim',
@@ -243,6 +245,7 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
     passage, position: index + 1, keep: true,
   })) ?? []);
   const retained = cited.filter((item) => item.keep).map((item) => item.position);
+  const [notes, setNotes] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -275,7 +278,7 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
       onSave(await hoardJson<EvidenceReport>(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(previous ? { ...fields, passage_order: retained } : { ...fields, subject }),
+        body: JSON.stringify(previous ? { ...fields, passage_order: retained, passage_notes: notes } : { ...fields, subject }),
       }));
     } catch {
       setFailed(true);
@@ -318,7 +321,7 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
                   <span className="min-w-0 break-words">
                     <span className="block font-medium text-ink-100">{passage.title || passage.source.uri}</span>
                     {passage.source.locator && <span className="block text-xs">{passage.source.locator}</span>}
-                    <span className="line-clamp-2">{passage.note || passage.excerpt}</span>
+                    <span className="line-clamp-2">{(notes[position] ?? passage.note) || passage.excerpt}</span>
                   </span>
                 </label>
                 <div className="flex shrink-0 items-center gap-1">
@@ -327,6 +330,15 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
                   <Button type="button" size="sm" variant="ghost" aria-label={`${labels.moveDown} ${position}`}
                     disabled={index === cited.length - 1} onClick={() => move(index, 1)}>↓</Button>
                 </div>
+                {keep && <details className="w-full ps-5">
+                  <summary className="cursor-pointer rounded py-1 text-amber-400">{labels.editNote}</summary>
+                  <textarea rows={2} className={field} aria-label={`${labels.noteForCitation} ${position}`}
+                    value={notes[position] ?? passage.note ?? ''}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setNotes((previous) => ({ ...previous, [position]: value }));
+                    }} />
+                </details>}
               </li>
             ))}
           </ol>

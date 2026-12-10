@@ -100,6 +100,7 @@ class EvidenceRevisionBody(BaseModel):
     questions: list[str]
     bookmark_ids: list[str] = Field(default_factory=list)
     passage_order: list[int] | None = None
+    passage_notes: dict[int, str] = Field(default_factory=dict)
     citations: list[EvidenceCitationSelection] = Field(default_factory=list)
 
 
@@ -490,7 +491,14 @@ def revise(services, args: EvidenceRevisionArgs) -> dict:
         claim = args.claim.strip()
         questions = [question.strip() for question in args.questions if question.strip()]
         positions = _passage_positions(len(base["passages"]), args.passage_order)
-        passages = [base["passages"][position - 1] for position in positions]
+        passages = []
+        for position in positions:
+            passage = base["passages"][position - 1]
+            if position in args.passage_notes:
+                note = args.passage_notes[position].strip()
+                if note != (passage.get("note") or ""):
+                    passage = {**passage, "note": note}
+            passages.append(passage)
         seen = {_digest(item["source"]) for item in passages}
         for item in _saved_passages(services, args.bookmark_ids):
             ref = _digest(item["source"])

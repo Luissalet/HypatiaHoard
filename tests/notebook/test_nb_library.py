@@ -874,3 +874,25 @@ def test_reuse_selected_report_citations_when_creating_and_revising(client, monk
     assert edited["passages"][2]["reusedFrom"]["ref"] == first["passageRefs"][0]
     assert evidence.get(svc, first["id"]) == first and evidence.get(svc, second["id"]) == second
     assert evidence.get(svc, created["id"]) == created
+
+
+def test_revise_citation_notes_without_modifying_the_source_revision(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    monkeypatch.setattr(evidence.worker, "submit_index", lambda *args: None)
+    subject = {"id": "sub1", "name": "Invented optics"}
+    svc.store.put("subject", subject)
+    document = {"uri": "hoard://kafka/document/prism", "revision": "doc-r4"}
+    passages = [{"source": {**document, "locator": f"page:{n}"}, "excerpt": f"Fictitious page {n}.", "note": f"Note {n}."}
+                for n in (2, 8)]
+    with svc.db.tx():
+        saved = evidence._save(svc, subject, "A prism study", "Fictitious claim", [], passages)
+    args = {"title": saved["title"], "claim": saved["claim"], "questions": [], "passage_order": [2, 1],
+            "passage_notes": {"1": "A revised note.", "2": ""}}
+    result = client.post(f"/api/notebook/library/evidence/{saved['id']}/revisions", json=args)
+    assert result.status_code == 200 and result.json() == call_tool(svc, "study_evidence_revise", {"id": saved["id"], **args})
+    revised = result.json()
+    assert [item["source"]["locator"] for item in revised["passages"]] == ["page:8", "page:2"]
+    assert [item["note"] for item in revised["passages"]] == ["", "A revised note."]
+    assert evidence.get(svc, saved["id"])["passages"] == passages
