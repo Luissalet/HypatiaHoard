@@ -205,9 +205,9 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
                   </span>
                 </label>
                 <div className="flex shrink-0 items-center gap-1">
-                  <Button size="sm" variant="ghost" aria-label={`${labels.moveUp} ${position}`}
+                  <Button type="button" size="sm" variant="ghost" aria-label={`${labels.moveUp} ${position}`}
                     disabled={index === 0} onClick={() => move(index, -1)}>↑</Button>
-                  <Button size="sm" variant="ghost" aria-label={`${labels.moveDown} ${position}`}
+                  <Button type="button" size="sm" variant="ghost" aria-label={`${labels.moveDown} ${position}`}
                     disabled={index === cited.length - 1} onClick={() => move(index, 1)}>↓</Button>
                 </div>
               </li>
@@ -219,7 +219,7 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
         <legend className="text-sm font-medium text-ink-100">{previous ? labels.morePassages : labels.passages}</legend>
         {bookmarks === undefined && <p role="status">{labels.loading}</p>}
         {bookmarks === null && <div className="flex flex-wrap items-center gap-2">
-          <p role="alert">{labels.failed}</p><Button size="sm" variant="ghost"
+          <p role="alert">{labels.failed}</p><Button type="button" size="sm" variant="ghost"
             onClick={() => { setBookmarks(undefined); setAttempt((n) => n + 1); }}>{labels.retry}</Button>
         </div>}
         {bookmarks?.length === 0 && <p>{labels.emptyPassages}</p>}
