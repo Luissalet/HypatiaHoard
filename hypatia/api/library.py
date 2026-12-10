@@ -63,6 +63,14 @@ def related_evidence(request: Request, report_id: str):
         raise HTTPException(404, str(error)) from error
 
 
+@router.post("/evidence/{report_id}/archive")
+def archive_evidence(request: Request, report_id: str):
+    try:
+        return evidence.archive(services(request), evidence.EvidenceGetArgs(id=report_id))
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+
+
 @router.post("/evidence/{report_id}/publish")
 def publish_evidence(request: Request, report_id: str):
     try:

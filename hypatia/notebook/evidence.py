@@ -11,7 +11,7 @@ from .. import bank, study
 from ..hashing import normalize_text
 from ..hoard_link import fam_know, fam_open, fam_related, family
 from ..mopple_shadow import scope_of
-from . import bookmarks, retrieval, sources, worker
+from . import bookmarks, family_library, retrieval, sources, worker
 from .schema import row
 
 
@@ -154,6 +154,9 @@ def get(services, report_id: str) -> dict:
     publication = services.store.kv_get(f"studyEvidencePublication:{report_id}")
     if publication:
         report = {**report, "publication": publication}
+    archived = services.store.kv_get(f"studyEvidenceArchive:{report_id}")
+    if archived:
+        report = {**report, "archive": archived}
     return _with_report_ref(report)
 
 
@@ -372,6 +375,26 @@ def related(services, args: EvidenceGetArgs) -> dict:
         scope=context.get("scope") or {"sphere": "personal"}, exclude_app="hypatia", limit=6, timeout_s=3,
     )
     return {"available": result["ok"], "items": result.get("items") or []}
+
+
+def archive(services, args: EvidenceGetArgs) -> dict:
+    report = get(services, args.id)
+    previous = report.get("archive")
+    if previous:
+        return previous
+    ref = report["reportRef"]
+    text = _report_text(report) + f"\n{_address(ref)}\nRevision: {ref['revision']}\n"
+    result = family_library.archive_text(report["title"], text)
+    if result["status"] != "archived":
+        return result
+    receipt = {**result, "reportRef": ref}
+    key = f"studyEvidenceArchive:{args.id}"
+    with services.db.tx():
+        saved = services.store.kv_get(key)
+        if saved:
+            return saved
+        services.store.kv_set(key, receipt)
+    return receipt
 
 
 def publish(services, args: EvidenceGetArgs) -> dict:

@@ -39,11 +39,18 @@ export interface EvidenceReport extends Summary {
   reviewCards?: Record<string, string>;
   reportRef: EvidenceRef;
   publication?: Publication;
+  archive?: ArchiveReceipt;
   previous?: EvidenceRef & { id: string };
 }
 
 interface Publication extends EvidenceRef {
   status: 'published' | 'pending' | 'unavailable';
+}
+
+interface ArchiveReceipt {
+  status: 'archived';
+  uri: string;
+  reportRef: EvidenceRef;
 }
 
 interface Bookmark {
@@ -72,6 +79,8 @@ const copy = {
     openError: 'No se ha podido abrir el pasaje.', source: 'Abrir como fuente', revision: 'Revisión',
     citations: 'Pasajes citados', received: 'Recibido de', copyAddress: 'Copiar dirección',
     copied: 'Dirección copiada.', copyError: 'Selecciona la dirección para copiarla.',
+    archive: 'Archivar informe', archived: 'Informe archivado.', openArchive: 'Abrir documento archivado',
+    archiveError: 'No se ha podido archivar el informe.', openArchiveError: 'No se ha podido abrir el documento archivado.',
     publish: 'Publicar en memoria central', published: 'Publicado en memoria central.',
     pending: 'Publicación pendiente.', unavailable: 'La memoria central no ha confirmado la publicación.',
   },
@@ -89,6 +98,8 @@ const copy = {
     openError: 'The passage could not be opened.', source: 'Open as a source', revision: 'Revision',
     citations: 'Cited passages', received: 'Received from', copyAddress: 'Copy address',
     copied: 'Address copied.', copyError: 'Select the address to copy it.',
+    archive: 'Archive report', archived: 'Report archived.', openArchive: 'Open archived document',
+    archiveError: 'The report could not be archived.', openArchiveError: 'The archived document could not be opened.',
     publish: 'Publish to central memory', published: 'Published to central memory.',
     pending: 'Publication pending.', unavailable: 'Central memory has not confirmed publication.',
   },
@@ -274,6 +285,43 @@ function PublishEvidence({ report, labels }: { report: EvidenceReport; labels: t
   );
 }
 
+function ArchiveEvidence({ report, labels }: { report: EvidenceReport; labels: typeof copy.es }) {
+  const [created, setCreated] = useState<ArchiveReceipt>();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<'archiveError' | 'openArchiveError'>();
+  const receipt = created ?? report.archive;
+
+  async function archive() {
+    setLoading(true);
+    setError(undefined);
+    try {
+      if (receipt) {
+        await openFamilyAddress(receipt.uri);
+      } else {
+        const response = await hoardJson<ArchiveReceipt | { status: 'unavailable' }>(
+          `${endpoint}/${encodeURIComponent(report.id)}/archive`, { method: 'POST' },
+        );
+        if (response.status === 'archived') setCreated(response);
+        else setError('archiveError');
+      }
+    } catch {
+      setError(receipt ? 'openArchiveError' : 'archiveError');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3">
+      <Button size="sm" variant="secondary" loading={loading} onClick={() => void archive()}>
+        {receipt ? labels.openArchive : labels.archive}
+      </Button>
+      {receipt && <p role="status">{labels.archived}</p>}
+      {error && <p className="w-full" role="alert">{labels[error]}</p>}
+    </div>
+  );
+}
+
 export function EvidenceNotebook({ english, subjects }: { english: boolean; subjects: Subject[] }) {
   const labels = english ? copy.en : copy.es;
   const [params, setParams] = useSearchParams();
@@ -397,6 +445,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
                 {report.passages.map((passage, index) => <CitedPassage key={index} passage={passage} labels={labels} />)}
               </ol>
             </section>
+            <ArchiveEvidence key={`archive-${report.id}`} report={report} labels={labels} />
             <PublishEvidence key={`publish-${report.id}`} report={report} labels={labels} />
             <EvidenceRelated key={`related-${report.id}`} report={report} english={english} />
             <EvidenceHandoff key={report.id} report={report} english={english} />

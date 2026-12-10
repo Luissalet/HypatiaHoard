@@ -89,7 +89,7 @@ def _finished_studio(services, item_id: str) -> tuple[dict, str]:
     return item, f"hoard://hypatia/citation/{quote(f'studio:{item_id}', safe='')}"
 
 
-def _archive_text(title: str, text: str) -> dict:
+def archive_text(title: str, text: str) -> dict:
     result = family.call("kafka", "doc_add_text", {
         "title": title[:160], "text": text, "kind": "other",
         "reason": "Archivar material de estudio desde el cuaderno.",
@@ -107,13 +107,13 @@ def _archive_text(title: str, text: str) -> dict:
 
 def archive_bookmarks(services, title: str, bookmark_ids: list[str]) -> dict:
     heading, text, included, skipped = bookmarks.compile_text(services, title, bookmark_ids)
-    return {**_archive_text(heading, text), "included": included, "skipped": skipped}
+    return {**archive_text(heading, text), "included": included, "skipped": skipped}
 
 
 def archive_studio(services, item_id: str) -> dict:
     item, source_ref = _finished_studio(services, item_id)
     title = item["title"] or studio.KINDS[item["kind"]]
-    result = _archive_text(title, f"{item['content']}\n\n{source_ref}")
+    result = archive_text(title, f"{item['content']}\n\n{source_ref}")
     if result["status"] == "archived":
         result["sourceRef"] = source_ref
     return result

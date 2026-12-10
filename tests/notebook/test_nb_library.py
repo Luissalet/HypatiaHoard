@@ -562,3 +562,31 @@ def test_save_evidence_revision_without_rewriting_the_original(client, monkeypat
     assert updated["passages"] == base["passages"] and updated["reviewCards"] == {"1": card["questionId"]}
     assert evidence.get(svc, base["id"])["claim"] == base["claim"]
     assert call_tool(svc, "study_evidence_revise", {**args, "id": base["id"]}) == updated
+
+
+def test_archive_evidence_and_reopen_its_saved_receipt(client, monkeypatch):
+    from hypatia.notebook import evidence, family_library
+
+    svc = client.services
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    with svc.db.tx():
+        report = evidence._save(svc, svc.resolve_subject("sub1"), "A synthetic study", "An invented prism claim.",
+                                ["What is the angle?"],
+                                [{"source": {"uri": "hoard://kafka/document/prism", "revision": "doc-r4", "locator": "page:8"},
+                                  "excerpt": "A fictitious beam divides.", "note": "Check the spectrum."}])
+    calls = []
+
+    def store_document(app, tool, args, **kwargs):
+        calls.append((app, tool, args))
+        return {"ok": True, "result": {"documents": [{"id": "FictitiousArchive"}], "created": True}}
+
+    monkeypatch.setattr(family_library.family, "call", store_document)
+    url = f"/api/notebook/library/evidence/{report['id']}"
+    response = client.post(url + "/archive")
+    assert response.status_code == 200 and response.json()["uri"] == "hoard://kafka/document/FictitiousArchive"
+    assert client.get(url).json()["archive"] == response.json()
+    assert call_tool(svc, "study_evidence_archive", {"id": report["id"]}) == response.json() and len(calls) == 1
+    app, tool, args = calls[0]
+    assert (app, tool) == ("kafka", "doc_add_text")
+    assert {"hoard://kafka/document/prism#page:8", "Revision: doc-r4", "Check the spectrum.",
+            response.json()["reportRef"]["uri"]} <= set(args["text"].splitlines())
