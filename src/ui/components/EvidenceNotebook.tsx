@@ -35,6 +35,7 @@ export interface EvidenceReport extends Summary {
   passages: Passage[];
   sourceId: string;
   context: { origin: EvidenceRef; project?: EvidenceRef } | null;
+  incoming?: { origin: EvidenceRef };
   sent?: EvidenceReceipt[];
   reviewCards?: Record<string, string>;
   reportRef: EvidenceRef;
@@ -384,6 +385,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
 
   const result = data?.route === route ? data : undefined;
   const report = result?.report;
+  const receivedFrom = report?.incoming?.origin ?? report?.context?.origin;
 
   useEffect(() => {
     if (!report || creating || !selectedPassage) return;
@@ -440,7 +442,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
             <div className="break-words">
               <h2 className="text-lg font-medium text-ink-100">{report.title}</h2>
               <p>{report.subjectName}</p>
-              {report.context && <p className="text-xs">{labels.received} {report.context.origin.uri}</p>}
+              {receivedFrom && <p className="text-xs break-all">{labels.received} {receivedFrom.uri}</p>}
               <div className="flex flex-wrap items-center gap-x-3">
                 <Link to={`/open/source/${encodeURIComponent(report.sourceId)}`}
                   className="inline-block py-2 text-amber-400 underline">{labels.source}</Link>

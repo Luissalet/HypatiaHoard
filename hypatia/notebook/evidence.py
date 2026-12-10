@@ -238,13 +238,15 @@ def _report_text(report: dict) -> str:
         blocks.append("\n".join(f"- {question}" for question in report["questions"]))
     if report["context"]:
         blocks.append(_address(report["context"]["origin"]))
+    if report.get("incoming") and report["incoming"]["origin"] != (report["context"] or {}).get("origin"):
+        blocks.append(_address(report["incoming"]["origin"]))
     if report.get("previous"):
         blocks.append(_address(report["previous"]))
     return "\n\n".join(blocks) + "\n"
 
 
 def _save(services, subject: dict, title: str, claim: str, questions: list[str], passages: list[dict],
-          context: dict | None = None, previous: dict | None = None) -> dict:
+          context: dict | None = None, previous: dict | None = None, incoming: dict | None = None) -> dict:
     title = " ".join(title.split())
     if not title or not passages:
         raise ValueError("An evidence report needs a title and at least one passage.")
@@ -253,6 +255,8 @@ def _save(services, subject: dict, title: str, claim: str, questions: list[str],
               "context": context}
     if previous:
         fields["previous"] = previous
+    if incoming:
+        fields["incoming"] = incoming
     report_id = _digest(fields)[:32]
     key = f"studyEvidence:{report_id}"
     existing = services.store.kv_get(key)
@@ -296,6 +300,16 @@ def create(services, args: EvidenceCreateArgs) -> dict:
     return _with_report_ref(report)
 
 
+def _inherit_review_cards(services, base: dict, updated: dict) -> None:
+    old_cards = base.get("reviewCards", {})
+    by_question = {base["questions"][int(index)]: card for index, card in old_cards.items()}
+    inherited = {str(index): by_question[question] for index, question in enumerate(updated["questions"]) if question in by_question}
+    if inherited:
+        key = f"studyEvidenceReview:{updated['id']}"
+        saved = services.store.kv_get(key) or {}
+        services.store.kv_set(key, {**inherited, **saved})
+
+
 def revise(services, args: EvidenceRevisionArgs) -> dict:
     with services.db.tx():
         base = get(services, args.id)
@@ -313,14 +327,8 @@ def revise(services, args: EvidenceRevisionArgs) -> dict:
         if (title, claim, questions, passages) == (base["title"], base["claim"], base["questions"], base["passages"]):
             return base
         previous = {**base["reportRef"], "id": base["id"]}
-        updated = _save(services, subject, title, claim, questions, passages, base["context"], previous)
-        old_cards = base.get("reviewCards", {})
-        by_question = {base["questions"][int(index)]: card for index, card in old_cards.items()}
-        inherited = {str(index): by_question[question] for index, question in enumerate(questions) if question in by_question}
-        if inherited:
-            key = f"studyEvidenceReview:{updated['id']}"
-            saved = services.store.kv_get(key) or {}
-            services.store.kv_set(key, {**inherited, **saved})
+        updated = _save(services, subject, title, claim, questions, passages, base["context"], previous, base.get("incoming"))
+        _inherit_review_cards(services, base, updated)
         updated = get(services, updated["id"])
     _indexed(services, updated)
     return updated
@@ -335,6 +343,41 @@ def delivery_get(services, args: DeliveryGetArgs) -> dict:
     return receipt["reply"] if receipt else {"status": "missing", "request_id": args.request_id}
 
 
+def _import_target(services, uri: str) -> tuple[dict | None, dict | None]:
+    target = fam_open.parse(uri)
+    if not target or target["app"].lower() != "hypatia":
+        return None, None
+    if target["kind"] == "subject":
+        return services.store.get("subject", target["id"]), None
+    if target["kind"] == "citation" and target["id"].startswith("evidence:"):
+        ident = target["id"].removeprefix("evidence:")
+        try:
+            base = get(services, ident)
+        except LookupError:
+            return None, None
+        return services.store.get("subject", base["subjectId"]), base
+    return None, None
+
+
+def _append_incoming(services, subject: dict, base: dict, passages: list[dict], context: dict) -> dict:
+    def quote_identity(passage: dict) -> tuple:
+        ref = passage["source"]
+        return ref["uri"], ref.get("locator"), ref["revision"], passage["excerpt"]
+
+    combined = list(base["passages"])
+    seen = {quote_identity(item) for item in combined}
+    for item in passages:
+        identity = quote_identity(item)
+        if identity not in seen:
+            combined.append(item)
+            seen.add(identity)
+    previous = {**base["reportRef"], "id": base["id"]}
+    report = _save(services, subject, base["title"], base["claim"], base["questions"], combined,
+                   base["context"] or context, previous, context)
+    _inherit_review_cards(services, base, report)
+    return report
+
+
 def import_passages(services, args: EvidenceImportArgs) -> dict:
     key = _receipt_key(args.request_id)
     digest = _digest(args.model_dump(exclude_none=True))
@@ -346,19 +389,19 @@ def import_passages(services, args: EvidenceImportArgs) -> dict:
             reply = existing["reply"]
             report = get(services, reply["details"]["report_id"])
         else:
-            target = fam_open.parse(args.payload.notebook.uri)
-            if not target or target["app"].lower() != "hypatia" or target["kind"] != "subject":
-                return {"status": "failed", "request_id": args.request_id, "code": "notebook_missing", "retryable": False}
-            subject = services.store.get("subject", target["id"])
+            subject, base = _import_target(services, args.payload.notebook.uri)
             if subject is None:
                 return {"status": "failed", "request_id": args.request_id, "code": "notebook_missing", "retryable": False}
             if not args.payload.passages:
                 return {"status": "failed", "request_id": args.request_id, "code": "passages_missing", "retryable": False}
             context = args.model_dump(exclude={"payload", "v"}, exclude_none=True)
-            origin = fam_open.parse(args.origin.uri)
-            label = origin["app"] if origin else args.origin.uri
             passages = [value.model_dump(exclude_none=True) for value in args.payload.passages]
-            report = _save(services, subject, f"Evidence · {label}", "", [], passages, context)
+            if base:
+                report = _append_incoming(services, subject, base, passages, context)
+            else:
+                origin = fam_open.parse(args.origin.uri)
+                label = origin["app"] if origin else args.origin.uri
+                report = _save(services, subject, f"Evidence · {label}", "", [], passages, context)
             reply = {
                 "status": "done",
                 "request_id": args.request_id,

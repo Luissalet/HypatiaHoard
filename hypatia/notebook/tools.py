@@ -381,7 +381,7 @@ NOTEBOOK_TOOLS: list[Tool] = [
     ),
     Tool(
         "study_import_passages",
-        "Add ordered evidence quotes to an existing subject notebook and return its confirmed reference.\n"
+        "Add evidence quotes to a subject notebook or an existing report and return its confirmed reference.\n"
         "Sinónimos: recibir citas del exterior, importar pasajes de familia, import evidence quotes.",
         evidence.EvidenceImportArgs, ann(False, False, True), evidence.import_passages,
     ),

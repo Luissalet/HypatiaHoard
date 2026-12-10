@@ -606,3 +606,31 @@ def test_evidence_passage_addresses_preserve_the_order_and_report_revision(clien
     assert refs == [{"uri": f"hoard://hypatia/citation/evidence%3Aprism-report%3Aquote%3A{n}", "revision": "report-r2"}
                     for n in (1, 2)]
     assert call_tool(svc, "study_evidence_get", {"id": "prism-report"})["passageRefs"] == refs
+
+
+def test_receive_an_evidence_delivery_into_an_existing_report(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    monkeypatch.setattr(evidence.worker, "submit_index", lambda *args: None)
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics", "updatedAt": "s1"})
+    origin = {"uri": "hoard://kafka/document/prism", "revision": "doc-r4"}
+    existing = {"source": {**origin, "locator": "page:8"}, "excerpt": "A fictitious beam divides.", "note": "Check angle."}
+    with svc.db.tx():
+        base = evidence._save(svc, svc.resolve_subject("sub1"), "A synthetic study", "An invented prism claim.",
+                              ["What is the angle?"], [existing])
+    card = evidence.add_review_card(svc, evidence.EvidenceReviewArgs(id=base["id"], index=0, answer="A fictitious angle."))
+    original = evidence.get(svc, base["id"])
+    second = {"source": {**origin, "locator": "page:9"}, "excerpt": "A fictitious ray reflects."}
+    envelope = {"v": 1, "request_id": "incoming-pages", "flow_id": "study-prism", "origin": origin,
+                "scope": {"sphere": "personal"}, "project": {"uri": "hoard://atlas/project/optics", "revision": "p1"},
+                "payload": {"notebook": original["reportRef"], "passages": [second]}}
+    response = client.post("/api/notebook/library/evidence/import", json=envelope)
+    receipt = response.json()
+    assert response.status_code == 200 and receipt["status"] == "done"
+    assert receipt["result"] == {"uri": "hoard://hypatia/subject/sub1", "revision": "s1"}
+    assert call_tool(svc, "study_import_passages", envelope) == receipt
+    updated = evidence.get(svc, receipt["details"]["report_id"])
+    assert updated["previous"]["id"] == base["id"] and receipt["outputs"][1] == updated["reportRef"]
+    assert updated["passages"] == [existing, second] and updated["incoming"]["origin"] == origin
+    assert updated["reviewCards"] == {"0": card["questionId"]} and evidence.get(svc, base["id"]) == original
