@@ -53,8 +53,9 @@ function ReferenceFields({ title, reference, onChange, labels }: {
   );
 }
 
-export function EvidenceHandoff({ report, english, onPassage }: {
+export function EvidenceHandoff({ report, english, onPassage, selection }: {
   report: EvidenceReport; english: boolean; onPassage: (position: number) => void;
+  selection?: { position: number };
 }) {
   const labels = english ? copy.en : copy.es;
   const [app, setApp] = useState<Destination>('darwin');
@@ -74,6 +75,12 @@ export function EvidenceHandoff({ report, english, onPassage }: {
   const ready = claim.trim() && (!showProject || (project.uri.trim() && project.revision.trim()))
     && (app === 'darwin' || (target.uri.trim() && target.revision.trim()));
   const earlier = [...ancestorReceipts, ...receipts].reverse().find((item) => item.app === app && item.destination)?.destination;
+
+  useEffect(() => {
+    if (!selection) return;
+    setExcluded(Array.from({ length: report.passages.length }, (_, index) => index + 1)
+      .filter((position) => position !== selection.position));
+  }, [selection, report.passages.length]);
 
   useEffect(() => {
     if (!opened || !ancestorId) return;

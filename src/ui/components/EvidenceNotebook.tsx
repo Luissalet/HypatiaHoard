@@ -88,7 +88,7 @@ const copy = {
     loading: 'Cargando evidencias…', failed: 'No se han podido cargar las evidencias.',
     saveError: 'No se ha podido guardar el informe.', retry: 'Reintentar', open: 'Ver pasaje',
     openError: 'No se ha podido abrir el pasaje.', source: 'Abrir como fuente', revision: 'Revisión',
-    openHandoff: 'Ir al envío', searchCitations: 'Buscar citas', citationHint: 'Página, fragmento, título o nota',
+    sendCitation: 'Enviar esta cita', openHandoff: 'Ir al envío', searchCitations: 'Buscar citas', citationHint: 'Página, fragmento, título o nota',
     citationNav: 'Navegar por las citas', previousCitation: 'Cita anterior', nextCitation: 'Cita siguiente',
     citationOf: 'de', citation: 'Cita', noCitationsFound: 'Ninguna cita coincide con la búsqueda.',
     citations: 'Pasajes citados', received: 'Recibido de', openOrigin: 'Abrir origen',
@@ -117,7 +117,7 @@ const copy = {
     loading: 'Loading evidence…', failed: 'Evidence could not be loaded.',
     saveError: 'The report could not be saved.', retry: 'Try again', open: 'Open passage',
     openError: 'The passage could not be opened.', source: 'Open as a source', revision: 'Revision',
-    openHandoff: 'Go to delivery', searchCitations: 'Find citations', citationHint: 'Page, excerpt, title or note',
+    sendCitation: 'Send this citation', openHandoff: 'Go to delivery', searchCitations: 'Find citations', citationHint: 'Page, excerpt, title or note',
     citationNav: 'Navigate citations', previousCitation: 'Previous citation', nextCitation: 'Next citation',
     citationOf: 'of', citation: 'Citation', noCitationsFound: 'No citations match the search.',
     citations: 'Cited passages', received: 'Received from', openOrigin: 'Open delivery origin',
@@ -377,10 +377,10 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
   );
 }
 
-function CitedPassage({ passage, labels, position, total, reportId, english, address, selected, onSelect }: {
+function CitedPassage({ passage, labels, position, total, reportId, english, address, selected, onSelect, onSend }: {
   passage: Passage; labels: typeof copy.es; position: number; total: number; reportId: string;
   english: boolean; address?: EvidenceRef; selected: boolean;
-  onSelect: (id: string, position: number) => void;
+  onSelect: (id: string, position: number) => void; onSend: () => void;
 }) {
   const origin = passage.reusedFrom;
   const [opening, setOpening] = useState(false);
@@ -415,6 +415,7 @@ function CitedPassage({ passage, labels, position, total, reportId, english, add
         )}
         {address && <ReportAddress uri={address.uri} labels={labels} copyLabel={labels.copyPassage} />}
         {selected && <ExportEvidence reportId={reportId} position={position} english={english} labels={labels} />}
+        {selected && <Button size="sm" variant="ghost" onClick={onSend}>{labels.sendCitation}</Button>}
         {origin && <Button size="sm" variant="ghost" onClick={() => onSelect(origin.reportId, origin.position)}>
           {labels.originalCitation}
         </Button>}
@@ -650,6 +651,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
   const listSearch = filters.toString();
   const [creating, setCreating] = useState(false);
   const [revisionBase, setRevisionBase] = useState<EvidenceReport>();
+  const [handoffSelection, setHandoffSelection] = useState<{ reportId: string; position: number }>();
   const [showHistory, setShowHistory] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<{ route: string; reports?: Summary[]; report?: EvidenceReport; failed?: boolean }>();
@@ -669,6 +671,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
     }
     setCreating(false);
     setRevisionBase(undefined);
+    if (id !== reportId) setHandoffSelection(undefined);
     const next = new URLSearchParams(params);
     if (id) next.set('report', id);
     else {
@@ -788,7 +791,8 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
                 {report.passages.map((passage, index) => (
                   <CitedPassage key={index} passage={passage} labels={labels} position={index + 1}
                     total={report.passages.length} reportId={report.id} english={english}
-                    address={report.passageRefs?.[index]} selected={selectedPassage === String(index + 1)} onSelect={select} />
+                    address={report.passageRefs?.[index]} selected={selectedPassage === String(index + 1)} onSelect={select}
+                    onSend={() => { setHandoffSelection({ reportId: report.id, position: index + 1 }); openEvidenceHandoff(); }} />
                 ))}
               </ol>
             </section>
@@ -796,6 +800,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
             <PublishEvidence key={`publish-${report.id}`} report={report} labels={labels} />
             <EvidenceRelated key={`related-${report.id}`} report={report} english={english} />
             <EvidenceHandoff key={report.id} report={report} english={english}
+              selection={handoffSelection?.reportId === report.id ? handoffSelection : undefined}
               onPassage={(position) => select(report.id, position)} />
           </article>}
         </>
