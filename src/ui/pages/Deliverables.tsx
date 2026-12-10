@@ -7,7 +7,8 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useFamilyArrival } from '@/ui/components/FamilyAddress';
 import { v4 as uuidv4 } from 'uuid';
 import { Button } from '@/ui/components';
 import { deliverableRepo, gradingConfigRepo } from '@/data/deliverableRepo';
@@ -389,6 +390,7 @@ function GradeCalculator({ config, deliverables, onConfigChange }: GradeCalculat
 // ─── Deliverable Row ──────────────────────────────────────────────────────────
 
 interface DeliverableRowProps {
+  arrived?: boolean;
   d: Deliverable;
   onStatusChange: (id: string, status: DeliverableStatus) => void;
   onGradeChange: (id: string, grade: number | undefined) => void;
@@ -399,12 +401,15 @@ interface DeliverableRowProps {
 
 function DeliverableRow({
   d,
+  arrived,
   onStatusChange,
   onGradeChange,
   onPointsChange,
   onEdit,
   onDelete,
 }: DeliverableRowProps) {
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const announcement = useFamilyArrival(target, d.name);
   const completed = isDeliverableCompleted(d.status);
   const dateColor = dueDateColor(d.dueDate, d.status);
   const dateLabel = dueDateLabel(d.dueDate, d.status);
@@ -477,12 +482,14 @@ function DeliverableRow({
   // ── Normal mode ─────────────────────────────────────────────────────────────
   return (
     <div
+      ref={arrived ? setTarget : undefined} tabIndex={arrived ? -1 : undefined}
       className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all group ${
         completed
           ? 'bg-ink-900/40 border border-ink-800/30'
           : 'bg-ink-850 border border-ink-700 hover:border-ink-600'
       }`}
     >
+      {arrived && <span className="sr-only" role="status">{announcement}</span>}
       {/* Status cycle button */}
       <button
         onClick={() => onStatusChange(d.id, nextStatus(d.status))}
@@ -732,9 +739,12 @@ import { db } from '@/data/db';
 export function DeliverablesPage() {
   const hoard = useHoardMode();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const requestedSubject = params.get('subject');
+  const requestedItem = params.get('item');
 
   const [subjects, setSubjects] = useState<Subject[]>([]);
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
+  const [selectedSubjectId, setSelectedSubjectId] = useState(requestedSubject ?? '');
   const [deliverables, setDeliverables] = useState<Deliverable[]>([]);
   const [config, setConfig] = useState<SubjectGradingConfig>({
     id: '',
@@ -751,10 +761,11 @@ export function DeliverablesPage() {
   useEffect(() => {
     subjectRepo.getAll().then((ss) => {
       setSubjects(ss);
-      if (ss.length > 0) setSelectedSubjectId(ss[0].id);
+      const target = ss.find((subject) => subject.id === requestedSubject) ?? ss[0];
+      if (target) setSelectedSubjectId(target.id);
       setLoading(false);
     });
-  }, []);
+  }, [requestedSubject]);
 
   // Load deliverables + config when subject changes
   const loadSubjectData = useCallback(async (subjectId: string) => {
@@ -1006,6 +1017,7 @@ export function DeliverablesPage() {
                   {activities.map((d) => (
                     <DeliverableRow
                       key={d.id}
+                      arrived={requestedItem === d.id}
                       d={d}
                       onStatusChange={handleStatusChange}
                       onGradeChange={handleGradeChange}
@@ -1038,6 +1050,7 @@ export function DeliverablesPage() {
                   {tests.map((d) => (
                     <DeliverableRow
                       key={d.id}
+                      arrived={requestedItem === d.id}
                       d={d}
                       onStatusChange={handleStatusChange}
                       onGradeChange={handleGradeChange}
@@ -1083,6 +1096,7 @@ export function DeliverablesPage() {
                   {examDeliverables.map((d) => (
                     <DeliverableRow
                       key={d.id}
+                      arrived={requestedItem === d.id}
                       d={d}
                       onStatusChange={handleStatusChange}
                       onGradeChange={handleGradeChange}

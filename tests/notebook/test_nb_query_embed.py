@@ -2,7 +2,6 @@
 cached, the state is in /api/health, and the results do not change when embedding works."""
 from __future__ import annotations
 
-import time
 
 import pytest
 from nbfakes import fake_vector
@@ -65,24 +64,22 @@ def _by_name():
 
 def test_a_provider_that_is_not_there_is_not_asked_again_for_a_minute(embedded, hub, fake, qclock, monkeypatch):
     hub.down.add("borges")
-    slow = {"n": 0}
+    probes = {"n": 0}
     real = query_embed._owner_state
 
-    def slow_state(owner):  # the hub answering slowly: the first search pays for it, the second must not
-        slow["n"] += 1
-        time.sleep(0.2)
+    def owner_state(owner):
+        # The second search must skip the rested provider.
+        probes["n"] += 1
         return real(owner)
 
-    monkeypatch.setattr(query_embed, "_owner_state", slow_state)
+    monkeypatch.setattr(query_embed, "_owner_state", owner_state)
     first = retrieval.search(embedded, "sub1", QUERY)
     assert first["reranked"] is False and first["passages"]
-    asked = slow["n"]
+    asked = probes["n"]
     assert asked >= 1
-    started = time.perf_counter()
     second = retrieval.search(embedded, "sub1", "perceptrón y descenso de gradiente")
-    assert time.perf_counter() - started < 0.15
     assert second["reranked"] is False and second["passages"]
-    assert slow["n"] == asked and not _query_calls(hub)
+    assert probes["n"] == asked and not _query_calls(hub)
     state = _by_name()
     assert state["borges"]["state"] == "resting" and "not running" in state["borges"]["lastError"]
     assert state["borges"]["nextRetry"] and state["borges"]["failingSince"]

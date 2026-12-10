@@ -12,17 +12,37 @@
  *   2. Colapsar saltos de línea dentro de $$...$$ (marked los rompería como párrafos)
  */
 
-import { marked } from 'marked';
+import { Marked } from 'marked';
 import markedKatex from 'marked-katex-extension';
 import 'katex/dist/katex.min.css';
 
-// Configura marked+KaTeX una sola vez al importar el módulo
-marked.use(
-  markedKatex({
-    throwOnError: false,
-    nonStandard: true, // permite $...$ además de $$...$$
-  })
-);
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function safeMarkdownUrl(href: string, image = false): boolean {
+  // Marked preserves entities in URLs. A browser decodes them as HTML before navigating.
+  if (/&(?:#|colon;|tab;|newline;)/i.test(href)) return false;
+  try {
+    const url = new URL(href, 'https://markdown.invalid');
+    if (url.protocol === 'http:' || url.protocol === 'https:') return true;
+    return !image && (url.protocol === 'mailto:' || url.protocol === 'hoard:');
+  } catch {
+    return false;
+  }
+}
+
+const markdown = new Marked(markedKatex({ throwOnError: false, nonStandard: true }), {
+  renderer: {
+    html: ({ text }) => escapeHtml(text),
+    link({ href, tokens }) {
+      return safeMarkdownUrl(href) ? false : this.parser.parseInline(tokens);
+    },
+    image({ href, text }) {
+      return safeMarkdownUrl(href, true) ? false : escapeHtml(text);
+    },
+  },
+});
 
 /**
  * Convierte delimitadores \(...\) y \[...\] a los equivalentes
@@ -59,8 +79,8 @@ export function renderMd(text: string): string {
   try {
     let processed = normalizeLatexDelimiters(text);
     processed = collapseDisplayMathNewlines(processed);
-    return marked.parse(processed, { async: false }) as string;
+    return markdown.parse(processed, { async: false });
   } catch {
-    return text;
+    return escapeHtml(text);
   }
 }

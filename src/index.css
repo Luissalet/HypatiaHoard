@@ -183,3 +183,8 @@
 [data-theme="dark"] button, [data-theme="dark"] input, [data-theme="dark"] select, [data-theme="dark"] textarea { border-radius: var(--hoard-radius); }
 [data-theme="dark"] .rounded-xl.border { border-radius: var(--hoard-radius-lg); }
 [data-theme="dark"] .bg-amber-500 .text-ink-900, [data-theme="dark"] .bg-amber-500.text-ink-900, [data-theme="dark"] .bg-amber-500.text-ink-950 { color: var(--hoard-accent-ink); }
+
+[data-hoard-arrived] {
+  outline: 2px solid #f59e0b;
+  outline-offset: -2px;
+}

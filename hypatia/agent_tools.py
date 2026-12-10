@@ -542,6 +542,23 @@ def run_math_statistics(_: Services, args: MathStatisticsArgs) -> dict:
     return descriptive_statistics(**args.model_dump())
 
 
+class StudyLocateArgs(BaseModel):
+    kind: Literal["source", "citation", "question", "subject", "topic", "concept", "exam", "session",
+                  "deliverable", "chat", "studio"]
+    id: str = Field(..., min_length=1, max_length=200)
+    chunk: int | None = Field(None, ge=1, le=2**53 - 1)
+
+
+def run_study_locate(services: Services, args: StudyLocateArgs) -> dict:
+    from .notebook import locate
+
+    found = locate.locate(services, args.kind, args.id, args.chunk)
+    passage = found.pop("passage", None)
+    if args.chunk is not None and not passage:
+        raise LookupError("Passage not found")
+    return {**found, "uri": locate.address(args.kind, args.id, passage)}
+
+
 # ---------- study tools ----------
 
 def run_subjects_list(services: Services, _: Empty) -> dict:
@@ -904,6 +921,10 @@ STUDY_TOOLS: list[Tool] = [
          "and explicit divergent/nonexistent/unevaluated status; not a step-by-step proof."
          " expand/factor use polynomials with rational coefficients; factor is over the rationals, not a root finder."
          + SYN + "calcular, desarrollar, expandir, factorizar, polinomios, resolver ecuación, derivar, integrar, integral definida, límite lateral, comprobar cuenta, matemáticas.", MathComputeArgs, ann(True), run_math_compute),
+    Tool("study_locate", "Find the family address for an existing study or notebook item.\nSinónimos: dirección, abrir."
+         "\nUse source and an optional chunk id for a passage, or citation with message:<id> or studio:<id>. "
+         "Returns an address and location metadata without sending the item's content to the family.",
+         StudyLocateArgs, ann(True), run_study_locate),
     Tool("subjects_list", "List the user's subjects with question counts, due today, exam date. Keywords: asignaturas, materias."
          "\nEvery subject of the exam-prep bank (same data as the Exam Coach PWA): questions, topics, due today, never seen, examDate."
          + SYN + "asignaturas, materias, qué estudio, listar asignaturas, mis asignaturas.", Empty, ann(True), run_subjects_list),

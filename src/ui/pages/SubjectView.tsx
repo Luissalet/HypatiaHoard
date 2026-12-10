@@ -1,3 +1,5 @@
+import { serverIdFor } from '@/data/hoardSync';
+import { CopyFamilyAddress, familyAddress, useFamilyArrival } from '@/ui/components/FamilyAddress';
 import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
 import { useEffect, useRef, useState, useCallback, lazy, Suspense } from 'react';
 import { changedFields } from '@/data/copilotCore';
@@ -301,6 +303,13 @@ export function SubjectView() {
   const initialTab = (searchParams.get('tab') as TabId | null) ?? 'topics';
   const autostart = searchParams.get('autostart') ?? '';
   const [tab, setTab] = useState<TabId>(initialTab);
+  const arrivedSubject = searchParams.has('arrived');
+  const arrivedItem = searchParams.get('arrivedItem');
+  const [arrivalTarget, setArrivalTarget] = useState<HTMLElement | null>(null);
+  const titleAtArrival = arrivedSubject
+    ? subjects.find((item) => item.id === subjectId)?.name
+    : topics.find((item) => item.id === arrivedItem && item.subjectId === subjectId)?.title;
+  const announcement = useFamilyArrival(arrivalTarget, titleAtArrival || '');
 
   const [filterTopic, setFilterTopic] = useState('');
   const [filterType, setFilterType] = useState('');
@@ -827,7 +836,9 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                 ←
               </button>
               <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: subject.color ?? '#f59e0b' }} />
-              <h1 className="font-display text-lg sm:text-xl text-ink-100 truncate">{subject.name}</h1>
+              <h1 ref={arrivedSubject ? setArrivalTarget : undefined} tabIndex={arrivedSubject ? -1 : undefined}
+                className="font-display text-lg sm:text-xl text-ink-100 truncate">{subject.name}</h1>
+              <span className="sr-only" role="status">{announcement}</span>
             </div>
             <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
               <CopyLinkButton subjectId={subjectId} tab={tab} />
@@ -884,6 +895,8 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                   return (
                     <div
                       key={t.id}
+                      ref={arrivedItem === t.id ? setArrivalTarget : undefined}
+                      tabIndex={arrivedItem === t.id ? -1 : undefined}
                       onDragOver={(e: React.DragEvent) => {
                         e.preventDefault();
                         e.stopPropagation();
@@ -1682,6 +1695,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
           <ExamsTab
             subjectId={subjectId}
             exams={subjectExams}
+            arrivedId={arrivedItem}
             questions={subjectQuestions}
             topics={subjectTopics}
             onCreate={createExam}
@@ -1709,6 +1723,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
           <KeyConceptsTab
             subjectId={subjectId!}
             concepts={keyConcepts}
+            arrivedId={arrivedItem}
             topics={subjectTopics}
             onCreate={async (data) => {
               await createKeyConcept({ subjectId: subjectId!, ...data });
@@ -1843,7 +1858,8 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                 );
               }}
             />
-            <div className="flex justify-end gap-2 pt-2 border-t border-ink-800">
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-ink-800">
+              {hoard && <CopyFamilyAddress uri={familyAddress('question', serverIdFor('question', previewQuestion.id))} />}
               <Button
                 size="sm"
                 variant="ghost"

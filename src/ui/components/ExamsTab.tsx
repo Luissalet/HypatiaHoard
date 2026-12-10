@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { changedFields } from '@/data/copilotCore';
 import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
 import { useNavigate } from 'react-router-dom';
@@ -14,6 +14,7 @@ import { generateExamsPDF, downloadBlob } from '@/utils/pdfExport';
 interface ExamsTabProps {
   subjectId: string;
   exams: Exam[];
+  arrivedId?: string | null;
   questions: Question[];
   topics: Topic[];
   onCreate: (data: Omit<Exam, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Exam>;
@@ -46,11 +47,19 @@ function questionBelongsToTopic(q: Question, topicId: string): boolean {
 
 // ── Main component ───────────────────────────────────────────────────────────
 
-export function ExamsTab({ subjectId, exams, questions, topics, onCreate, onUpdate, onDelete, onDuplicate }: ExamsTabProps) {
+export function ExamsTab({ subjectId, exams, arrivedId, questions, topics, onCreate, onUpdate, onDelete, onDuplicate }: ExamsTabProps) {
   const navigate = useNavigate();
   const [editModal, setEditModal] = useState(false);
   const [editingExam, setEditingExam] = useState<Exam | null>(null);
   const [previewExam, setPreviewExam] = useState<Exam | null>(null);
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!arrivedId || opened.current === arrivedId) return;
+    const found = exams.find((exam) => exam.id === arrivedId);
+    if (!found) return;
+    opened.current = arrivedId;
+    setPreviewExam(found);
+  }, [arrivedId, exams]);
 
   // ── Selection mode for export ──
   const [selectMode, setSelectMode] = useState(false);
@@ -241,7 +250,7 @@ export function ExamsTab({ subjectId, exams, questions, topics, onCreate, onUpda
                 className={`group cursor-pointer ${isSelected ? 'ring-1 ring-amber-500/50' : ''}`}
                 onClick={() => selectMode ? toggleSelect(exam.id) : setPreviewExam(exam)}
               >
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   {/* Checkbox in select mode */}
                   {selectMode && (
                     <div className="flex items-center pt-1 flex-shrink-0">
@@ -257,7 +266,7 @@ export function ExamsTab({ subjectId, exams, questions, topics, onCreate, onUpda
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
-                      <h4 className="font-medium text-ink-100">{exam.name}</h4>
+                      <h4 className="font-medium text-ink-100 break-words">{exam.name}</h4>
                       <span className="text-xs text-ink-500">
                         {resolvedQuestions.length} pregunta{resolvedQuestions.length !== 1 ? 's' : ''}
                       </span>
@@ -311,6 +320,7 @@ export function ExamsTab({ subjectId, exams, questions, topics, onCreate, onUpda
           open={!!previewExam}
           onClose={() => setPreviewExam(null)}
           title={previewExam.name}
+          arrivalTitle={arrivedId === previewExam.id ? previewExam.name : undefined}
           size="xl"
         >
           <ExamPreview

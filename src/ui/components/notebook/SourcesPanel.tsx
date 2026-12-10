@@ -12,6 +12,7 @@ import { listSources, uploadSource, rescanSources, deleteSource, reindexSource, 
 import { uploadMissingPdfs, type PdfUploadProgress } from '@/data/hoardSync';
 import { useNotebook } from './NotebookContext';
 import { FamilyRelated } from './FamilyRelated';
+import { CopyFamilyAddress, familyAddress, familyCopy, useFamilyArrival } from '@/ui/components/FamilyAddress';
 
 const ORIGIN_LABEL: Record<string, string> = {
   repo: 'Repositorio',
@@ -46,9 +47,10 @@ interface SourcesPanelProps {
   /** Opened from an address (Open by URI): the source to select and, with a chunk id, the passage to show. */
   focusSource?: string | null;
   focusChunk?: string | null;
+  initialPassage?: LocatedPassage;
 }
 
-export function SourcesPanel({ onSources, focusSource, focusChunk }: SourcesPanelProps) {
+export function SourcesPanel({ onSources, focusSource, focusChunk, initialPassage }: SourcesPanelProps) {
   const { subjectId, serverSubjectId, findLocalPdf, openPdf } = useNotebook();
   const [sources, setSources] = useState<NotebookSource[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +63,11 @@ export function SourcesPanel({ onSources, focusSource, focusChunk }: SourcesPane
   // Open by URI: the passage of the focused source (shown under it) and whether the focus was applied.
   const [passage, setPassage] = useState<{ sourceId: string; data: LocatedPassage } | null>(null);
   const focusApplied = useRef(false);
+  const [awaitingPassage, setAwaitingPassage] = useState(Boolean(focusChunk && !initialPassage));
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  const focusItem = selected === focusSource ? sources?.find((source) => source.id === selected) : null;
+  const announcement = useFamilyArrival(awaitingPassage ? null : target, focusItem?.title || focusItem?.filename || '');
+  const sourceExists = sources?.some((source) => source.id === focusSource);
 
   const refresh = useCallback(async () => {
     try {
@@ -102,27 +109,36 @@ export function SourcesPanel({ onSources, focusSource, focusChunk }: SourcesPane
     })();
   }, [refresh, syncStoredPdfs, subjectId]);
 
-  // Open by URI: select the source once the list has it, fetch its passage and bring it into view.
+  // Locations resolved by OpenItem already include the passage. Direct visits to the notebook can still fetch it.
   useEffect(() => {
-    if (!focusSource || focusApplied.current || !sources) return;
-    focusApplied.current = true;
-    if (!sources.some((s) => s.id === focusSource)) {
-      setInfo('Esa fuente ya no está en el cuaderno de esta asignatura.');
+    if (!focusSource || focusApplied.current || sourceExists === undefined) return;
+    if (!sourceExists) {
+      setInfo(familyCopy().missing);
       return;
     }
     setSelected(focusSource);
     const chunk = focusChunk && /^\d+$/.test(focusChunk) ? Number(focusChunk) : undefined;
-    if (chunk === undefined) return;
-    locateItem('source', focusSource, chunk)
-      .then((found) => { if (found.passage) setPassage({ sourceId: focusSource, data: found.passage }); })
-      .catch(() => { /* the source stays selected without its passage */ });
-  }, [focusSource, focusChunk, sources]);
-
-  useEffect(() => {
-    if (!selected || !focusSource || selected !== focusSource) return;
-    const target = document.getElementById(passage?.sourceId === selected ? `passage-${selected}` : `source-${selected}`);
-    target?.scrollIntoView?.({ block: 'center' });
-  }, [selected, passage, focusSource]);
+    if (!chunk || initialPassage?.chunk === chunk) {
+      focusApplied.current = true;
+      if (initialPassage?.chunk === chunk && initialPassage) setPassage({ sourceId: focusSource, data: initialPassage });
+      return;
+    }
+    const controller = new AbortController();
+    locateItem('source', focusSource, chunk, controller.signal)
+      .then((found) => {
+        if (controller.signal.aborted) return;
+        if (found.passage) setPassage({ sourceId: focusSource, data: found.passage });
+        else setInfo(familyCopy().missingPassage);
+      })
+      .catch(() => { if (!controller.signal.aborted) setInfo(familyCopy().failed); })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          focusApplied.current = true;
+          setAwaitingPassage(false);
+        }
+      });
+    return () => controller.abort();
+  }, [focusSource, focusChunk, initialPassage, sourceExists]);
 
   // Poll while something is still being indexed
   const pending = sources?.some((s) => s.status !== 'indexed' && s.status !== 'error') ?? false;
@@ -238,6 +254,7 @@ export function SourcesPanel({ onSources, focusSource, focusChunk }: SourcesPane
       {error && <p className="text-sm text-rose-400">{error}</p>}
 
       {/* List */}
+      <span className="sr-only" role="status">{announcement}</span>
       {sources === null && !error && <p className="text-sm text-ink-500">Cargando fuentes…</p>}
 
       {sources && sources.length === 0 && (
@@ -248,9 +265,10 @@ export function SourcesPanel({ onSources, focusSource, focusChunk }: SourcesPane
       )}
 
       {sources && sources.length > 0 && (
-        <ul className="flex flex-col divide-y divide-ink-800 border border-ink-700 rounded-xl bg-ink-800/50 overflow-hidden">
+        <ul className="min-w-0 flex flex-col divide-y divide-ink-800 border border-ink-700 rounded-xl bg-ink-800/50">
           {sources.map((s) => (
-            <li key={s.id} id={`source-${s.id}`} data-selected={selected === s.id ? 'true' : undefined}
+            <li key={s.id} id={`source-${s.id}`} tabIndex={-1}
+              ref={focusSource === s.id && selected === s.id && passage?.sourceId !== s.id ? setTarget : undefined} data-selected={selected === s.id ? 'true' : undefined}
               className={`px-4 py-3 ${selected === s.id ? 'bg-ink-800/80' : ''}`}>
               <div className="flex items-start gap-3">
                 <div className="w-9 h-9 flex-shrink-0 rounded-lg bg-ink-900 border border-ink-700 flex items-center justify-center text-[10px] font-mono uppercase text-ink-400">
@@ -263,7 +281,7 @@ export function SourcesPanel({ onSources, focusSource, focusChunk }: SourcesPane
                     className="block max-w-full text-left text-sm text-ink-100 truncate rounded hover:text-amber-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
                     title={`${s.filename} · ver lo relacionado en la familia`}
                     aria-expanded={selected === s.id}
-                    aria-controls={selected === s.id ? `related-${s.id}` : undefined}
+                    aria-controls={selected === s.id ? `source-detail-${s.id}` : undefined}
                     onClick={() => setSelected((current) => (current === s.id ? null : s.id))}
                   >
                     {s.title || s.filename}
@@ -296,7 +314,8 @@ export function SourcesPanel({ onSources, focusSource, focusChunk }: SourcesPane
                 </button>
               </div>
               {selected === s.id && passage?.sourceId === s.id && (
-                <figure id={`passage-${s.id}`} className="mt-3 sm:ml-12 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2">
+                <figure id={`passage-${s.id}`} tabIndex={-1}
+                  ref={focusSource === s.id ? setTarget : undefined} className="mt-3 sm:ml-12 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2">
                   <figcaption className="flex flex-wrap items-center gap-x-2 text-[11px] text-amber-300 mb-1">
                     <span>Pasaje{passage.data.page ? ` · pág. ${passage.data.page}` : ''}{passage.data.heading ? ` · ${passage.data.heading}` : ''}</span>
                     {passage.data.page && findLocalPdf(s.filename) ? (
@@ -306,15 +325,21 @@ export function SourcesPanel({ onSources, focusSource, focusChunk }: SourcesPane
                       </button>
                     ) : null}
                   </figcaption>
-                  <blockquote className="text-sm text-ink-100 whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
+                  <blockquote className="text-sm text-ink-100 whitespace-pre-wrap break-words max-h-64 overflow-y-auto" tabIndex={0}>
                     <mark className="bg-transparent text-inherit">{passage.data.text}</mark>
                   </blockquote>
                 </figure>
               )}
               {selected === s.id && (
-                <div className="mt-3 sm:pl-12">
-                  <FamilyRelated sourceId={s.id} title={s.title || s.filename.replace(/\.[^.]+$/, '')} />
-                </div>
+                <section id={`source-detail-${s.id}`} className="mt-3 grid gap-3 min-w-0">
+                  <div className="flex flex-wrap gap-3">
+                    {passage?.sourceId === s.id ? (
+                      <CopyFamilyAddress uri={`${familyAddress('document', s.id)}#ord:${passage.data.ord}/chunk:${passage.data.chunk}${passage.data.page ? `/page:${passage.data.page}` : ''}`} />
+                    ) : <CopyFamilyAddress uri={familyAddress('document', s.id)} />}
+                  </div>
+                  <FamilyRelated sourceId={s.id} title={s.title || s.filename.replace(/\.[^.]+$/, '')}
+                    isPrivate={s.status !== 'indexed'} />
+                </section>
               )}
             </li>
           ))}

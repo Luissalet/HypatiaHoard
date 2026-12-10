@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useId, useState } from 'react';
+import { familyLanguage, useFamilyArrival } from './FamilyAddress';
 
 // ─── Button ───────────────────────────────────────────────────────────────────
 
@@ -181,11 +182,21 @@ interface ModalProps {
   open: boolean;
   onClose: () => void;
   title?: string;
+  arrivalTitle?: string;
   children: React.ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
 }
 
-export function Modal({ open, onClose, title, children, size = 'md' }: ModalProps) {
+export function Modal({ open, onClose, title, arrivalTitle, children, size = 'md' }: ModalProps) {
+  const titleId = useId();
+  const [dialog, setDialog] = useState<HTMLDivElement | null>(null);
+  const announcement = useFamilyArrival(arrivalTitle ? dialog : null, arrivalTitle || '');
+  useEffect(() => {
+    if (!dialog || !arrivalTitle) return;
+    const previous = document.activeElement;
+    return () => { if (previous instanceof HTMLElement) previous.focus({ preventScroll: true }); };
+  }, [dialog, arrivalTitle]);
+
   if (!open) return null;
 
   const sizes = {
@@ -198,11 +209,35 @@ export function Modal({ open, onClose, title, children, size = 'md' }: ModalProp
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-ink-950/80 backdrop-blur-sm" onClick={onClose} />
-      <div className={`relative bg-ink-800 border border-ink-600 rounded-2xl shadow-2xl w-full ${sizes[size]} max-h-[90vh] flex flex-col animate-slide-up`}>
+      <div ref={arrivalTitle ? setDialog : undefined} role="dialog" aria-modal="true" tabIndex={-1}
+        aria-labelledby={title ? titleId : undefined}
+        onKeyDown={(event) => {
+          if (!arrivalTitle) return;
+          if (event.key === 'Escape') {
+            event.stopPropagation();
+            onClose();
+          }
+          if (event.key === 'Tab') {
+            const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+              'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex="0"]',
+            )).filter((el) => el.getClientRects().length > 0);
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog) && last) {
+              event.preventDefault();
+              last.focus();
+            } else if (!event.shiftKey && document.activeElement === last && first) {
+              event.preventDefault();
+              first.focus();
+            }
+          }
+        }}
+        className={`relative bg-ink-800 border border-ink-600 rounded-2xl shadow-2xl w-full ${sizes[size]} max-h-[90vh] flex flex-col animate-slide-up`}>
         {title && (
           <div className="flex items-center justify-between px-6 py-4 border-b border-ink-700">
-            <h2 className="font-display text-lg text-ink-100">{title}</h2>
+            <h2 id={titleId} className="font-display text-lg text-ink-100 break-words min-w-0">{title}</h2>
             <button
+              aria-label={familyLanguage() === 'en' ? 'Close' : 'Cerrar'}
               onClick={onClose}
               className="text-ink-400 hover:text-ink-200 transition-colors p-1 rounded-lg hover:bg-ink-700"
             >
@@ -212,6 +247,7 @@ export function Modal({ open, onClose, title, children, size = 'md' }: ModalProp
             </button>
           </div>
         )}
+        {arrivalTitle && <span className="sr-only" role="status">{announcement}</span>}
         <div className="overflow-y-auto flex-1 px-6 py-4">{children}</div>
       </div>
     </div>

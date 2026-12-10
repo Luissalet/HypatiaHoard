@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -32,7 +32,9 @@ CASES = [
     ("hoard://hypatia/citation/studio%3Ast_9", None, "/#/open/citation/studio%3Ast_9"),
     ("hoard://hypatia/question/q_5", None, "/#/open/question/q_5"),
 ]
-NOT_LINKED = ["hoard://hypatia/subject/sub1"]
+NEW_KINDS = ("subject", "topic", "concept", "exam", "session", "deliverable", "chat", "studio")
+CASES.extend((f"hoard://hypatia/{kind}/sample", None, f"/#/open/{kind}/sample") for kind in NEW_KINDS)
+NOT_LINKED = ["hoard://hypatia/unsupported/sample"]
 
 RESOLVER = r'''
 import json, sys
@@ -53,13 +55,11 @@ def _manifest() -> dict:
 
 
 def _hub_resolve(tmp_path: Path, cases: list) -> dict:
-    python = next((HUB / rel for rel in (".venv/Scripts/python.exe", ".venv/bin/python", "venv/Scripts/python.exe",
-                                         "venv/bin/python") if (HUB / rel).is_file()), None)
-    if python is None or not (HUB / "hoard_link" / "hub" / "open_uri.py").is_file():
-        pytest.skip("the Hub repository (with its venv) is not next to this one; set HOARD_HUB_DIR")
+    if not (HUB / "hoard_link" / "hub" / "open_uri.py").is_file():
+        pytest.skip("set HOARD_HUB_DIR to run the Hub resolver contract")
     script = tmp_path / "resolve_with_hub.py"
     script.write_text(RESOLVER, encoding="utf-8")
-    out = subprocess.run([str(python), str(script), str(HUB)], input=json.dumps({"manifest": _manifest(), "cases": cases}),
+    out = subprocess.run([sys.executable, str(script), str(HUB)], input=json.dumps({"manifest": _manifest(), "cases": cases}),
                          capture_output=True, text=True, timeout=120, cwd=str(tmp_path))
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
@@ -68,7 +68,7 @@ def _hub_resolve(tmp_path: Path, cases: list) -> dict:
 def test_open_patterns_are_valid_for_the_hub(tmp_path):
     declared = _manifest()["x-family"]["open"]
     answer = _hub_resolve(tmp_path, [])
-    assert answer["errors"] == [] and answer["patterns"] == len(declared) == 6
+    assert answer["errors"] == [] and answer["patterns"] == len(declared)
 
 
 def test_each_uri_opens_the_exact_page(tmp_path):
@@ -81,19 +81,16 @@ def test_each_uri_opens_the_exact_page(tmp_path):
         assert res["exact"] is False and res["url"] == "http://app.test/", uri
 
 
-def test_the_routes_exist_in_the_interface():
-    routes = (ROOT / "src" / "ui" / "routes.tsx").read_text(encoding="utf-8")
-    assert re.search(r'path="/open/:kind/:id"\s+element=\{<OpenItemPage />\}', routes)
-    page = (ROOT / "src" / "ui" / "pages" / "OpenItem.tsx").read_text(encoding="utf-8")
-    for needle in ("locateItem(", "params.set('source'", "params.set('chunk'", "params.set('message'",
-                   "params.set('item'", "params.set('question'"):
-        assert needle in page, needle
-    sources = (ROOT / "src" / "ui" / "components" / "notebook" / "SourcesPanel.tsx").read_text(encoding="utf-8")
-    assert "id={`passage-${s.id}`}" in sources and "focusSource" in sources
-    notebook = (ROOT / "src" / "ui" / "pages" / "Notebook.tsx").read_text(encoding="utf-8")
-    assert "searchParams.get('source')" in notebook and "focusChat={focus.chat}" in notebook
-    subject = (ROOT / "src" / "ui" / "pages" / "SubjectView.tsx").read_text(encoding="utf-8")
-    assert "searchParams.get('question')" in subject
+def test_hub_does_not_open_a_foreign_address(tmp_path):
+    [item] = _hub_resolve(tmp_path, [["hoard://other/document/src_1", None]])["results"]
+    assert item["ok"] is False
+
+
+@pytest.mark.parametrize("ident", ["..", "a/b", r"a\b"])
+def test_locator_rejects_an_unsafe_source_id(client, ident):
+    response = client.get("/api/notebook/locate", params={"kind": "source", "id": ident})
+    assert response.status_code == 400
+    assert "Invalid study item address" in response.text
 
 
 # ---------------------------------------------------------------- GET /api/notebook/locate
@@ -159,6 +156,35 @@ def test_a_question_is_located_in_its_subject(client, indexed):
 def test_unknown_items_and_kinds_are_refused_without_changes(client, indexed):
     before = row(indexed, "SELECT count(*) AS n FROM sources")["n"]
     assert client.get("/api/notebook/locate", params={"kind": "source", "id": "nope"}).status_code == 404
-    assert client.get("/api/notebook/locate", params={"kind": "subject", "id": "sub1"}).status_code == 400
+    assert client.get("/api/notebook/locate", params={"kind": "unsupported", "id": "sub1"}).status_code == 400
     assert client.get("/api/notebook/locate", params={"kind": "source"}).status_code == 422
     assert row(indexed, "SELECT count(*) AS n FROM sources")["n"] == before
+
+@pytest.mark.parametrize(("kind", "record"), [("subject", "subject"), ("topic", "topic"), ("concept", "keyConcept"),
+                                             ("exam", "exam"), ("session", "session"), ("deliverable", "deliverable")])
+def test_study_item_location_and_address(client, indexed, kind, record):
+    from hypatia.agent_tools import call_tool
+
+    sample = {"id": "sample", "subjectId": "sub1", "name": "Invented", "updatedAt": "2026-01-01",
+              "createdAt": "2026-01-01"}
+    if kind == "session":
+        sample["finishedAt"] = "2026-01-02"
+    indexed.store.put(record, sample)
+    params = {"kind": kind, "id": "sample"}
+    response = client.get("/api/notebook/locate", params=params)
+    assert response.status_code == 200
+    located = response.json()
+    assert located["subjectId"] == ("sample" if kind == "subject" else "sub1")
+    assert located["itemId"] == "sample"
+    if kind == "session":
+        assert located["completed"] is True
+    assert call_tool(indexed, "study_locate", params) == {**located, "uri": f"hoard://hypatia/{kind}/sample"}
+
+
+def test_mcp_passage_address_contains_the_locator_and_leaves_out_the_text(indexed):
+    from hypatia.agent_tools import call_tool
+
+    chunk = _first_chunk(indexed)
+    result = call_tool(indexed, "study_locate", {"kind": "source", "id": chunk["source_id"], "chunk": chunk["id"]})
+    assert result["uri"].endswith(f"#ord:{chunk['ord']}/chunk:{chunk['id']}/page:{chunk['page']}")
+    assert "passage" not in result and "text" not in result

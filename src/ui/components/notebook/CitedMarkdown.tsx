@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { renderMd } from '@/utils/renderMd';
 import type { Citation } from '@/data/hoardClient';
 import { useNotebook } from './NotebookContext';
-import { enhanceFamilyLinks } from './familyLinks';
+import { useFamilyLinks } from './familyLinks';
 
 /**
  * Typography for generated markdown (the app has no prose plugin). Colours are
@@ -45,7 +45,7 @@ function decorate(container: HTMLElement, known: Set<number>): void {
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
       const parent = node.parentElement;
-      if (!parent || parent.closest('code, pre, .katex, .hy-cite')) return NodeFilter.FILTER_REJECT;
+      if (!parent || parent.closest('a, code, pre, .katex, .hy-cite')) return NodeFilter.FILTER_REJECT;
       MARKER.lastIndex = 0;
       return MARKER.test(node.nodeValue ?? '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
     },
@@ -95,8 +95,8 @@ export function CitedMarkdown({ content, citations = [], className = '' }: Cited
   useEffect(() => {
     if (!ref.current) return;
     decorate(ref.current, new Set(byN.keys()));
-    enhanceFamilyLinks(ref.current);
   }, [html, byN]);
+  useFamilyLinks(ref, html);
 
   const onClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-cite]');

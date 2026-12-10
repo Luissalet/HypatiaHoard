@@ -1,18 +1,12 @@
-/**
- * FamilyRelated.tsx
- *
- * «Relacionado en la familia» for one notebook source: the shared <hoard-related> element, served by the local
- * server (/api/family/related.js). The page sends only the source's memory URI and title; the server builds the
- * question from the indexed source and fixes the scope (personal sphere), so nothing of the text leaves the page.
- */
-
 import { useEffect } from 'react';
 import type { DetailedHTMLProps, HTMLAttributes } from 'react';
+import { familyAddress, familyLanguage } from '@/ui/components/FamilyAddress';
 
 type HoardRelatedProps = DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & {
   uri?: string;
   limit?: string;
   'item-title'?: string;
+  'data-private'?: string;
 };
 
 declare global {
@@ -33,12 +27,8 @@ export function loadRelatedElement(): Promise<unknown> {
   return loading;
 }
 
-/** The memory URI of a notebook source (the importer's form). */
-export function sourceUri(sourceId: string): string {
-  return `hoard://hypatia/document/${encodeURIComponent(sourceId)}`;
-}
-
-export function FamilyRelated({ sourceId, title }: { sourceId: string; title: string }) {
+export function FamilyRelated({ sourceId, title, isPrivate }: { sourceId: string; title: string; isPrivate: boolean }) {
   useEffect(() => { void loadRelatedElement(); }, []);
-  return <hoard-related id={`related-${sourceId}`} uri={sourceUri(sourceId)} item-title={title} lang="es" limit="6" />;
+  return <hoard-related id={`related-${sourceId}`} uri={familyAddress('document', sourceId)} item-title={title}
+    data-private={isPrivate ? '' : undefined} lang={familyLanguage()} limit="6" />;
 }

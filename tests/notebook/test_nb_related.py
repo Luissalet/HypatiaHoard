@@ -1,7 +1,4 @@
-"""«Relacionado en la familia» for a notebook source: the question is built from the indexed source (title and the
-start of its text, never the page's text), the scope is the personal sphere without a project plus the subject's own
-project in that sphere (merged), and Hypatia and every other scope are left out. A source that is not indexed yet is
-declined without asking. The memory is a fake recall (no hub)."""
+"""Family relations use only saved source metadata and retain the scope of each answer."""
 
 from __future__ import annotations
 
@@ -60,17 +57,14 @@ def _source(svc):
 def test_question_comes_from_the_indexed_source(rel_client, indexed, memory):
     src = _source(indexed)
     uri = family_related.source_uri(src["id"])
+    with indexed.db.tx() as conn:
+        conn.execute("UPDATE chunks SET text='PRIVATE_CHAPTER_MARKER' WHERE source_id=?", (src["id"],))
     r = rel_client.get("/api/family/related", params={"uri": uri, "title": "Ignored page title",
                                                       "text": "PAGESECRETWORD " * 50, "scope": "work"})
     assert r.status_code == 200 and r.json()["ok"] is True
     assert len(memory) == 2                                  # the personal sphere, then the subject's project
-    call = memory[0]
     title = src["title"] or src["filename"].rsplit(".", 1)[0]
-    assert call["query"].startswith(title[:40])
-    assert "pagesecretword" not in call["query"].lower() and "ignored" not in call["query"].lower()
-    assert len(call["query"]) <= fam_related.MAX_QUERY_CHARS
-    asked = family_related.question_for(indexed, uri)
-    assert asked["uri"] == uri and asked["text"] and len(asked["text"]) <= family_related.TEXT_CHARS
+    assert [call["query"] for call in memory] == [title, title]
 
 
 def test_scope_is_personal_without_project_and_hypatia_is_left_out(rel_client, indexed, memory):
@@ -112,11 +106,28 @@ def test_a_source_that_is_not_indexed_is_declined_without_asking(rel_client, ind
     assert memory == []
 
 
-def test_unknown_source_uses_the_page_title_only(rel_client, memory):
-    rel_client.get("/api/family/related", params={"uri": "hoard://hypatia/document/nope", "title": "Apuntes inventados",
-                                                  "text": "PAGESECRETWORD"})
-    [call] = memory
-    assert call["query"] == "Apuntes inventados"
+@pytest.mark.parametrize("uri", ["hoard://hypatia/document/nope", "hoard://other/document/example", "",
+                                 "hoard://hypatia/document/%2F", "hoard://hypatia/document/%00"])
+def test_unknown_source_cannot_route_browser_supplied_text(rel_client, memory, uri):
+    response = rel_client.get("/api/family/related", params={"uri": uri, "title": "Invented private notes",
+                                                            "text": "PRIVATE_CHAPTER_MARKER"})
+    assert response.json()["reason"] == "declined"
+    assert memory == []
+
+
+def test_a_title_without_distinctive_terms_does_not_query_memory(rel_client, indexed, memory):
+    src = _source(indexed)
+    with indexed.db.tx() as conn:
+        conn.execute("UPDATE sources SET title='Introduction' WHERE id=?", (src["id"],))
+    body = rel_client.get("/api/family/related", params={"uri": family_related.source_uri(src["id"])}).json()
+    assert body["ok"] and body["reason"] == "no_query" and memory == []
+
+
+def test_partial_memory_failure_is_visible_when_the_other_scope_is_empty():
+    empty = {"ok": True, "items": []}
+    stopped = {"ok": False, "items": [], "reason": "memory_unavailable"}
+    assert family_related.merge(empty, stopped, 6) is stopped
+    assert family_related.merge(stopped, empty, 6) is stopped
 
 
 def test_script_and_open_routes_are_the_shared_ones(rel_client):
@@ -139,3 +150,17 @@ def test_family_links_routes_are_mounted_by_the_app(client, monkeypatch):
     assert client.get("/api/family/open", params={"uri": "nope"}).json() == {"ok": False, "reason": "bad_uri"}
     ok = client.get("/api/family/open", params={"uri": "hoard://links/link/1", "locator": "p:2"}).json()
     assert ok["ok"] is True and ok["locator"] == "p:2"
+
+@pytest.mark.parametrize("url", ["https://example.invalid/item", "http://127.example.invalid/item",
+                                 "//example.invalid/item", "file:///item"])
+def test_open_route_rejects_non_local_destinations(rel_client, monkeypatch, url):
+    monkeypatch.setattr(fam_related, "open_target", lambda *args: {"ok": True, "url": url, "exact": True})
+    response = rel_client.get("/api/family/related/open", params={"uri": "hoard://links/link/demo"})
+    assert response.json() == {"ok": False, "reason": "unavailable"}
+
+
+def test_open_route_preserves_same_host_destinations(rel_client, monkeypatch):
+    url = f"{rel_client.base_url}/exact"
+    monkeypatch.setattr(fam_related, "open_target", lambda *args: {"ok": True, "url": url, "exact": True})
+    response = rel_client.get("/api/family/related/open", params={"uri": "hoard://links/link/demo"})
+    assert response.json() == {"ok": True, "url": url, "exact": True}

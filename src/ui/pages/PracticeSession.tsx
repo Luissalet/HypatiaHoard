@@ -1,3 +1,4 @@
+import { familyCopy, useFamilyArrival } from '@/ui/components/FamilyAddress';
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { db } from '@/data/db';
@@ -16,6 +17,9 @@ export function PracticeSessionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const arrived = searchParams.has('arrived');
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  const announcement = useFamilyArrival(target, familyCopy().session);
 
   // D1: Exam mode
   const isExamMode = searchParams.get('examMode') === 'true';
@@ -336,7 +340,9 @@ export function PracticeSessionPage() {
   return (
     <div className="min-h-screen bg-ink-950 text-ink-100 flex flex-col">
       {/* Progress header */}
-      <header className="border-b border-ink-800 bg-ink-900/50 sticky top-0 z-10">
+      <header ref={arrived ? setTarget : undefined} tabIndex={arrived ? -1 : undefined}
+        className="border-b border-ink-800 bg-ink-900/50 sticky top-0 z-10">
+        {arrived && <span className="sr-only" role="status">{announcement}</span>}
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-3">
           <div className="flex items-center justify-between mb-2">
             <button

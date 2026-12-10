@@ -7,6 +7,7 @@
  * packs JSON compatibles con ChatGPT y compartibles en GitHub.
  */
 
+import { useFamilyArrival } from '@/ui/components/FamilyAddress';
 import React, { useState, useMemo } from 'react';
 import { changedFields } from '@/data/copilotCore';
 import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
@@ -54,6 +55,7 @@ const CATEGORIES: KeyConceptCategory[] = ['formula', 'definition', 'remark'];
 interface KeyConceptsTabProps {
   subjectId: string;
   concepts: KeyConcept[];
+  arrivedId?: string | null;
   topics: Topic[];
   onCreate: (data: {
     category: KeyConceptCategory;
@@ -73,6 +75,7 @@ interface KeyConceptsTabProps {
 export function KeyConceptsTab({
   subjectId,
   concepts,
+  arrivedId,
   topics,
   onCreate,
   onUpdate,
@@ -254,6 +257,7 @@ export function KeyConceptsTab({
                 <ConceptCard
                   key={concept.id}
                   concept={concept}
+                  arrived={concept.id === arrivedId}
                   topics={topics}
                   onEdit={() => openEdit(concept)}
                   onDelete={() => handleDelete(concept.id)}
@@ -327,28 +331,33 @@ export function KeyConceptsTab({
 
 function ConceptCard({
   concept,
+  arrived,
   topics,
   onEdit,
   onDelete,
 }: {
   concept: KeyConcept;
+  arrived: boolean;
   topics: Topic[];
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const announcement = useFamilyArrival(target, concept.title);
   const cfg = CATEGORY_CONFIG[concept.category];
   const topic = concept.topicId
     ? topics.find((t) => t.id === concept.topicId)
     : undefined;
 
   return (
-    <div
+    <div ref={arrived ? setTarget : undefined} tabIndex={arrived ? -1 : undefined}
       className={`bg-ink-800 rounded-lg border border-ink-700 border-l-4 ${cfg.color} p-4 hover:border-ink-600 transition-colors`}
     >
+      {arrived && <span className="sr-only" role="status">{announcement}</span>}
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0 space-y-2">
           <div className="flex items-center gap-2 flex-wrap">
-            <h4 className="font-semibold text-ink-100 text-sm">{concept.title}</h4>
+            <h4 className="font-semibold text-ink-100 text-sm break-words">{concept.title}</h4>
             {topic && (
               <span className="text-[10px] bg-ink-700 text-ink-400 px-1.5 py-0.5 rounded">
                 {topic.title}

@@ -11,7 +11,15 @@
       {"uri": "hoard://hypatia/document/{id}", "path": "/#/open/source/{id}"},
       {"uri": "hoard://hypatia/source/{id}", "path": "/#/open/source/{id}"},
       {"uri": "hoard://hypatia/citation/{ref}", "path": "/#/open/citation/{ref}"},
-      {"uri": "hoard://hypatia/question/{id}", "path": "/#/open/question/{id}"}
+      {"uri": "hoard://hypatia/question/{id}", "path": "/#/open/question/{id}"},
+      {"uri": "hoard://hypatia/subject/{id}", "path": "/#/open/subject/{id}"},
+      {"uri": "hoard://hypatia/topic/{id}", "path": "/#/open/topic/{id}"},
+      {"uri": "hoard://hypatia/concept/{id}", "path": "/#/open/concept/{id}"},
+      {"uri": "hoard://hypatia/exam/{id}", "path": "/#/open/exam/{id}"},
+      {"uri": "hoard://hypatia/session/{id}", "path": "/#/open/session/{id}"},
+      {"uri": "hoard://hypatia/deliverable/{id}", "path": "/#/open/deliverable/{id}"},
+      {"uri": "hoard://hypatia/chat/{id}", "path": "/#/open/chat/{id}"},
+      {"uri": "hoard://hypatia/studio/{id}", "path": "/#/open/studio/{id}"}
     ],
     "isolated_instance": {
       "data_env": "HYPATIA_DATA_DIR",

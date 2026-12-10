@@ -8,12 +8,12 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Tabs, EmptyState, Button } from '@/ui/components';
 import { subjectRepo, topicRepo } from '@/data/repos';
 import { listStoredPdfs } from '@/data/pdfStorage';
 import { useHoardDetection, isHoardMode } from '@/data/hoardMode';
-import { getCapabilities, NO_CAPABILITIES, type Citation, type HoardCapabilities, type NotebookSource } from '@/data/hoardClient';
+import { getCapabilities, NO_CAPABILITIES, type Citation, type HoardCapabilities, type LocatedPassage, type NotebookSource } from '@/data/hoardClient';
 import { serverIdFor } from '@/data/hoardSync';
 import { basename } from '@/data/hoardSyncCore';
 import type { Subject, Topic } from '@/domain/models';
@@ -31,6 +31,7 @@ const TAB_IDS: TabId[] = ['sources', 'chat', 'studio', 'lessons', 'tutor'];
 export function NotebookPage() {
   const { subjectId = '' } = useParams<{ subjectId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const detection = useHoardDetection();
 
@@ -40,6 +41,7 @@ export function NotebookPage() {
   const [focus] = useState(() => ({
     source: searchParams.get('source'),
     chunk: searchParams.get('chunk'),
+    passage: (location.state as { passage?: LocatedPassage } | null)?.passage,
     chat: searchParams.get('chat'),
     message: searchParams.get('message'),
     item: searchParams.get('item'),
@@ -179,10 +181,11 @@ export function NotebookPage() {
           </div>
         </header>
 
-        <main className="flex-1 flex flex-col max-w-5xl mx-auto w-full px-4 sm:px-6 py-4 sm:py-6 gap-4">
+        <main className="flex-1 min-w-0 flex flex-col max-w-5xl mx-auto w-full px-4 sm:px-6 pt-4 sm:pt-6 pb-[72px] gap-4">
           {/* Sources stays mounted so its indexing poll and counter keep working */}
           <div className={tab === 'sources' ? '' : 'hidden'}>
-            <SourcesPanel onSources={setSources} focusSource={focus.source} focusChunk={focus.chunk} />
+            <SourcesPanel onSources={setSources} focusSource={tab === 'sources' ? focus.source : null}
+              focusChunk={focus.chunk} initialPassage={focus.passage} />
           </div>
           {tab === 'chat' && <ChatPanel key="chat" mode="sources" focusChat={focus.chat} focusMessage={focus.message} />}
           {tab === 'studio' && <StudioPanel focusItem={focus.item} />}

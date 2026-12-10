@@ -1,5 +1,6 @@
+import { familyCopy, useFamilyArrival } from '@/ui/components/FamilyAddress';
 import { useEffect, useState, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { sessionRepo, questionRepo } from '@/data/repos';
 import { db } from '@/data/db';
 import { Button, TypeBadge, Badge, Modal } from '@/ui/components';
@@ -9,6 +10,10 @@ import { renderMd } from '@/utils/renderMd';
 
 export function ResultsPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
+  const [params] = useSearchParams();
+  const arrived = params.has('arrived');
+  const [target, setTarget] = useState<HTMLHeadingElement | null>(null);
+  const announcement = useFamilyArrival(target, familyCopy().session);
   const navigate = useNavigate();
 
   const [session, setSession] = useState<PracticeSession | null>(null);
@@ -125,7 +130,9 @@ export function ResultsPage() {
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {/* Summary */}
         <div className="mb-8">
-          <h1 className="font-display text-2xl text-ink-100 mb-6">Resultados</h1>
+          <h1 ref={arrived ? setTarget : undefined} tabIndex={arrived ? -1 : undefined}
+            className="font-display text-2xl text-ink-100 mb-6">Resultados</h1>
+          {arrived && <span className="sr-only" role="status">{announcement}</span>}
           <div className="grid grid-cols-4 gap-4 mb-6">
             <div className="bg-ink-800 border border-ink-700 rounded-xl p-4 text-center">
               <p className="text-3xl font-display text-ink-100">{total}</p>

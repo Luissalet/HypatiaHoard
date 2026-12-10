@@ -1,41 +1,21 @@
-"""«Related across the family» for the notebook source selected in the Sources panel.
+"""Family relations for a selected notebook source.
 
-The shared package (``hoard_link.fam_related``) asks the central memory and serves the ``<hoard-related>`` element.
-Hypatia adds two rules on top of :func:`fam_related.install_fastapi`:
-
-* **The question is built here, from the stored source**: its title (or file name) and the beginning of its indexed
-  text (the first :data:`TEXT_CHUNKS` chunks, at most :data:`TEXT_CHARS` characters, read locally). Only the title
-  and a few distinctive words of that text reach the memory (the shared rule); the page sends no text at all and a
-  ``text`` parameter is ignored for a known source.
-* **The scope is imposed**: the personal sphere, without a project. A subject's sources live in the memory under the
-  project ``hypatia:<subject>``, which only Hypatia uses; the other apps' items live in the personal sphere without a
-  project, so that is where related things are asked for (scopes are never mixed: an item of another project or
-  sphere never comes back). Hypatia itself is left out.
-* **The subject's project as well**: when the memory keeps the source in its subject's project (the importer's rule,
-  ``hypatia:<subject>`` in the personal sphere), a second question goes to that project alone, and both answers are
-  merged (:func:`merge`): one entry per document, the project's first. Both questions stay in the personal sphere,
-  so two spheres are never mixed, and each answer keeps only the items of its own scope.
-* **Declined on purpose**: a source that is not indexed yet (pending, or its indexing failed) is not final, so the
-  route answers :data:`fam_related.DECLINE` (``reason: "declined"``) without asking the memory.
-
-``GET /api/family/related/open`` and ``GET /api/family/related.js`` are the shared ones. :func:`install` also mounts the
-family links (``hoard_link.fam_open``: ``GET``/``POST /api/family/open``, ``GET /api/family/open/describe`` and
-``GET /api/family/uri-links.js``), which turn the ``hoard://`` addresses written in notebook answers and notes into
-links «app · title»."""
+The related query is built from the saved title or filename. Source text,
+browser-supplied terms and browser-supplied scopes are never forwarded.
+"""
 
 from __future__ import annotations
 
 import asyncio
+from ipaddress import ip_address
 from typing import Any, Optional
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlsplit
 
 from .hoard_link import fam_open, fam_related
 
 APP = "hypatia"
 SCOPE = {"sphere": "personal"}
 URI_PREFIX = "hoard://hypatia/document/"     # the memory's URI of a notebook source (its importer's form)
-TEXT_CHUNKS = 3
-TEXT_CHARS = 2400
 TITLE_CHARS = 120
 PROJECT_PREFIX = APP + ":"                    # the memory's project of a subject's library (the importer's rule)
 
@@ -49,7 +29,7 @@ def source_id_of(uri: Any) -> Optional[str]:
     if not text.startswith(URI_PREFIX):
         return None
     ident = unquote(text[len(URI_PREFIX):]).strip()
-    return ident or None
+    return ident if 0 < len(ident) <= 200 and not any(c in ident for c in "/\\?#\x00") else None
 
 
 def project_scope(subject_id: Any) -> Optional[dict[str, str]]:
@@ -62,38 +42,31 @@ def _clip(value: Any, limit: int) -> str:
     return " ".join(str(value or "").split())[:limit].rstrip()
 
 
-def question_for(services: Any, uri: Any, page_title: Any = None) -> dict[str, Any]:
-    """``{"uri", "title", "text", "subject", "status"}`` for a source: its title, the start of its indexed text, its
-    subject (whose project is also asked) and its indexing status (``None`` for an unknown source)."""
+def question_for(services: Any, uri: Any) -> Optional[dict[str, Any]]:
+    """Read only the metadata required to look up a saved source."""
     ident = source_id_of(uri)
-    source = None
-    chunks: list[dict[str, Any]] = []
-    if ident and services is not None:
-        try:
-            from .notebook.schema import row, rows
-            source = row(services, "SELECT id, subject_id, title, filename, status FROM sources WHERE id=?", (ident,))
-            if source:
-                chunks = rows(services, "SELECT text FROM chunks WHERE source_id=? ORDER BY ord, id LIMIT ?",
-                              (ident, TEXT_CHUNKS))
-        except Exception:  # noqa: BLE001 - no notebook (optional dependencies missing): ask with the page's title
-            source = None
+    if not ident or services is None:
+        return None
+    from .notebook.schema import row
+
+    source = row(services, "SELECT id, subject_id, title, filename, status FROM sources WHERE id=?", (ident,))
     if not source:
-        return {"uri": None, "title": _clip(page_title, TITLE_CHARS) or None, "text": None, "subject": None,
-                "status": None}
-    title = source.get("title") or str(source.get("filename") or "").rsplit(".", 1)[0]
-    text = _clip(" ".join(str(c.get("text") or "") for c in chunks), TEXT_CHARS)
-    return {"uri": source_uri(source["id"]), "title": _clip(title, TITLE_CHARS) or None, "text": text or None,
-            "subject": source.get("subject_id") or None, "status": source.get("status") or None}
+        return None
+    title = source["title"] or str(source["filename"] or "").rsplit(".", 1)[0]
+    return {"uri": source_uri(source["id"]), "title": _clip(title, TITLE_CHARS),
+            "subject": source["subject_id"], "status": source["status"]}
 
 
 def merge(general: dict[str, Any], project: Optional[dict[str, Any]], limit: int) -> dict[str, Any]:
     """One answer from the personal-sphere answer and the subject project's one: the project's items first, one entry
     per document, at most :func:`fam_related.per_app_cap` per app and ``limit`` in all, grouped by app (apps in the
-    order of their first item). A failed side is ignored; both failed gives the general answer as it was."""
-    if not isinstance(project, dict) or not project.get("ok"):
+    order of their first item). If nothing is found and a scope failed, report the failure."""
+    if project is None:
         return general
+    if not project.get("ok"):
+        return general if general.get("items") or not general.get("ok") else project
     if not general.get("ok"):
-        return project
+        return project if project.get("items") else general
     cap = fam_related.per_app_cap(limit)
     taken: dict[str, int] = {}
     seen: set[str] = set()
@@ -128,6 +101,21 @@ def merge(general: dict[str, Any], project: Optional[dict[str, Any]], limit: int
             "project": True}
 
 
+def _local_url(value: Any, host: str | None) -> str:
+    if not isinstance(value, str) or any(c in value for c in "\\\r\n\t"):
+        return ""
+    try:
+        parts = urlsplit(value)
+        target = parts.hostname
+        if parts.scheme not in ("http", "https") or not target or parts.username is not None:
+            return ""
+        if target == "localhost" or target == host or ip_address(target).is_loopback:
+            return value
+    except ValueError:
+        pass
+    return ""
+
+
 def install(app: Any) -> dict[str, Any]:
     """The shared routes (open, element) plus Hypatia's own ``GET /api/family/related`` in front of the shared one."""
     from starlette.responses import JSONResponse
@@ -142,28 +130,43 @@ def install(app: Any) -> dict[str, Any]:
         except ValueError:
             limit = fam_related.DEFAULT_LIMIT
         services = getattr(request.app.state, "services", None)
-        asked = await asyncio.to_thread(question_for, services, q.get("uri"), q.get("title"))
-        if asked["uri"] and asked["status"] != "indexed":
-            # Not final yet (pending, or its indexing failed): refused on purpose, the memory is not asked.
-            return JSONResponse(fam_related.declined("not_indexed"), headers={"Cache-Control": "no-store"})
+        headers = {"Cache-Control": "no-store"}
+        asked = await asyncio.to_thread(question_for, services, q.get("uri"))
+        if asked is None or asked["status"] != "indexed":
+            return JSONResponse(fam_related.declined("not_indexed" if asked else "unknown_source"), headers=headers)
+        if len(fam_related.distinctive_terms(asked["title"], max_terms=2)) < 2:
+            return JSONResponse({"ok": True, "items": [], "apps": [], "terms": [], "took_ms": 0,
+                                 "reason": "no_query"}, headers=headers)
 
         def ask(scope: dict[str, Any]) -> dict[str, Any]:
-            return fam_related.related(uri=asked["uri"], title=asked["title"], text=asked["text"], scope=scope,
+            return fam_related.related(uri=asked["uri"], title=asked["title"], scope=scope,
                                        exclude_app=APP, limit=limit)
 
-        extra = project_scope(asked["subject"]) if asked["uri"] else None
+        extra = project_scope(asked["subject"])
         if extra is None:
             body = await asyncio.to_thread(ask, SCOPE)
         else:
             general, project = await asyncio.gather(asyncio.to_thread(ask, SCOPE), asyncio.to_thread(ask, extra))
             body = merge(general, project, max(1, min(limit, fam_related.MAX_LIMIT)))
+        # The shared element can use the app URL as a fallback and displays its icon.
+        host = request.url.hostname
+        apps = [{**item, "url": _local_url(item.get("url"), host), "icon": _local_url(item.get("icon"), host)}
+                for item in body.get("apps", [])]
+        return JSONResponse({**body, "apps": apps}, headers=headers)
+
+    async def open_route(request: Any) -> Any:
+        q = request.query_params
+        body = await asyncio.to_thread(fam_related.open_target, q.get("uri"), q.get("locator") or None)
+        if body.get("ok") and not _local_url(body.get("url"), request.url.hostname):
+            body = {"ok": False, "reason": "unavailable"}
         return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
     routes = app.router.routes
     before = len(routes)
     app.add_route(fam_related.RELATED_PATH, related_route, methods=["GET"], include_in_schema=False)
+    app.add_route(fam_related.RELATED_PATH + "/open", open_route, methods=["GET"], include_in_schema=False)
     ours = routes[before:]
     del routes[before:]
     routes[0:0] = ours                  # ahead of the shared route of the same path and of the SPA catch-all
-    return {**installed, "question": "source title and start", "scope": SCOPE, "project_scope": PROJECT_PREFIX + "<subject>",
+    return {**installed, "question": "source title", "scope": SCOPE, "project_scope": PROJECT_PREFIX + "<subject>",
             "links": links}

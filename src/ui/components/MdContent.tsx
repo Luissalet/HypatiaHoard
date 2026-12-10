@@ -15,6 +15,7 @@
  *   <MdContent content={question.prompt} className="prose prose-invert ..." />
  */
 
+import { useFamilyLinks } from './notebook/familyLinks';
 import React, { useRef, useEffect, useMemo } from 'react';
 import { renderMd } from '@/utils/renderMd';
 import { getQuestionImageBlobUrl } from '@/data/questionImageStorage';
@@ -57,6 +58,8 @@ export function MdContent({ content, className }: MdContentProps) {
       blobUrls.forEach(URL.revokeObjectURL);
     };
   }, [html]);
+
+  useFamilyLinks(containerRef, html);
 
   return (
     <div

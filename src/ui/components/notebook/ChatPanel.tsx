@@ -7,6 +7,7 @@
  * server returns passages + a note, which are shown instead.
  */
 
+import { CopyFamilyAddress, familyAddress, familyCopy, useFamilyArrival } from '@/ui/components/FamilyAddress';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Select } from '@/ui/components';
 import {
@@ -67,9 +68,10 @@ export function ChatPanel({ mode, focusChat, focusMessage }: ChatPanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
-  // Open by URI: the message to bring into view once its conversation is open (instead of the end).
-  const focusTarget = useRef<string | null>(focusChat && focusMessage ? focusMessage : null);
-  const [highlight, setHighlight] = useState<number | null>(null);
+  const [arrivalTarget, setArrivalTarget] = useState<HTMLElement | null>(null);
+  const [arrivalTitle, setArrivalTitle] = useState('');
+  const announcement = useFamilyArrival(arrivalTarget, arrivalTitle);
+  const chatRequest = useRef(0);
 
   const loadChats = useCallback(async () => {
     try {
@@ -81,19 +83,14 @@ export function ChatPanel({ mode, focusChat, focusMessage }: ChatPanelProps) {
   useEffect(() => { void loadChats(); }, [loadChats]);
 
   useEffect(() => {
-    if (focusTarget.current) {
-      const wanted = focusTarget.current;
-      const el = document.querySelector(`[data-message-id="${CSS.escape(wanted)}"]`);
-      if (!el) return;
-      focusTarget.current = null;
-      setHighlight(Number(wanted));
-      el.scrollIntoView?.({ block: 'center' });
-      return;
-    }
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages, sending]);
+    if (focusChat && (chatId === focusChat || !chatId)) return;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    endRef.current?.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth', block: 'end' });
+  }, [chatId, focusChat, messages, sending]);
 
   const newChat = () => {
+    chatRequest.current += 1;
+    setArrivalTitle('');
     setChatId(undefined);
     setMessages([]);
     setError(null);
@@ -101,9 +98,15 @@ export function ChatPanel({ mode, focusChat, focusMessage }: ChatPanelProps) {
 
   const openChat = async (id: string) => {
     if (!id) { newChat(); return; }
+    const request = ++chatRequest.current;
     setError(null);
+    setArrivalTitle('');
     try {
-      const { messages: msgs } = await getChat(id);
+      const { chat, messages: msgs } = await getChat(id);
+      if (request !== chatRequest.current) return;
+      if (id === focusChat) {
+        setArrivalTitle(focusMessage ? familyCopy().message : chat.title || familyCopy().conversation);
+      }
       setChatId(id);
       setMessages(msgs.map((m) => ({
         id: m.id,
@@ -112,7 +115,9 @@ export function ChatPanel({ mode, focusChat, focusMessage }: ChatPanelProps) {
         citations: m.citations,
       })));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (request === chatRequest.current) {
+        setError((e as { status?: number })?.status === 404 ? familyCopy().missing : familyCopy().failed);
+      }
     }
   };
 
@@ -181,11 +186,14 @@ export function ChatPanel({ mode, focusChat, focusMessage }: ChatPanelProps) {
   };
 
   return (
-    <div className="flex flex-col gap-3 min-h-[60vh]">
+    <div className="flex flex-col gap-3 min-h-[60vh] min-w-0">
+      <span className="sr-only" role="status">{announcement}</span>
       <Button onClick={continueInFaustus}>Continuar en Faustus</Button>
       <p className="text-xs text-ink-400">Las consultas con fuentes y el tutor conservan sus citas y progreso. Puedes continuar la conversación en Faustus.</p>
       {/* Toolbar */}
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-wrap items-end gap-2 rounded-lg"
+        ref={chatId && chatId === focusChat && !focusMessage ? setArrivalTarget : undefined}
+        tabIndex={chatId && chatId === focusChat && !focusMessage ? -1 : undefined}>
         <div className="w-full sm:w-64">
           <Select className="w-full" value={topicId} onChange={(e) => setTopicId(e.target.value)} aria-label="Tema">
             <option value="">{mode === 'tutor' ? 'Toda la asignatura' : 'Todas las fuentes'}</option>
@@ -206,7 +214,8 @@ export function ChatPanel({ mode, focusChat, focusMessage }: ChatPanelProps) {
             </Select>
           </div>
         )}
-        <div className="flex gap-1 ml-auto">
+        <div className="flex gap-2 ml-auto items-center">
+          {chatId && <CopyFamilyAddress uri={familyAddress('chat', chatId)} />}
           {chatId && (
             <Button size="sm" variant="ghost" onClick={removeChat} title="Borrar conversación">Borrar</Button>
           )}
@@ -236,12 +245,15 @@ export function ChatPanel({ mode, focusChat, focusMessage }: ChatPanelProps) {
 
         {messages.map((m, i) =>
           m.role === 'user' ? (
-            <div key={i} data-message-id={m.id} className={`self-end max-w-[85%] bg-amber-500/10 border rounded-2xl rounded-br-md px-4 py-2.5 ${m.id !== undefined && m.id === highlight ? 'border-amber-400 ring-2 ring-amber-400/60' : 'border-amber-500/25'}`}>
+            <div key={i} data-message-id={m.id} tabIndex={-1}
+              ref={String(m.id) === focusMessage ? setArrivalTarget : undefined}
+              className="self-end min-w-0 max-w-[85%] bg-amber-500/10 border border-amber-500/25 rounded-2xl rounded-br-md px-4 py-2.5">
               <p className="text-sm text-ink-100 whitespace-pre-wrap break-words">{m.content}</p>
             </div>
           ) : (
-            <div key={i} data-message-id={m.id} aria-current={m.id !== undefined && m.id === highlight ? 'true' : undefined}
-              className={`self-start w-full sm:max-w-[92%] bg-ink-800 border rounded-2xl rounded-bl-md px-4 py-3 ${m.id !== undefined && m.id === highlight ? 'border-amber-400 ring-2 ring-amber-400/60' : 'border-ink-700'}`}>
+            <div key={i} data-message-id={m.id} tabIndex={-1}
+              ref={String(m.id) === focusMessage ? setArrivalTarget : undefined}
+              className="self-start min-w-0 w-full sm:max-w-[92%] bg-ink-800 border border-ink-700 rounded-2xl rounded-bl-md px-4 py-3">
               {m.content ? (
                 <>
                   <CitedMarkdown content={m.content} citations={m.citations} />

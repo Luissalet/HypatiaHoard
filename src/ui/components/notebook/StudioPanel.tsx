@@ -6,6 +6,7 @@
  * every 2 s until done/error) and browse the generated items.
  */
 
+import { CopyFamilyAddress, familyAddress, familyCopy, useFamilyArrival } from '@/ui/components/FamilyAddress';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Select, EmptyState } from '@/ui/components';
 import {
@@ -35,9 +36,9 @@ export function StudioPanel({ focusItem }: StudioPanelProps = {}) {
   const [error, setError] = useState<string | null>(null);
 
   const polling = useRef(new Map<string, AbortController>());
-  const listRef = useRef<HTMLUListElement>(null);
-  const itemsRef = useRef<HTMLDivElement>(null);
-  const revealed = useRef(false);
+  const [arrivalTarget, setArrivalTarget] = useState<HTMLElement | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
 
   const upsert = useCallback((item: StudioItem) => {
     setItems((prev) => {
@@ -117,36 +118,20 @@ export function StudioPanel({ focusItem }: StudioPanelProps = {}) {
 
   const selected = items?.find((x) => x.id === selectedId) ?? null;
 
-  // Opened from an address: once the list holds the item, bring it on screen. On a phone the list is a horizontal
-  // strip under the generators, so the selected card can sit past the right edge and the whole block below the fold.
-  useEffect(() => {
-    if (revealed.current || !focusItem || selectedId !== focusItem || !items?.some((x) => x.id === focusItem)) return;
-    revealed.current = true;
-    const frame = requestAnimationFrame(() => {
-      const list = listRef.current;
-      const card = list?.querySelector<HTMLElement>(`[data-studio-item="${CSS.escape(focusItem)}"]`);
-      if (list && card && list.scrollWidth > list.clientWidth) {
-        const l = list.getBoundingClientRect();
-        const c = card.getBoundingClientRect();
-        list.scrollLeft += c.left + c.width / 2 - (l.left + l.width / 2);
-      }
-      const block = itemsRef.current;
-      if (block) {
-        const r = block.getBoundingClientRect();
-        if (r.top < 0 || r.top > window.innerHeight * 0.5) block.scrollIntoView?.({ block: 'start' });
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [focusItem, items, selectedId]);
+  const announcement = useFamilyArrival(arrivalTarget, selected ? selected.title || studioKindLabel(selected.kind) : '');
+  const missing = focusItem && selectedId === focusItem && items !== null && !selected;
 
   // The list endpoint may return summaries only: fetch the full item on selection
   const needsFull = !!selected && selected.status === 'done' && !selected.content && selected.data == null;
   useEffect(() => {
     if (!needsFull || !selectedId) return;
     let cancelled = false;
-    getStudioItem(selectedId).then((full) => { if (!cancelled) upsert(full); }).catch(() => {});
+    setDetailError(null);
+    getStudioItem(selectedId)
+      .then((full) => { if (!cancelled) upsert(full); })
+      .catch(() => { if (!cancelled) setDetailError(selectedId); });
     return () => { cancelled = true; };
-  }, [needsFull, selectedId, upsert]);
+  }, [needsFull, selectedId, upsert, retry]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -214,13 +199,15 @@ export function StudioPanel({ focusItem }: StudioPanelProps = {}) {
       </section>
 
       {/* Items */}
+      <span className="sr-only" role="status">{announcement}</span>
+      {missing && <p role="status" className="text-sm text-ink-300">{familyCopy().missing}</p>}
       {items === null && <p className="text-sm text-ink-500">Cargando…</p>}
       {items && items.length === 0 && (
         <EmptyState title="Nada generado todavía" description="Elige un formato arriba. El resultado aparecerá aquí y se guarda en tu PC." />
       )}
       {items && items.length > 0 && (
-        <div ref={itemsRef} data-testid="studio-items" className="flex flex-col md:flex-row gap-4 scroll-mt-3">
-          <ul ref={listRef} className="md:w-64 flex-shrink-0 flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible pb-1 md:pb-0">
+        <div data-testid="studio-items" className="flex flex-col md:flex-row gap-4 scroll-mt-3">
+          <ul className="md:w-64 flex-shrink-0 flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible pb-1 md:pb-0">
             {items.map((it) => {
               const active = it.id === selectedId;
               const running = it.status === 'queued' || it.status === 'running';
@@ -244,13 +231,26 @@ export function StudioPanel({ focusItem }: StudioPanelProps = {}) {
               );
             })}
           </ul>
-          <div className="flex-1 min-w-0 bg-ink-800/50 border border-ink-700 rounded-xl p-4 sm:p-5">
+          <section ref={selected && selected.id === focusItem ? setArrivalTarget : undefined}
+            tabIndex={selected && selected.id === focusItem ? -1 : undefined}
+            className="flex-1 min-w-0 bg-ink-800/50 border border-ink-700 rounded-xl p-4 sm:p-5">
             {selected ? (
-              <StudioItemView item={selected} onDelete={() => void remove(selected)} />
+              <>
+                <StudioItemView item={selected} onDelete={() => void remove(selected)} />
+                {needsFull && detailError === selected.id && (
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-rose-400" role="status">
+                    {familyCopy().failed}
+                    <Button size="sm" variant="ghost" onClick={() => setRetry((n) => n + 1)}>{familyCopy().retry}</Button>
+                  </div>
+                )}
+                {selected.status === 'done' && <div className="mt-4">
+                  <CopyFamilyAddress uri={familyAddress('studio', selected.id)} />
+                </div>}
+              </>
             ) : (
               <p className="text-sm text-ink-500">Selecciona un elemento.</p>
             )}
-          </div>
+          </section>
         </div>
       )}
     </div>

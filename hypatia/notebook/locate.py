@@ -1,21 +1,26 @@
-"""Open by URI: where an item the central memory names lives in the interface.
-
-The memory knows Hypatia's items by URI (``hoard://hypatia/document/<source id>`` with the passage locator
-``ord:N/chunk:<id>[/page:P]``, ``hoard://hypatia/citation/<message|studio>:<id>``) and Cicero's defects carry
-``hoard://hypatia/question/<id>``. None of them carries the subject, while every page of the interface lives under
-one (``/subject/<id>/...``). The manifest (``x-family.open``) sends them to ``/#/open/<kind>/<id>``; that page asks
-:func:`locate` (``GET /api/notebook/locate``) for the subject and the place, then moves to the subject's page with
-the item selected. Read only: nothing is created, indexed or changed.
-"""
+"""Resolve stable family addresses to existing study and notebook views."""
 
 from __future__ import annotations
 
 from typing import Any, Optional
+from urllib.parse import quote
 
 from .schema import row
 
-KINDS = ("source", "citation", "question")
+RECORD_KINDS = {"subject": "subject", "topic": "topic", "question": "question", "concept": "keyConcept",
+                "exam": "exam", "session": "session", "deliverable": "deliverable"}
+KINDS = ("source", "citation", "chat", "studio", *RECORD_KINDS)
 PASSAGE_CHARS = 4000
+
+
+def address(kind: str, ident: str, passage: Optional[dict[str, Any]] = None) -> str:
+    uri_type = "document" if kind == "source" else kind
+    uri = f"hoard://hypatia/{uri_type}/{quote(ident, safe='')}"
+    if passage:
+        uri += f"#ord:{passage['ord']}/chunk:{passage['chunk']}"
+        if passage.get("page"):
+            uri += f"/page:{passage['page']}"
+    return uri
 
 
 def _source(services: Any, source_id: str, chunk_id: Optional[int]) -> dict[str, Any]:
@@ -35,33 +40,52 @@ def _source(services: Any, source_id: str, chunk_id: Optional[int]) -> dict[str,
 
 def _citation(services: Any, ref: str) -> dict[str, Any]:
     kind, _, ident = ref.partition(":")
-    if kind == "message" and ident.isdigit():
+    if kind == "message" and ident.isascii() and ident.isdigit() and int(ident) < 2**63:
         msg = row(services, "SELECT m.id, m.chat_id, c.subject_id, c.mode FROM chat_messages m "
                             "JOIN chats c ON c.id = m.chat_id WHERE m.id=?", (int(ident),))
         if msg:
             return {"kind": "citation", "subjectId": msg["subject_id"], "tab": "tutor" if msg["mode"] == "tutor" else "chat",
                     "chatId": msg["chat_id"], "messageId": msg["id"]}
     elif kind == "studio" and ident:
-        item = row(services, "SELECT id, subject_id FROM studio_items WHERE id=?", (ident,))
-        if item:
-            return {"kind": "citation", "subjectId": item["subject_id"], "tab": "studio", "itemId": item["id"]}
+        return {**_notebook_item(services, "studio", ident), "kind": "citation"}
     raise LookupError("Cita no encontrada")
 
 
-def _question(services: Any, question_id: str) -> dict[str, Any]:
-    question = services.store.get("question", question_id)
-    if not question or not question.get("subjectId"):
-        raise LookupError("Pregunta no encontrada")
-    return {"kind": "question", "subjectId": question["subjectId"], "questionId": question["id"]}
+def _notebook_item(services: Any, kind: str, ident: str) -> dict[str, Any]:
+    if kind == "studio":
+        item = row(services, "SELECT id, subject_id FROM studio_items WHERE id=?", (ident,))
+        if item:
+            return {"kind": kind, "subjectId": item["subject_id"], "tab": "studio", "itemId": item["id"]}
+    else:
+        chat = row(services, "SELECT id, subject_id, mode FROM chats WHERE id=?", (ident,))
+        if chat:
+            return {"kind": kind, "subjectId": chat["subject_id"], "tab": "tutor" if chat["mode"] == "tutor" else "chat",
+                    "chatId": chat["id"]}
+    raise LookupError("Notebook item not found")
+
+
+def _record(services: Any, kind: str, ident: str) -> dict[str, Any]:
+    record = services.store.get(RECORD_KINDS[kind], ident)
+    subject_id = (record or {}).get("id" if kind == "subject" else "subjectId")
+    if not record or (not subject_id and kind != "session"):
+        raise LookupError("Study item not found")
+    if kind == "question":
+        return {"kind": kind, "subjectId": subject_id, "questionId": record["id"]}
+    result = {"kind": kind, "subjectId": subject_id, "itemId": record["id"]}
+    if kind == "session":
+        result["completed"] = bool(record.get("finishedAt"))
+    return result
 
 
 def locate(services: Any, kind: str, ident: str, chunk: Optional[int] = None) -> dict[str, Any]:
-    """``{kind, subjectId (server id), ...}`` of one item; ``LookupError`` when it is not there."""
-    ident = str(ident or "").strip()
-    if kind not in KINDS or not ident or len(ident) > 200:
-        raise ValueError("kind must be source, citation or question, with an id")
+    """Return the item's location without changing it or searching another app."""
+    if (kind not in KINDS or not ident or len(ident) > 200 or ident != ident.strip()
+            or ident in (".", "..") or any(c in ident for c in "/\\?#") or any(ord(c) < 32 for c in ident)):
+        raise ValueError("Invalid study item address")
     if kind == "source":
         return _source(services, ident, chunk)
     if kind == "citation":
         return _citation(services, ident)
-    return _question(services, ident)
+    if kind in ("chat", "studio"):
+        return _notebook_item(services, kind, ident)
+    return _record(services, kind, ident)

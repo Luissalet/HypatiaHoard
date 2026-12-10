@@ -6,6 +6,10 @@
  * app that owns it. Loaded once, on demand; without the server route nothing changes.
  */
 
+import { useEffect, type RefObject } from 'react';
+import { useHoardDetection } from '@/data/hoardMode';
+import { familyLanguage } from '@/ui/components/FamilyAddress';
+
 interface LinksHandle { refresh?: () => void; disconnect?: () => void }
 interface LinksModule { enhance: (root: Element | ShadowRoot, options?: Record<string, unknown>) => LinksHandle | undefined }
 
@@ -22,11 +26,21 @@ export function loadFamilyLinks(): Promise<LinksModule | null> {
   return loading;
 }
 
-/** Link the hoard:// addresses under `el` (and whatever is added to it later). Safe to call on every render. */
-export function enhanceFamilyLinks(el: HTMLElement | null): void {
-  if (!el) return;
-  void loadFamilyLinks().then((links) => {
-    if (!links || !el.isConnected) return;
-    try { links.enhance(el, { lang: 'es' })?.refresh?.(); } catch { /* the text stays as it is */ }
-  });
+/** Attach once per container; the shared handle watches for newly rendered read-only text. */
+export function useFamilyLinks(ref: RefObject<HTMLElement>, content: string): void {
+  const detection = useHoardDetection();
+  useEffect(() => {
+    const el = ref.current;
+    if (detection !== 'on' || !el || !/hoard:\/\//i.test(content)) return;
+    let cancelled = false;
+    let handle: LinksHandle | undefined;
+    void loadFamilyLinks().then((links) => {
+      if (!links || cancelled || !el.isConnected) return;
+      handle = links.enhance(el, { lang: familyLanguage() });
+    });
+    return () => {
+      cancelled = true;
+      handle?.disconnect?.();
+    };
+  }, [ref, content, detection]);
 }

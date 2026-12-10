@@ -252,6 +252,6 @@ def chat_delete(request: Request, chat_id: str):
 
 @router.get("/api/notebook/locate")
 def locate(request: Request, kind: str = Query(..., min_length=1, max_length=20),
-           id: str = Query(..., min_length=1, max_length=200), chunk: Optional[int] = Query(None, ge=0)):
+           id: str = Query(..., min_length=1, max_length=200), chunk: Optional[int] = Query(None, ge=0, le=2**53 - 1)):
     """Subject (server id) and place of a source (with its passage), a citation or a question: read only."""
     return _run(locate_mod.locate, _svc(request), kind, id, chunk)
