@@ -28,6 +28,7 @@ interface Passage {
   title?: string;
   sourceId?: string;
   chunkId?: number;
+  reusedFrom?: { reportId: string; position: number; ref: EvidenceRef };
 }
 
 export interface EvidenceReport extends Summary {
@@ -66,12 +67,16 @@ interface Bookmark {
 }
 
 type Subject = { id: string; name: string };
+type CitationSelection = { report_id: string; positions: number[] };
 const endpoint = '/notebook/library/evidence';
 
 const copy = {
   es: {
     revise: 'Preparar revisión', saveRevision: 'Guardar revisión', previous: 'Ver revisión anterior',
     morePassages: 'Añadir pasajes guardados', currentPassages: 'Pasajes de esta revisión',
+    reuse: 'Añadir citas de otros informes', reportSearch: 'Buscar informe de origen',
+    sourceReport: 'Informe de origen', chooseReport: 'Elige un informe',
+    noOtherReports: 'Todavía no hay otros informes con citas.', originalCitation: 'Ver cita de origen',
     keepPassage: 'Conservar cita', moveUp: 'Subir cita', moveDown: 'Bajar cita',
     create: 'Nuevo informe', cancel: 'Cancelar', back: 'Volver a evidencias', save: 'Guardar informe',
     subject: 'Asignatura', subjectEmpty: 'Elige una asignatura', title: 'Título', claim: 'Afirmación',
@@ -95,6 +100,9 @@ const copy = {
   en: {
     revise: 'Prepare revision', saveRevision: 'Save revision', previous: 'Open previous revision',
     morePassages: 'Add saved passages', currentPassages: 'Passages in this revision',
+    reuse: 'Add citations from other reports', reportSearch: 'Find a source report',
+    sourceReport: 'Source report', chooseReport: 'Choose a report',
+    noOtherReports: 'There are no other reports with citations yet.', originalCitation: 'Open citation in source report',
     keepPassage: 'Keep citation', moveUp: 'Move citation up', moveDown: 'Move citation down',
     create: 'New report', cancel: 'Cancel', back: 'Back to evidence', save: 'Save report',
     subject: 'Subject', subjectEmpty: 'Choose a subject', title: 'Title', claim: 'Claim',
@@ -119,6 +127,103 @@ const copy = {
 
 const field = 'mt-1 block w-full min-w-0 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-ink-100';
 
+function ReportCitationPicker({ exclude, selections, onChange, labels }: {
+  exclude?: string; selections: CitationSelection[]; onChange: (selections: CitationSelection[]) => void; labels: typeof copy.es;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [options, setOptions] = useState<Summary[] | null>();
+  const [sourceId, setSourceId] = useState('');
+  const [source, setSource] = useState<{ id: string; report: EvidenceReport | null }>();
+  const reports = options?.filter((item) => item.id !== exclude) ?? [];
+  const matches = reports.filter((report) =>
+    citationSearchText(`${report.title} ${report.subjectName}`).includes(citationSearchText(query.trim())));
+  const candidate = source?.id === sourceId ? source.report : undefined;
+  const count = selections.reduce((total, item) => total + item.positions.length, 0);
+  const chosen = selections.find((item) => item.report_id === sourceId)?.positions ?? [];
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    void hoardJson<{ reports: Summary[] }>(endpoint, { signal: controller.signal }).then(({ reports }) => {
+      if (!controller.signal.aborted) setOptions(reports);
+    }).catch(() => {
+      if (!controller.signal.aborted) setOptions(null);
+    });
+    return () => controller.abort();
+  }, [open, attempt]);
+
+  useEffect(() => {
+    if (!open || !sourceId) return;
+    const controller = new AbortController();
+    void hoardJson<EvidenceReport>(`${endpoint}/${encodeURIComponent(sourceId)}`, { signal: controller.signal }).then((report) => {
+      if (!controller.signal.aborted) setSource({ id: sourceId, report });
+    }).catch(() => {
+      if (!controller.signal.aborted) setSource({ id: sourceId, report: null });
+    });
+    return () => controller.abort();
+  }, [open, sourceId, attempt]);
+
+  function toggle(position: number, keep: boolean) {
+    const positions = keep ? [...chosen, position].sort((a, b) => a - b) : chosen.filter((value) => value !== position);
+    if (!positions.length) onChange(selections.filter((item) => item.report_id !== sourceId));
+    else if (!chosen.length) onChange([...selections, { report_id: sourceId, positions }]);
+    else onChange(selections.map((item) => item.report_id === sourceId ? { ...item, positions } : item));
+  }
+
+  return <details className="rounded-lg border border-ink-700" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary className="cursor-pointer rounded-lg px-3 py-2 font-medium text-ink-100">
+      {labels.reuse}{count > 0 && ` · ${count}`}
+    </summary>
+    <div className="space-y-2 px-3 pb-3">
+      {(options === undefined || (!!sourceId && candidate === undefined)) && <p role="status">{labels.loading}</p>}
+      {(options === null || candidate === null) && <div className="flex flex-wrap items-center gap-2">
+        <p role="alert">{labels.failed}</p>
+        <Button type="button" size="sm" variant="ghost" onClick={() => {
+          if (options === null) setOptions(undefined);
+          if (candidate === null) setSource(undefined);
+          setAttempt((value) => value + 1);
+        }}>{labels.retry}</Button>
+      </div>}
+      {options && !reports.length && <p>{labels.noOtherReports}</p>}
+      {!!reports.length && <>
+        <label className="block">
+          {labels.reportSearch}
+          <input type="search" className={field} value={query} onChange={(event) => {
+            setQuery(event.target.value);
+            setSourceId('');
+          }} />
+        </label>
+        {matches.length ? <label className="block">
+          {labels.sourceReport}
+          <select aria-label={labels.sourceReport} className={field} value={sourceId}
+            onChange={(event) => setSourceId(event.target.value)}>
+            <option value="">{labels.chooseReport}</option>
+            {matches.map((item) => <option key={item.id} value={item.id}>{item.title} · {item.subjectName}</option>)}
+          </select>
+        </label> : <p role="status">{labels.emptySearch}</p>}
+      </>}
+      {candidate && <ol className="max-h-60 divide-y divide-ink-700 overflow-y-auto">
+        {candidate.passages.map((passage, index) => {
+          const position = index + 1;
+          const name = [`${labels.citation} ${position}`, passage.source.locator, passage.title].filter(Boolean).join(' · ');
+          return <li key={position}>
+            <label className="flex min-w-0 items-start gap-2 py-2">
+              <input type="checkbox" className="mt-1 shrink-0 accent-amber-500" aria-label={name}
+                checked={chosen.includes(position)} onChange={(event) => toggle(position, event.target.checked)} />
+              <span className="min-w-0 break-words">
+                <span className="block font-medium text-ink-100">{name}</span>
+                <span className="line-clamp-2 text-xs">{passage.note || passage.excerpt}</span>
+              </span>
+            </label>
+          </li>;
+        })}
+      </ol>}
+    </div>
+  </details>;
+}
+
 function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
   labels: typeof copy.es; subjects: Subject[]; previous?: EvidenceReport; onSave: (report: EvidenceReport) => void; onCancel: () => void;
 }) {
@@ -129,6 +234,7 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
   const [claim, setClaim] = useState(previous?.claim ?? '');
   const [questions, setQuestions] = useState(previous?.questions.join('\n') ?? '');
   const [selected, setSelected] = useState<string[]>([]);
+  const [citations, setCitations] = useState<CitationSelection[]>([]);
   const [cited, setCited] = useState(() => previous?.passages.map((passage, index) => ({
     passage, position: index + 1, keep: true,
   })) ?? []);
@@ -161,7 +267,7 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
     setFailed(false);
     try {
       const url = previous ? `${endpoint}/${encodeURIComponent(previous.id)}/revisions` : endpoint;
-      const fields = { title, claim, questions: questions.split('\n'), bookmark_ids: selected };
+      const fields = { title, claim, questions: questions.split('\n'), bookmark_ids: selected, citations };
       onSave(await hoardJson<EvidenceReport>(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -244,9 +350,10 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
           ))}
         </div>
       </fieldset>
+      <ReportCitationPicker exclude={previous?.id} selections={citations} onChange={setCitations} labels={labels} />
       {failed && <p role="alert">{labels.saveError}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" loading={saving} disabled={!title.trim() || (!previous && !subject) || !(retained.length || selected.length)}>
+        <Button type="submit" size="sm" loading={saving} disabled={!title.trim() || (!previous && !subject) || !(retained.length || selected.length || citations.length)}>
           {previous ? labels.saveRevision : labels.save}</Button>
         <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={onCancel}>{labels.cancel}</Button>
       </div>
@@ -254,9 +361,11 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
   );
 }
 
-function CitedPassage({ passage, labels, position, address, selected }: {
+function CitedPassage({ passage, labels, position, address, selected, onSelect }: {
   passage: Passage; labels: typeof copy.es; position: number; address?: EvidenceRef; selected: boolean;
+  onSelect: (id: string, position: number) => void;
 }) {
+  const origin = passage.reusedFrom;
   const [opening, setOpening] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -288,6 +397,9 @@ function CitedPassage({ passage, labels, position, address, selected }: {
           <Button size="sm" variant="ghost" loading={opening} onClick={() => void openOriginal()}>{labels.open}</Button>
         )}
         {address && <ReportAddress uri={address.uri} labels={labels} copyLabel={labels.copyPassage} />}
+        {origin && <Button size="sm" variant="ghost" onClick={() => onSelect(origin.reportId, origin.position)}>
+          {labels.originalCitation}
+        </Button>}
       </div>
       {failed && <p role="alert">{labels.openError}</p>}
     </li>
@@ -604,7 +716,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
               <ol className="divide-y divide-ink-700">
                 {report.passages.map((passage, index) => (
                   <CitedPassage key={index} passage={passage} labels={labels} position={index + 1}
-                    address={report.passageRefs?.[index]} selected={selectedPassage === String(index + 1)} />
+                    address={report.passageRefs?.[index]} selected={selectedPassage === String(index + 1)} onSelect={select} />
                 ))}
               </ol>
             </section>

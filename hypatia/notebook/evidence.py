@@ -80,12 +80,18 @@ class EvidenceSendStatusArgs(DeliveryGetArgs):
     id: str
 
 
+class EvidenceCitationSelection(BaseModel):
+    report_id: str
+    positions: list[int]
+
+
 class EvidenceCreateArgs(BaseModel):
     subject: str
     title: str
     claim: str
     questions: list[str]
-    bookmark_ids: list[str]
+    bookmark_ids: list[str] = Field(default_factory=list)
+    citations: list[EvidenceCitationSelection] = Field(default_factory=list)
 
 
 class EvidenceRevisionBody(BaseModel):
@@ -94,6 +100,7 @@ class EvidenceRevisionBody(BaseModel):
     questions: list[str]
     bookmark_ids: list[str] = Field(default_factory=list)
     passage_order: list[int] | None = None
+    citations: list[EvidenceCitationSelection] = Field(default_factory=list)
 
 
 class EvidenceRevisionArgs(EvidenceRevisionBody):
@@ -326,10 +333,10 @@ def compare(services, args: EvidenceCompareArgs) -> dict:
 MARKDOWN_LABELS = {
     "es": {"report": "Abrir informe", "claim": "Afirmación", "questions": "Preguntas pendientes",
            "passages": "Pasajes citados", "citation": "Cita", "source": "Abrir original",
-           "note": "Nota", "revision": "Revisión de origen"},
+           "note": "Nota", "revision": "Revisión de origen", "cited_from": "Cita de origen"},
     "en": {"report": "Open report", "claim": "Claim", "questions": "Open questions",
            "passages": "Cited passages", "citation": "Citation", "source": "Open original",
-           "note": "Note", "revision": "Original revision"},
+           "note": "Note", "revision": "Original revision", "cited_from": "Original citation"},
 }
 
 
@@ -354,6 +361,9 @@ def markdown_export(services, args: EvidenceMarkdownArgs) -> dict:
         if passage.get("note"):
             blocks.append(f"**{labels['note']}**\n\n{passage['note']}")
         blocks.append(f"[{labels['source']}](<{source_address}>) · {labels['revision']} {source['revision']}")
+        if passage.get("reusedFrom"):
+            origin = _address(passage["reusedFrom"]["ref"])
+            blocks.append(f"[{labels['cited_from']}](<{origin}>)")
     return {"filename": f"evidence-{args.id}.md", "markdown": "\n\n".join(blocks) + "\n"}
 
 
@@ -429,6 +439,7 @@ def create(services, args: EvidenceCreateArgs) -> dict:
     with services.db.tx():
         subject = services.resolve_subject(args.subject)
         passages = _saved_passages(services, args.bookmark_ids)
+        _append_selected_citations(services, passages, args.citations)
         report = _save(services, subject, args.title, args.claim, args.questions, passages)
     _indexed(services, report)
     return _with_report_ref(report)
@@ -452,6 +463,25 @@ def _passage_positions(size: int, order: list[int] | None) -> list[int]:
     return list(dict.fromkeys(order))
 
 
+def _quote_identity(passage: dict) -> tuple:
+    ref = passage["source"]
+    return ref["uri"], ref.get("locator"), ref["revision"], passage["excerpt"]
+
+
+def _append_selected_citations(services, passages: list[dict], selections: list[EvidenceCitationSelection]) -> None:
+    seen = {_quote_identity(item) for item in passages}
+    for selection in selections:
+        donor = get(services, selection.report_id)
+        for position in _passage_positions(len(donor["passages"]), selection.positions):
+            passage = donor["passages"][position - 1]
+            identity = _quote_identity(passage)
+            if identity in seen:
+                continue
+            origin = {"reportId": donor["id"], "position": position, "ref": donor["passageRefs"][position - 1]}
+            passages.append({**passage, "reusedFrom": origin})
+            seen.add(identity)
+
+
 def revise(services, args: EvidenceRevisionArgs) -> dict:
     with services.db.tx():
         base = get(services, args.id)
@@ -467,6 +497,7 @@ def revise(services, args: EvidenceRevisionArgs) -> dict:
             if ref not in seen:
                 passages.append(item)
                 seen.add(ref)
+        _append_selected_citations(services, passages, args.citations)
         if (title, claim, questions, passages) == (base["title"], base["claim"], base["questions"], base["passages"]):
             return base
         previous = {**base["reportRef"], "id": base["id"]}
@@ -503,14 +534,10 @@ def _import_target(services, uri: str) -> tuple[dict | None, dict | None]:
 
 
 def _append_incoming(services, subject: dict, base: dict, passages: list[dict], context: dict) -> dict:
-    def quote_identity(passage: dict) -> tuple:
-        ref = passage["source"]
-        return ref["uri"], ref.get("locator"), ref["revision"], passage["excerpt"]
-
     combined = list(base["passages"])
-    seen = {quote_identity(item) for item in combined}
+    seen = {_quote_identity(item) for item in combined}
     for item in passages:
-        identity = quote_identity(item)
+        identity = _quote_identity(item)
         if identity not in seen:
             combined.append(item)
             seen.add(identity)

@@ -838,3 +838,39 @@ def test_download_annotated_evidence_markdown_with_exact_links(client):
         assert f"(<{ref['uri']}>)" in content
         assert f"(<{document['uri']}#{locator}>)" in content
     assert "## Pasajes citados" in client.get(url).json()["markdown"]
+
+
+def test_reuse_selected_report_citations_when_creating_and_revising(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    monkeypatch.setattr(evidence.worker, "submit_index", lambda *args: None)
+    subject = {"id": "sub1", "name": "Invented optics"}
+    svc.store.put("subject", subject)
+    document = {"uri": "hoard://kafka/document/prism", "revision": "doc-r4"}
+    passages = [{"source": {**document, "locator": f"page:{n}"}, "excerpt": f"Fictitious page {n}.", "note": f"Note {n}."}
+                for n in (2, 8, 11)]
+    with svc.db.tx():
+        first = evidence._save(svc, subject, "First study", "Fictitious claim", [], passages[:2])
+        second = evidence._save(svc, subject, "Second study", "Different claim", [], passages[1:])
+    first = evidence.get(svc, first["id"])
+    second = evidence.get(svc, second["id"])
+    args = {"subject": "sub1", "title": "Combined study", "claim": "A test claim", "questions": ["What moves?"],
+            "citations": [{"report_id": first["id"], "positions": [2]},
+                          {"report_id": second["id"], "positions": [1, 2]}]}
+    path = "/api/notebook/library/evidence"
+    response = client.post(path, json=args)
+    assert response.status_code == 200 and response.json() == call_tool(svc, "study_evidence_create", args)
+    created = response.json()
+    assert created["passages"] == [
+        {**passages[1], "reusedFrom": {"reportId": first["id"], "position": 2, "ref": first["passageRefs"][1]}},
+        {**passages[2], "reusedFrom": {"reportId": second["id"], "position": 2, "ref": second["passageRefs"][1]}},
+    ]
+    edited = call_tool(svc, "study_evidence_revise", {
+        "id": created["id"], "title": created["title"], "claim": created["claim"], "questions": created["questions"],
+        "citations": [{"report_id": first["id"], "positions": [1]}],
+    })
+    assert edited["id"] != created["id"] and edited["previous"]["id"] == created["id"]
+    assert edited["passages"][2]["reusedFrom"]["ref"] == first["passageRefs"][0]
+    assert evidence.get(svc, first["id"]) == first and evidence.get(svc, second["id"]) == second
+    assert evidence.get(svc, created["id"]) == created

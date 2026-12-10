@@ -351,7 +351,7 @@ NOTEBOOK_TOOLS: list[Tool] = [
     ),
     Tool(
         "study_evidence_revise",
-        "Save a linked revision of an evidence report with updated text and optional additional passages.\n"
+        "Save a linked report revision with updated text, saved passages or selected citations from other reports.\n"
         "Sinónimos: revisar informe de evidencias, nueva versión de informe, revise evidence report.",
         evidence.EvidenceRevisionArgs, ann(False, False, True), evidence.revise,
     ),
@@ -411,7 +411,7 @@ NOTEBOOK_TOOLS: list[Tool] = [
     ),
     Tool(
         "study_evidence_create",
-        "Create an evidence report from saved passages, a claim and open questions.\n"
+        "Create a report with a claim, questions, saved passages and selected citations from other reports.\n"
         "Sinónimos: cuaderno de evidencias, informe con pasajes y notas, evidence report.",
         evidence.EvidenceCreateArgs, ann(False, False, True), evidence.create,
     ),
