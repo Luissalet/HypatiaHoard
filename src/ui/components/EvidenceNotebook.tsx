@@ -69,7 +69,8 @@ const endpoint = '/notebook/library/evidence';
 const copy = {
   es: {
     revise: 'Preparar revisión', saveRevision: 'Guardar revisión', previous: 'Ver revisión anterior',
-    morePassages: 'Añadir pasajes guardados',
+    morePassages: 'Añadir pasajes guardados', currentPassages: 'Pasajes de esta revisión',
+    keepPassage: 'Conservar cita', moveUp: 'Subir cita', moveDown: 'Bajar cita',
     create: 'Nuevo informe', cancel: 'Cancelar', back: 'Volver a evidencias', save: 'Guardar informe',
     subject: 'Asignatura', subjectEmpty: 'Elige una asignatura', title: 'Título', claim: 'Afirmación',
     searchReports: 'Buscar informes', searchHint: 'Título o asignatura', allSubjects: 'Todas las asignaturas',
@@ -88,7 +89,8 @@ const copy = {
   },
   en: {
     revise: 'Prepare revision', saveRevision: 'Save revision', previous: 'Open previous revision',
-    morePassages: 'Add saved passages',
+    morePassages: 'Add saved passages', currentPassages: 'Passages in this revision',
+    keepPassage: 'Keep citation', moveUp: 'Move citation up', moveDown: 'Move citation down',
     create: 'New report', cancel: 'Cancel', back: 'Back to evidence', save: 'Save report',
     subject: 'Subject', subjectEmpty: 'Choose a subject', title: 'Title', claim: 'Claim',
     searchReports: 'Find reports', searchHint: 'Title or subject', allSubjects: 'All subjects',
@@ -119,6 +121,10 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
   const [claim, setClaim] = useState(previous?.claim ?? '');
   const [questions, setQuestions] = useState(previous?.questions.join('\n') ?? '');
   const [selected, setSelected] = useState<string[]>([]);
+  const [cited, setCited] = useState(() => previous?.passages.map((passage, index) => ({
+    passage, position: index + 1, keep: true,
+  })) ?? []);
+  const retained = cited.filter((item) => item.keep).map((item) => item.position);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -133,6 +139,14 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
     return () => controller.abort();
   }, [attempt]);
 
+  function move(index: number, offset: number) {
+    setCited((items) => {
+      const next = [...items];
+      [next[index], next[index + offset]] = [next[index + offset], next[index]];
+      return next;
+    });
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -143,7 +157,7 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
       onSave(await hoardJson<EvidenceReport>(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(previous ? fields : { ...fields, subject }),
+        body: JSON.stringify(previous ? { ...fields, passage_order: retained } : { ...fields, subject }),
       }));
     } catch {
       setFailed(true);
@@ -171,6 +185,35 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
         <textarea value={questions} onChange={(event) => setQuestions(event.target.value)}
           className={field} placeholder={labels.questionHint} rows={2} />
       </label>
+      {previous && (
+        <fieldset>
+          <legend className="text-sm font-medium text-ink-100">{labels.currentPassages}</legend>
+          <ol className="divide-y divide-ink-700">
+            {cited.map(({ passage, position, keep }, index) => (
+              <li key={position} className="flex flex-wrap items-start gap-2 py-2">
+                <label className="flex min-w-0 flex-1 items-start gap-2">
+                  <input type="checkbox" checked={keep} aria-label={`${labels.keepPassage} ${position}`}
+                    onChange={(event) => {
+                      const checked = event.target.checked;
+                      setCited((items) => items.map((item) => item.position === position ? { ...item, keep: checked } : item));
+                    }} className="mt-1 shrink-0 accent-amber-500" />
+                  <span className="min-w-0 break-words">
+                    <span className="block font-medium text-ink-100">{passage.title || passage.source.uri}</span>
+                    {passage.source.locator && <span className="block text-xs">{passage.source.locator}</span>}
+                    <span className="line-clamp-2">{passage.note || passage.excerpt}</span>
+                  </span>
+                </label>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button size="sm" variant="ghost" aria-label={`${labels.moveUp} ${position}`}
+                    disabled={index === 0} onClick={() => move(index, -1)}>↑</Button>
+                  <Button size="sm" variant="ghost" aria-label={`${labels.moveDown} ${position}`}
+                    disabled={index === cited.length - 1} onClick={() => move(index, 1)}>↓</Button>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </fieldset>
+      )}
       <fieldset className="space-y-1">
         <legend className="text-sm font-medium text-ink-100">{previous ? labels.morePassages : labels.passages}</legend>
         {bookmarks === undefined && <p role="status">{labels.loading}</p>}
@@ -195,7 +238,7 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
       </fieldset>
       {failed && <p role="alert">{labels.saveError}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" loading={saving} disabled={!title.trim() || (!previous && (!subject || !selected.length))}>
+        <Button type="submit" size="sm" loading={saving} disabled={!title.trim() || (!previous && !subject) || !(retained.length || selected.length)}>
           {previous ? labels.saveRevision : labels.save}</Button>
         <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={onCancel}>{labels.cancel}</Button>
       </div>

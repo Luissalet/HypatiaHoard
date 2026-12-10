@@ -91,6 +91,7 @@ class EvidenceRevisionBody(BaseModel):
     claim: str
     questions: list[str]
     bookmark_ids: list[str] = Field(default_factory=list)
+    passage_order: list[int] | None = None
 
 
 class EvidenceRevisionArgs(EvidenceRevisionBody):
@@ -317,7 +318,11 @@ def revise(services, args: EvidenceRevisionArgs) -> dict:
         title = " ".join(args.title.split())
         claim = args.claim.strip()
         questions = [question.strip() for question in args.questions if question.strip()]
-        passages = list(base["passages"])
+        originals = base["passages"]
+        order = args.passage_order if args.passage_order is not None else range(1, len(originals) + 1)
+        if any(position < 1 or position > len(originals) for position in order):
+            raise LookupError("Evidence passage not found in this revision.")
+        passages = [originals[position - 1] for position in dict.fromkeys(order)]
         seen = {_digest(item["source"]) for item in passages}
         for item in _saved_passages(services, args.bookmark_ids):
             ref = _digest(item["source"])

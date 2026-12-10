@@ -634,3 +634,21 @@ def test_receive_an_evidence_delivery_into_an_existing_report(client, monkeypatc
     assert updated["previous"]["id"] == base["id"] and receipt["outputs"][1] == updated["reportRef"]
     assert updated["passages"] == [existing, second] and updated["incoming"]["origin"] == origin
     assert updated["reviewCards"] == {"0": card["questionId"]} and evidence.get(svc, base["id"]) == original
+
+
+def test_select_and_reorder_citations_in_a_new_evidence_revision(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    monkeypatch.setattr(evidence.worker, "submit_index", lambda *args: None)
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    origin = {"uri": "hoard://kafka/document/prism", "revision": "doc-r4"}
+    passages = [{"source": {**origin, "locator": f"page:{n}"}, "excerpt": f"Fictitious beam {n}."}
+                for n in (2, 5, 9)]
+    with svc.db.tx():
+        base = evidence._save(svc, svc.resolve_subject("sub1"), "A synthetic study", "An invented prism claim.", [], passages)
+    args = {"title": base["title"], "claim": base["claim"], "questions": [], "passage_order": [3, 1]}
+    response = client.post(f"/api/notebook/library/evidence/{base['id']}/revisions", json=args)
+    assert response.status_code == 200 and response.json()["passages"] == [passages[2], passages[0]]
+    assert call_tool(svc, "study_evidence_revise", {**args, "id": base["id"]}) == response.json()
+    assert evidence.get(svc, base["id"])["passages"] == passages
