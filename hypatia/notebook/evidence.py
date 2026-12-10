@@ -650,7 +650,7 @@ def publish(services, args: EvidenceGetArgs) -> dict:
 
 
 def _save_remote_reply(services, report_id: str, app: str, request_id: str, response: dict,
-                       sent_evidence: dict | None = None) -> dict:
+                       sent_evidence: dict | None = None, destination: dict | None = None) -> dict:
     key = f"studyEvidenceSent:{report_id}"
     reply = response.get("result") if response.get("ok") else None
     status = reply.get("status") if isinstance(reply, dict) else None
@@ -668,9 +668,10 @@ def _save_remote_reply(services, report_id: str, app: str, request_id: str, resp
         previous = sent.get(request_id)
         if previous and previous["status"] == "done":
             return previous
-        selection = (previous or {}).get("sentEvidence", sent_evidence)
-        if selection is not None:
-            entry["sentEvidence"] = selection
+        for name, value in (("sentEvidence", sent_evidence), ("destination", destination)):
+            recorded = (previous or {}).get(name, value)
+            if recorded is not None:
+                entry[name] = recorded
         sent[request_id] = entry
         services.store.kv_set(key, sent)
     return entry
@@ -725,4 +726,7 @@ def send(services, args: EvidenceSendArgs) -> dict:
                       for position, item in zip(positions, quotes)],
     }
     response = family.call(args.app, HANDOFFS[args.app], envelope, timeout=20)
-    return _save_remote_reply(services, args.id, args.app, request_id, response, sent_evidence)
+    destination = {"project": project}
+    if args.app != "darwin" and target is not None:
+        destination["target"] = target
+    return _save_remote_reply(services, args.id, args.app, request_id, response, sent_evidence, destination)

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { openFamilyAddress } from '@/data/familyOpen';
 import { hoardJson } from '@/data/hoardClient';
 import { Button } from '@/ui/components';
@@ -10,6 +10,7 @@ export interface EvidenceReceipt {
   status: 'done' | 'pending' | 'failed';
   request_id: string;
   result?: EvidenceRef;
+  destination?: { project: EvidenceRef; target?: EvidenceRef };
   sentEvidence?: { claim: string; citations: { position: number; ref: EvidenceRef; source: EvidenceRef }[] };
 }
 
@@ -20,14 +21,14 @@ const copy = {
         atlas: 'Proyecto en Atlas', case: 'Expediente en Coase', draft: 'Proyecto en Writer',
         address: 'Dirección', revision: 'Revisión', citations: 'Citas que se envían', send: 'Enviar informe', sent: 'Enviado',
         sentCitations: 'Citas enviadas', viewCitation: 'Ver cita', noneSent: 'Envío sin citas.',
-        pending: 'Pendiente', refresh: 'Consultar estado', open: 'Abrir resultado',
+        reuse: 'Usar destino anterior', pending: 'Pendiente', refresh: 'Consultar estado', open: 'Abrir resultado',
         error: 'El destino no ha confirmado el envío. Vuelve a intentarlo.',
         openError: 'No se ha podido abrir el resultado.' },
   en: { title: 'Send evidence', application: 'Destination', claim: 'Claim to send',
         atlas: 'Atlas project', case: 'Coase case', draft: 'Writer project',
         address: 'Address', revision: 'Revision', citations: 'Citations to send', send: 'Send report', sent: 'Sent',
         sentCitations: 'Sent citations', viewCitation: 'View citation', noneSent: 'No citations were sent.',
-        pending: 'Pending', refresh: 'Check status', open: 'Open result',
+        reuse: 'Reuse previous destination', pending: 'Pending', refresh: 'Check status', open: 'Open result',
         error: 'The destination has not confirmed the delivery. Try again.',
         openError: 'The result could not be opened.' },
 };
@@ -63,12 +64,28 @@ export function EvidenceHandoff({ report, english, onPassage }: {
   const [excluded, setExcluded] = useState<number[]>([]);
   const passageOrder = report.passages.map((_, index) => index + 1).filter((position) => !excluded.includes(position));
   const [receipts, setReceipts] = useState(report.sent ?? []);
+  const [opened, setOpened] = useState(false);
+  const [ancestorReceipts, setAncestorReceipts] = useState<EvidenceReceipt[]>([]);
+  const ancestorId = report.previous?.id;
   const [pending, setPending] = useState<string>();
   const [error, setError] = useState<'error' | 'openError'>();
   const path = `/notebook/library/evidence/${encodeURIComponent(report.id)}`;
-  const hasProject = !!report.context?.project;
-  const ready = claim.trim() && (hasProject || (project.uri.trim() && project.revision.trim()))
+  const showProject = !report.context?.project || project !== emptyRef;
+  const ready = claim.trim() && (!showProject || (project.uri.trim() && project.revision.trim()))
     && (app === 'darwin' || (target.uri.trim() && target.revision.trim()));
+  const earlier = [...ancestorReceipts, ...receipts].reverse().find((item) => item.app === app && item.destination)?.destination;
+
+  useEffect(() => {
+    if (!opened || !ancestorId) return;
+    const controller = new AbortController();
+    const url = `/notebook/library/evidence/${encodeURIComponent(ancestorId)}`;
+    void hoardJson<EvidenceReport>(url, { signal: controller.signal }).then(({ sent }) => {
+      if (!controller.signal.aborted) setAncestorReceipts(sent ?? []);
+    }).catch(() => {
+      if (!controller.signal.aborted) setAncestorReceipts([]);
+    });
+    return () => controller.abort();
+  }, [opened, ancestorId]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -79,7 +96,7 @@ export function EvidenceHandoff({ report, english, onPassage }: {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          app, claim, project: hasProject ? undefined : project, target: app === 'darwin' ? undefined : target,
+          app, claim, project: showProject ? project : undefined, target: app === 'darwin' ? undefined : target,
           passage_order: excluded.length ? passageOrder : undefined,
         }),
       }));
@@ -118,7 +135,9 @@ export function EvidenceHandoff({ report, english, onPassage }: {
   }
 
   return (
-    <details className="rounded-lg border border-ink-700">
+    <details className="rounded-lg border border-ink-700" onToggle={(event) => {
+      if (event.currentTarget.open) setOpened(true);
+    }}>
       <summary className="cursor-pointer rounded-lg px-3 py-2 font-medium text-ink-100">{labels.title}</summary>
       <div className="space-y-3 px-3 pb-3">
         {!!receipts.length && (
@@ -162,7 +181,11 @@ export function EvidenceHandoff({ report, english, onPassage }: {
           {!report.claim && <label className="block">{labels.claim}
             <textarea className={field} rows={2} value={claim} onChange={(event) => setClaim(event.target.value)} />
           </label>}
-          {!hasProject && <ReferenceFields title={labels.atlas} labels={labels} reference={project} onChange={setProject} />}
+          {earlier && <Button type="button" size="sm" variant="ghost" onClick={() => {
+            setProject(earlier.project);
+            setTarget(earlier.target ?? emptyRef);
+          }}>{labels.reuse}</Button>}
+          {showProject && <ReferenceFields title={labels.atlas} labels={labels} reference={project} onChange={setProject} />}
           {app !== 'darwin' && <ReferenceFields title={app === 'coase' ? labels.case : labels.draft} labels={labels}
             reference={target} onChange={setTarget} />}
           <details className="rounded border border-ink-700 px-2">

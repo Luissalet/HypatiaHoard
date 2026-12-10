@@ -896,3 +896,36 @@ def test_revise_citation_notes_without_modifying_the_source_revision(client, mon
     assert [item["source"]["locator"] for item in revised["passages"]] == ["page:8", "page:2"]
     assert [item["note"] for item in revised["passages"]] == ["", "A revised note."]
     assert evidence.get(svc, saved["id"])["passages"] == passages
+
+
+def test_delivery_receipt_keeps_project_and_destination_for_reuse(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    subject = {"id": "sub1", "name": "Invented optics"}
+    svc.store.put("subject", subject)
+    passages = [{"source": {"uri": "hoard://kafka/document/prism", "revision": "doc-r4", "locator": "page:8"},
+                 "excerpt": "A fictional beam is bent."}]
+    with svc.db.tx():
+        saved = evidence._save(svc, subject, "A prism study", "Fictitious claim", [], passages)
+    calls = []
+
+    def remote(app, tool, envelope, **kwargs):
+        calls.append(tool)
+        if tool == "family_delivery_get":
+            return {"ok": True, "result": {"status": "done",
+                                          "result": {"uri": "hoard://coase/hypothesis/optics", "revision": "hyp-r1"}}}
+        return {"ok": True, "result": {"status": "pending", "job_id": "invented-evidence-job"}}
+
+    monkeypatch.setattr(evidence.family, "call", remote)
+    destination = {"project": {"uri": "hoard://atlas/project/optics", "revision": "project-r2"},
+                   "target": {"uri": "hoard://coase/case/optics", "revision": "case-r5"}}
+    args = {"app": "coase", **destination}
+    url = f"/api/notebook/library/evidence/{saved['id']}"
+    receipt = client.post(f"{url}/send", json=args).json()
+    assert receipt["status"] == "pending" and receipt["destination"] == destination
+    done = client.post(f"{url}/sent/{receipt['request_id']}").json()
+    assert done["status"] == "done" and done["destination"] == destination
+    assert client.get(url).json()["sent"] == [done]
+    assert call_tool(svc, "study_evidence_send", {"id": saved["id"], **args}) == done
+    assert calls == ["case_attach_hypothesis", "family_delivery_get"]
