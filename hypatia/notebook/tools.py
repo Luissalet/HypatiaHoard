@@ -332,6 +332,12 @@ def run_tutor_turn(services: Any, args: TutorTurnArgs) -> dict[str, Any]:
 
 NOTEBOOK_TOOLS: list[Tool] = [
     Tool(
+        "study_evidence_compare",
+        "Compare two evidence report revisions, including changed text and exact citation references.\n"
+        "Sinónimos: comparar revisiones de evidencias, cambios del informe, compare evidence revisions.",
+        evidence.EvidenceCompareArgs, ann(True), evidence.compare,
+    ),
+    Tool(
         "study_evidence_history",
         "Find the original and linked revisions of an evidence report, including different branches.\n"
         "Sinónimos: historial de revisiones, versiones del informe, evidence revision history.",

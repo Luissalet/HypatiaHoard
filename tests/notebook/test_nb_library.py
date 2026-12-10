@@ -712,3 +712,34 @@ def test_evidence_history_includes_previous_and_sibling_revisions(client, monkey
     assert versions[0]["id"] == base["id"] and versions[0]["previousId"] is None
     assert {version["id"] for version in versions[1:]} == {first["id"], sibling["id"]}
     assert all(version["previousId"] == base["id"] and version["depth"] == 1 for version in versions[1:])
+
+
+def test_compare_evidence_revisions_with_exact_citation_addresses(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    monkeypatch.setattr(evidence.worker, "submit_index", lambda *args: None)
+    subject = {"id": "sub1", "name": "Invented optics"}
+    svc.store.put("subject", subject)
+    document = {"uri": "hoard://kafka/document/prism", "revision": "doc-r4"}
+    passages = [{"source": {**document, "locator": f"page:{page}"}, "excerpt": f"Invented page {page}"}
+                for page in (2, 8, 11, 12)]
+    with svc.db.tx():
+        initial = evidence._save(svc, subject, "Old claim", "A test claim", ["What moves?"], passages[:3])
+        next_report = evidence._save(svc, subject, "New claim", "A revised claim", ["What stays?"], [
+            passages[2], {**passages[1], "note": "The aperture changed."}, passages[3],
+        ], previous={**evidence.get(svc, initial["id"])["reportRef"], "id": initial["id"]})
+    response = client.get(f"/api/notebook/library/evidence/{next_report['id']}/compare", params={"base": initial["id"]})
+    result = call_tool(svc, "study_evidence_compare", {"id": next_report["id"], "base": initial["id"]})
+    assert response.status_code == 200 and result == response.json()
+    assert result["fields"] == {"title": {"before": "Old claim", "after": "New claim"},
+                                "claim": {"before": "A test claim", "after": "A revised claim"},
+                                "questions": {"before": ["What moves?"], "after": ["What stays?"]}}
+    citations = result["citations"]
+    assert [item["passage"]["source"] for item in citations["added"]] == [passages[3]["source"]]
+    assert [item["passage"]["source"] for item in citations["removed"]] == [passages[0]["source"]]
+    moved, annotated = citations["changed"]
+    assert moved["moved"] and moved["before"]["position"] == 3 and moved["after"]["position"] == 1
+    assert moved["before"]["ref"] == evidence.get(svc, initial["id"])["passageRefs"][2]
+    assert moved["after"]["ref"] == evidence.get(svc, next_report["id"])["passageRefs"][0]
+    assert annotated["noteChanged"] and annotated["after"]["passage"]["note"] == "The aperture changed."

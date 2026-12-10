@@ -402,7 +402,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
     setParams(next, { replace: true });
   }
 
-  function select(id?: string) {
+  function select(id?: string, passage?: number) {
     setCreating(false);
     setRevisionBase(undefined);
     const next = new URLSearchParams(params);
@@ -411,7 +411,8 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
       next.delete('report');
       setShowHistory(false);
     }
-    next.delete('passage');
+    if (passage === undefined) next.delete('passage');
+    else next.set('passage', String(passage));
     setParams(next);
   }
 

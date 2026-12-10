@@ -1,6 +1,7 @@
 """Evidence reports backed by ordinary indexed notebook sources."""
 
 import json
+from collections import defaultdict, deque
 from hashlib import sha256
 from urllib.parse import quote
 from typing import Literal
@@ -106,6 +107,10 @@ class EvidenceListArgs(BaseModel):
 
 class EvidenceGetArgs(BaseModel):
     id: str
+
+
+class EvidenceCompareArgs(EvidenceGetArgs):
+    base: str
 
 
 class EvidenceReviewBody(BaseModel):
@@ -268,6 +273,48 @@ def history(services, args: EvidenceGetArgs) -> dict:
         successors = sorted(children.get(ident, []), key=lambda child: (editions[child]["createdAt"], child), reverse=True)
         pending.extend((child, depth + 1) for child in successors)
     return {"revisions": revisions}
+
+
+def _comparison_citations(report: dict) -> list[dict]:
+    return [{"ref": ref, "position": position, "passage": passage}
+            for position, (ref, passage) in enumerate(zip(report["passageRefs"], report["passages"]), 1)]
+
+
+def _citation_key(citation: dict) -> str:
+    passage = citation["passage"]
+    return _digest([passage["source"], passage["excerpt"]])
+
+
+def compare(services, args: EvidenceCompareArgs) -> dict:
+    base = get(services, args.base)
+    current = get(services, args.id)
+    previous = _comparison_citations(base)
+    older_by_key = defaultdict(deque)
+    for citation in previous:
+        older_by_key[_citation_key(citation)].append(citation)
+    added, matched = [], []
+    for citation in _comparison_citations(current):
+        candidates = older_by_key[_citation_key(citation)]
+        if candidates:
+            matched.append((candidates.popleft(), citation))
+        else:
+            added.append(citation)
+    before_positions = [before["position"] for before, _ in matched]
+    old_ranks = {position: rank for rank, position in enumerate(sorted(before_positions))}
+    removed = [citation for citation in previous if citation["position"] not in old_ranks]
+    changed = []
+    for rank, (before, after) in enumerate(matched):
+        moved = old_ranks[before["position"]] != rank
+        note_changed = before["passage"].get("note", "") != after["passage"].get("note", "")
+        if moved or note_changed:
+            changed.append({"before": before, "after": after, "moved": moved, "noteChanged": note_changed})
+    return {
+        "base": {key: base[key] for key in ("id", "title", "reportRef")},
+        "current": {key: current[key] for key in ("id", "title", "reportRef")},
+        "fields": {key: {"before": base[key], "after": current[key]}
+                   for key in ("title", "claim", "questions") if base[key] != current[key]},
+        "citations": {"added": added, "removed": removed, "changed": changed},
+    }
 
 
 def _report_text(report: dict) -> str:

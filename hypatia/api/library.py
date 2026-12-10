@@ -52,6 +52,14 @@ def evidence_history(request: Request, report_id: str):
         raise HTTPException(404, str(error)) from error
 
 
+@router.get("/evidence/{report_id}/compare")
+def compare_evidence(request: Request, report_id: str, base: str):
+    try:
+        return evidence.compare(services(request), evidence.EvidenceCompareArgs(id=report_id, base=base))
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+
+
 @router.post("/evidence/{report_id}/revisions")
 def revise_evidence(request: Request, report_id: str, body: evidence.EvidenceRevisionBody):
     args = evidence.EvidenceRevisionArgs(id=report_id, **body.model_dump())
