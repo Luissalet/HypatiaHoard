@@ -375,7 +375,7 @@ NOTEBOOK_TOOLS: list[Tool] = [
     ),
     Tool(
         "study_evidence_send",
-        "Send an evidence report to a discovery, case hypothesis or editable draft.\n"
+        "Send all or selected citations from a report to a discovery, case hypothesis or editable draft.\n"
         "Sinónimos: enviar evidencias, transferir informe con citas, send evidence report.",
         evidence.EvidenceSendArgs, ann(False, False, True), evidence.send,
     ),

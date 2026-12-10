@@ -68,6 +68,7 @@ class EvidenceSendBody(BaseModel):
     target: EvidenceRef | None = None
     claim: str | None = None
     scope: EvidenceScope | None = None
+    passage_order: list[int] | None = None
 
 
 class EvidenceSendArgs(EvidenceSendBody):
@@ -356,6 +357,14 @@ def _inherit_review_cards(services, base: dict, updated: dict) -> None:
         services.store.kv_set(key, {**inherited, **saved})
 
 
+def _select_passages(passages: list[dict], order: list[int] | None) -> list[dict]:
+    if order is None:
+        return passages
+    if any(position < 1 or position > len(passages) for position in order):
+        raise LookupError("Evidence passage not found in this revision.")
+    return [passages[position - 1] for position in dict.fromkeys(order)]
+
+
 def revise(services, args: EvidenceRevisionArgs) -> dict:
     with services.db.tx():
         base = get(services, args.id)
@@ -363,11 +372,7 @@ def revise(services, args: EvidenceRevisionArgs) -> dict:
         title = " ".join(args.title.split())
         claim = args.claim.strip()
         questions = [question.strip() for question in args.questions if question.strip()]
-        originals = base["passages"]
-        order = args.passage_order if args.passage_order is not None else range(1, len(originals) + 1)
-        if any(position < 1 or position > len(originals) for position in order):
-            raise LookupError("Evidence passage not found in this revision.")
-        passages = [originals[position - 1] for position in dict.fromkeys(order)]
+        passages = list(_select_passages(base["passages"], args.passage_order))
         seen = {_digest(item["source"]) for item in passages}
         for item in _saved_passages(services, args.bookmark_ids):
             ref = _digest(item["source"])
@@ -568,8 +573,9 @@ def send(services, args: EvidenceSendArgs) -> dict:
     claim = (args.claim or report["claim"]).strip()
     if not claim:
         raise ValueError("Write the claim supported by the evidence.")
+    passages = _select_passages(report["passages"], args.passage_order)
     quotes = [{"source": {key: value for key, value in item["source"].items() if value is not None},
-               "excerpt": item["excerpt"]} for item in report["passages"]]
+               "excerpt": item["excerpt"]} for item in passages]
     if args.app == "writer":
         body = "\n\n".join([claim, *(f"- {question}" for question in report["questions"])])
         payload = {"project": target, "sections": [{"key": report["id"], "heading": report["title"], "body": body,

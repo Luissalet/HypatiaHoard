@@ -17,13 +17,13 @@ const emptyRef = { uri: '', revision: '' };
 const copy = {
   es: { title: 'Enviar evidencias', application: 'Destino', claim: 'Afirmación que se envía',
         atlas: 'Proyecto en Atlas', case: 'Expediente en Coase', draft: 'Proyecto en Writer',
-        address: 'Dirección', revision: 'Revisión', send: 'Enviar informe', sent: 'Enviado',
+        address: 'Dirección', revision: 'Revisión', citations: 'Citas que se envían', send: 'Enviar informe', sent: 'Enviado',
         pending: 'Pendiente', refresh: 'Consultar estado', open: 'Abrir resultado',
         error: 'El destino no ha confirmado el envío. Vuelve a intentarlo.',
         openError: 'No se ha podido abrir el resultado.' },
   en: { title: 'Send evidence', application: 'Destination', claim: 'Claim to send',
         atlas: 'Atlas project', case: 'Coase case', draft: 'Writer project',
-        address: 'Address', revision: 'Revision', send: 'Send report', sent: 'Sent',
+        address: 'Address', revision: 'Revision', citations: 'Citations to send', send: 'Send report', sent: 'Sent',
         pending: 'Pending', refresh: 'Check status', open: 'Open result',
         error: 'The destination has not confirmed the delivery. Try again.',
         openError: 'The result could not be opened.' },
@@ -55,6 +55,8 @@ export function EvidenceHandoff({ report, english }: { report: EvidenceReport; e
   const [project, setProject] = useState(emptyRef);
   const [target, setTarget] = useState(emptyRef);
   const [claim, setClaim] = useState(report.claim);
+  const [excluded, setExcluded] = useState<number[]>([]);
+  const passageOrder = report.passages.map((_, index) => index + 1).filter((position) => !excluded.includes(position));
   const [receipts, setReceipts] = useState(report.sent ?? []);
   const [pending, setPending] = useState<string>();
   const [error, setError] = useState<'error' | 'openError'>();
@@ -71,7 +73,10 @@ export function EvidenceHandoff({ report, english }: { report: EvidenceReport; e
       update(await hoardJson<EvidenceReceipt>(`${path}/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ app, claim, project: hasProject ? undefined : project, target: app === 'darwin' ? undefined : target }),
+        body: JSON.stringify({
+          app, claim, project: hasProject ? undefined : project, target: app === 'darwin' ? undefined : target,
+          passage_order: excluded.length ? passageOrder : undefined,
+        }),
       }));
     } catch {
       setError('error');
@@ -137,6 +142,34 @@ export function EvidenceHandoff({ report, english }: { report: EvidenceReport; e
           {!hasProject && <ReferenceFields title={labels.atlas} labels={labels} reference={project} onChange={setProject} />}
           {app !== 'darwin' && <ReferenceFields title={app === 'coase' ? labels.case : labels.draft} labels={labels}
             reference={target} onChange={setTarget} />}
+          <details className="rounded border border-ink-700 px-2">
+            <summary className="cursor-pointer rounded py-2 font-medium text-ink-100">
+              {labels.citations} · {passageOrder.length}/{report.passages.length}
+            </summary>
+            <ol className="divide-y divide-ink-700">
+              {report.passages.map((passage, index) => {
+                const position = index + 1;
+                return (
+                  <li key={position}>
+                    <label className="flex items-start gap-2 py-2">
+                      <input type="checkbox" className="mt-1 shrink-0" checked={!excluded.includes(position)}
+                        onChange={(event) => {
+                          const checked = event.currentTarget.checked;
+                          setExcluded((previous) => checked
+                            ? previous.filter((item) => item !== position) : [...previous, position]);
+                        }} />
+                      <span className="min-w-0 break-words">
+                        <span className="block font-medium text-ink-100">
+                          {[position, passage.title || passage.source.uri, passage.source.locator].filter(Boolean).join(' · ')}
+                        </span>
+                        <span className="block text-xs">{passage.excerpt}</span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ol>
+          </details>
           {error && <p role="alert">{labels[error]}</p>}
           <Button size="sm" type="submit" disabled={!ready || !!pending} loading={pending === 'send'}>{labels.send}</Button>
         </form>

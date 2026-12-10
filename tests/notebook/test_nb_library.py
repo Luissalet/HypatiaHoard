@@ -410,6 +410,40 @@ def test_send_evidence_and_keep_destination_receipts(client, monkeypatch):
     assert {item["app"] for item in evidence.get(svc, report_id)["sent"]} == set(kinds)
 
 
+def test_send_selected_citations_with_the_exact_page_and_revision(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    subject = {"id": "sub1", "name": "Invented optics"}
+    svc.store.put("subject", subject)
+    document = {"uri": "hoard://kafka/document/prism", "revision": "doc-r4"}
+    passages = [{"source": {**document, "locator": f"page:{page}"}, "excerpt": f"Invented page {page}"}
+                for page in (2, 8, 11)]
+    with svc.db.tx():
+        report = evidence._save(svc, subject, "An optical report", "A test claim", [], passages)
+    envelopes = []
+
+    def remote(app, tool, envelope, **kwargs):
+        envelopes.append(envelope)
+        return {"ok": True, "result": {"status": "done",
+                                      "result": {"uri": "hoard://writer/project/optics", "revision": "draft-r2"}}}
+
+    monkeypatch.setattr(evidence.family, "call", remote)
+    args = {"app": "writer", "project": {"uri": "hoard://atlas/project/optics", "revision": "p1"},
+            "target": {"uri": "hoard://writer/project/optics", "revision": "draft-r1"},
+            "passage_order": [3, 1]}
+    receipt = client.post(f"/api/notebook/library/evidence/{report['id']}/send", json=args).json()
+    assert receipt["status"] == "done"
+    assert call_tool(svc, "study_evidence_send", {"id": report["id"], **args}) == receipt
+    assert len(envelopes) == 1
+    assert envelopes[0]["payload"]["sections"][0]["citations"] == [passages[2], passages[0]]
+    args["passage_order"] = [2]
+    another = call_tool(svc, "study_evidence_send", {"id": report["id"], **args})
+    assert another["request_id"] != receipt["request_id"]
+    assert envelopes[1]["payload"]["sections"][0]["citations"] == [passages[1]]
+    assert evidence.get(svc, report["id"])["passages"] == passages
+
+
 def test_save_pending_evidence_question_as_a_review_card(client, monkeypatch):
     from hypatia.notebook import evidence
 
