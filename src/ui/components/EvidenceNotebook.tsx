@@ -82,6 +82,8 @@ const copy = {
     loading: 'Cargando evidencias…', failed: 'No se han podido cargar las evidencias.',
     saveError: 'No se ha podido guardar el informe.', retry: 'Reintentar', open: 'Ver pasaje',
     openError: 'No se ha podido abrir el pasaje.', source: 'Abrir como fuente', revision: 'Revisión',
+    searchCitations: 'Buscar citas', citationHint: 'Página, fragmento, título o nota',
+    citation: 'Cita', noCitationsFound: 'Ninguna cita coincide con la búsqueda.',
     citations: 'Pasajes citados', received: 'Recibido de', copyAddress: 'Copiar dirección', copyPassage: 'Copiar dirección del pasaje',
     copied: 'Dirección copiada.', copyError: 'Selecciona la dirección para copiarla.',
     exportMarkdown: 'Descargar Markdown', exportFailed: 'No se ha podido descargar el informe. Vuelve a intentarlo.',
@@ -103,6 +105,8 @@ const copy = {
     loading: 'Loading evidence…', failed: 'Evidence could not be loaded.',
     saveError: 'The report could not be saved.', retry: 'Try again', open: 'Open passage',
     openError: 'The passage could not be opened.', source: 'Open as a source', revision: 'Revision',
+    searchCitations: 'Find citations', citationHint: 'Page, excerpt, title or note',
+    citation: 'Citation', noCitationsFound: 'No citations match the search.',
     citations: 'Cited passages', received: 'Received from', copyAddress: 'Copy address', copyPassage: 'Copy passage address',
     copied: 'Address copied.', copyError: 'Select the address to copy it.',
     exportMarkdown: 'Download Markdown', exportFailed: 'The report could not be downloaded. Try again.',
@@ -405,6 +409,44 @@ function ExportEvidence({ reportId, english, labels }: { reportId: string; engli
   </div>;
 }
 
+function citationSearchText(value: string) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+function CitationSearch({ passages, labels, onSelect }: {
+  passages: Passage[]; labels: typeof copy.es; onSelect: (position: number) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const words = citationSearchText(query).trim().split(/\s+/).filter(Boolean);
+  const matches = words.length ? passages.flatMap((passage, index) => {
+    const position = index + 1;
+    const searchable = citationSearchText([position, passage.title, passage.source.locator, passage.excerpt, passage.note].join(' '));
+    return words.every((word) => searchable.includes(word)) ? [{ passage, position }] : [];
+  }) : [];
+
+  return <details className="rounded-lg border border-ink-700">
+    <summary className="cursor-pointer rounded-lg px-3 py-2 font-medium text-ink-100">{labels.searchCitations}</summary>
+    <div className="px-3 pb-3">
+      <input type="search" className={field} aria-label={labels.searchCitations} placeholder={labels.citationHint}
+        value={query} onChange={(event) => setQuery(event.target.value)} />
+      {!!words.length && !matches.length && <p role="status" className="pt-2">{labels.noCitationsFound}</p>}
+      {!!matches.length && <ol className="divide-y divide-ink-700 pt-1">
+        {matches.map(({ passage, position }) => (
+          <li key={position}>
+            <button type="button" className="block w-full break-words rounded py-2 text-left hover:bg-ink-700"
+              onClick={() => onSelect(position)}>
+              <span className="block font-medium text-amber-400 underline">
+                {[`${labels.citation} ${position}`, passage.source.locator, passage.title].filter(Boolean).join(' · ')}
+              </span>
+              <span className="line-clamp-2 text-xs">{passage.excerpt}</span>
+            </button>
+          </li>
+        ))}
+      </ol>}
+    </div>
+  </details>;
+}
+
 function focusPassage(position: string | number) {
   const passage = document.getElementById(`evidence-passage-${position}`);
   passage?.focus({ preventScroll: true });
@@ -551,6 +593,8 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
             <EvidenceHistory reportId={report.id} english={english} open={showHistory}
               onOpen={setShowHistory} onSelect={select} />
             {report.claim && <p className="whitespace-pre-wrap break-words text-base text-ink-100">{report.claim}</p>}
+            {report.passages.length > 0 && <CitationSearch key={`citation-search-${report.id}`} passages={report.passages}
+              labels={labels} onSelect={(position) => select(report.id, position)} />}
             {report.questions.length > 0 && <section>
               <h3 className="font-medium text-ink-100">{labels.questions}</h3>
               <EvidenceReview key={report.id} report={report} english={english} />
