@@ -227,6 +227,48 @@ def listing(services, q: str = "", subject: str | None = None) -> dict:
     return {"reports": sorted(found, key=lambda entry: (entry["createdAt"], entry["id"]), reverse=True)}
 
 
+def history(services, args: EvidenceGetArgs) -> dict:
+    report = get(services, args.id)
+    entries = services.store.kv_get(CATALOGUE) or {}
+    editions = {}
+    children: dict[str, list[str]] = {}
+    for entry in entries.values():
+        ident = entry["id"]
+        subject_id = entry.get("subjectId")
+        if subject_id is not None and subject_id != report["subjectId"]:
+            continue
+        if subject_id is None or "previousId" not in entry:
+            saved = services.store.kv_get(f"studyEvidence:{ident}") or {}
+            subject_id = saved.get("subjectId")
+            previous_id = (saved.get("previous") or {}).get("id")
+        else:
+            previous_id = entry["previousId"]
+        if subject_id != report["subjectId"]:
+            continue
+        editions[ident] = {"id": ident, "title": entry["title"], "createdAt": entry["createdAt"], "previousId": previous_id}
+        if previous_id:
+            children.setdefault(previous_id, []).append(ident)
+    if args.id not in editions:
+        return {"revisions": []}
+    root = args.id
+    ancestors = {root}
+    while (parent := editions[root]["previousId"]) in editions and parent not in ancestors:
+        root = parent
+        ancestors.add(root)
+    pending = [(root, 0)]
+    visited = set()
+    revisions = []
+    while pending:
+        ident, depth = pending.pop()
+        if ident in visited:
+            continue
+        visited.add(ident)
+        revisions.append({**editions[ident], "depth": depth})
+        successors = sorted(children.get(ident, []), key=lambda child: (editions[child]["createdAt"], child), reverse=True)
+        pending.extend((child, depth + 1) for child in successors)
+    return {"revisions": revisions}
+
+
 def _report_text(report: dict) -> str:
     blocks = [f"# {report['title']}"]
     if report["claim"]:
@@ -268,7 +310,10 @@ def _save(services, subject: dict, title: str, claim: str, questions: list[str],
               "reference": {"uri": _uri("document", source["id"]), "revision": source["sha256"]},
               "createdAt": services.now_iso()}
     catalogue = services.store.kv_get(CATALOGUE) or {}
-    catalogue[report_id] = {key: report[key] for key in ("id", "title", "subjectId", "subjectName", "createdAt")}
+    catalogue[report_id] = {
+        **{key: report[key] for key in ("id", "title", "subjectId", "subjectName", "createdAt")},
+        "previousId": previous["id"] if previous else None,
+    }
     services.store.kv_set(key, report)
     services.store.kv_set(CATALOGUE, catalogue)
     return report

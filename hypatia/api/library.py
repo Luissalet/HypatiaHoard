@@ -44,6 +44,14 @@ def refresh_evidence_delivery(request: Request, report_id: str, request_id: str)
     return evidence.send_status(services(request), evidence.EvidenceSendStatusArgs(id=report_id, request_id=request_id))
 
 
+@router.get("/evidence/{report_id}/history")
+def evidence_history(request: Request, report_id: str):
+    try:
+        return evidence.history(services(request), evidence.EvidenceGetArgs(id=report_id))
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+
+
 @router.post("/evidence/{report_id}/revisions")
 def revise_evidence(request: Request, report_id: str, body: evidence.EvidenceRevisionBody):
     args = evidence.EvidenceRevisionArgs(id=report_id, **body.model_dump())

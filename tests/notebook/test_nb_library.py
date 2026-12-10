@@ -652,3 +652,29 @@ def test_select_and_reorder_citations_in_a_new_evidence_revision(client, monkeyp
     assert response.status_code == 200 and response.json()["passages"] == [passages[2], passages[0]]
     assert call_tool(svc, "study_evidence_revise", {**args, "id": base["id"]}) == response.json()
     assert evidence.get(svc, base["id"])["passages"] == passages
+
+
+def test_evidence_history_includes_previous_and_sibling_revisions(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    monkeypatch.setattr(evidence.worker, "submit_index", lambda *args: None)
+    svc.store.put("subject", {"id": "sub1", "name": "Invented optics"})
+    with svc.db.tx():
+        subject = svc.resolve_subject("sub1")
+        passages = [{"source": {"uri": "hoard://kafka/document/prism", "revision": "doc-r4", "locator": "page:8"},
+                     "excerpt": "A fictitious beam divides."}]
+        base = evidence._save(svc, subject, "A synthetic study", "Initial claim.", [], passages)
+        evidence._save(svc, subject, "Unrelated study", "Another claim.", [], passages)
+    first, sibling = [evidence.revise(svc, evidence.EvidenceRevisionArgs(
+        id=base["id"], title=title, claim=base["claim"], questions=[],
+    )) for title in ("First follow-up", "Second follow-up")]
+    catalogue = svc.store.kv_get(evidence.CATALOGUE)
+    catalogue[first["id"]].pop("previousId")
+    svc.store.kv_set(evidence.CATALOGUE, catalogue)
+    response = client.get(f"/api/notebook/library/evidence/{first['id']}/history")
+    assert response.status_code == 200 and response.json() == call_tool(svc, "study_evidence_history", {"id": sibling["id"]})
+    versions = response.json()["revisions"]
+    assert versions[0]["id"] == base["id"] and versions[0]["previousId"] is None
+    assert {version["id"] for version in versions[1:]} == {first["id"], sibling["id"]}
+    assert all(version["previousId"] == base["id"] and version["depth"] == 1 for version in versions[1:])

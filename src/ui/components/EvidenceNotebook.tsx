@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { openFamilyAddress } from '@/data/familyOpen';
 import { hoardJson } from '@/data/hoardClient';
 import { Button } from '@/ui/components';
+import { EvidenceHistory } from './EvidenceHistory';
 import { EvidenceRelated } from './EvidenceRelated';
 import { EvidenceReview } from './EvidenceReview';
 import { EvidenceHandoff, type EvidenceReceipt } from './EvidenceHandoff';
@@ -389,6 +390,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
   const listSearch = filters.toString();
   const [creating, setCreating] = useState(false);
   const [revisionBase, setRevisionBase] = useState<EvidenceReport>();
+  const [showHistory, setShowHistory] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<{ route: string; reports?: Summary[]; report?: EvidenceReport; failed?: boolean }>();
   const route = reportId ?? `list:${listSearch}`;
@@ -405,7 +407,10 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
     setRevisionBase(undefined);
     const next = new URLSearchParams(params);
     if (id) next.set('report', id);
-    else next.delete('report');
+    else {
+      next.delete('report');
+      setShowHistory(false);
+    }
     next.delete('passage');
     setParams(next);
   }
@@ -498,6 +503,8 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
                 <ReportAddress key={report.id} uri={report.reportRef.uri} labels={labels} />
               </div>
             </div>
+            <EvidenceHistory reportId={report.id} english={english} open={showHistory}
+              onOpen={setShowHistory} onSelect={select} />
             {report.claim && <p className="whitespace-pre-wrap break-words text-base text-ink-100">{report.claim}</p>}
             {report.questions.length > 0 && <section>
               <h3 className="font-medium text-ink-100">{labels.questions}</h3>
