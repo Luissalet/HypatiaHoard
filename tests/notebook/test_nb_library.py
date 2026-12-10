@@ -929,3 +929,24 @@ def test_delivery_receipt_keeps_project_and_destination_for_reuse(client, monkey
     assert client.get(url).json()["sent"] == [done]
     assert call_tool(svc, "study_evidence_send", {"id": saved["id"], **args}) == done
     assert calls == ["case_attach_hypothesis", "family_delivery_get"]
+
+
+def test_download_one_citation_with_its_original_number_and_note(client):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    subject = {"id": "sub1", "name": "Invented optics"}
+    svc.store.put("subject", subject)
+    document = {"uri": "hoard://kafka/document/prism", "revision": "doc-r4"}
+    passages = [{"source": {**document, "locator": f"page:{n}"}, "excerpt": f"Fictitious page {n}.", "note": f"Note {n}."}
+                for n in (2, 8)]
+    with svc.db.tx():
+        saved = evidence._save(svc, subject, "A prism study", "Fictitious claim", ["A test question"], passages)
+    path = f"/api/notebook/library/evidence/{saved['id']}/markdown"
+    response = client.get(path, params={"position": 2, "language": "en"})
+    args = {"id": saved["id"], "position": 2, "language": "en"}
+    assert response.status_code == 200 and response.json() == call_tool(svc, "study_evidence_markdown", args)
+    content = response.json()["markdown"]
+    assert response.json()["filename"].endswith("-citation-2.md")
+    assert "Citation 2" in content and "Note 8." in content and "#page:8" in content
+    assert "Citation 1" not in content and "Note 2." not in content and "A test question" not in content

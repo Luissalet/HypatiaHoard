@@ -94,7 +94,7 @@ const copy = {
     citations: 'Pasajes citados', received: 'Recibido de', openOrigin: 'Abrir origen',
     openOriginError: 'No se ha podido abrir el origen de la entrega. Vuelve a intentarlo.', copyAddress: 'Copiar dirección', copyPassage: 'Copiar dirección del pasaje',
     copied: 'Dirección copiada.', copyError: 'Selecciona la dirección para copiarla.',
-    exportMarkdown: 'Descargar Markdown', exportFailed: 'No se ha podido descargar el informe. Vuelve a intentarlo.',
+    exportCitation: 'Descargar cita', exportMarkdown: 'Descargar Markdown', exportFailed: 'No se ha podido descargar el informe. Vuelve a intentarlo.',
     archive: 'Archivar informe', archived: 'Informe archivado.', openArchive: 'Abrir documento archivado',
     archiveError: 'No se ha podido archivar el informe.', openArchiveError: 'No se ha podido abrir el documento archivado.',
     publish: 'Publicar en memoria central', published: 'Publicado en memoria central.',
@@ -123,7 +123,7 @@ const copy = {
     citations: 'Cited passages', received: 'Received from', openOrigin: 'Open delivery origin',
     openOriginError: 'The delivery origin could not be opened. Try again.', copyAddress: 'Copy address', copyPassage: 'Copy passage address',
     copied: 'Address copied.', copyError: 'Select the address to copy it.',
-    exportMarkdown: 'Download Markdown', exportFailed: 'The report could not be downloaded. Try again.',
+    exportCitation: 'Download citation', exportMarkdown: 'Download Markdown', exportFailed: 'The report could not be downloaded. Try again.',
     archive: 'Archive report', archived: 'Report archived.', openArchive: 'Open archived document',
     archiveError: 'The report could not be archived.', openArchiveError: 'The archived document could not be opened.',
     publish: 'Publish to central memory', published: 'Published to central memory.',
@@ -377,9 +377,9 @@ function ReportForm({ labels, subjects, previous, onSave, onCancel }: {
   );
 }
 
-function CitedPassage({ passage, labels, position, total, reportId, address, selected, onSelect }: {
+function CitedPassage({ passage, labels, position, total, reportId, english, address, selected, onSelect }: {
   passage: Passage; labels: typeof copy.es; position: number; total: number; reportId: string;
-  address?: EvidenceRef; selected: boolean;
+  english: boolean; address?: EvidenceRef; selected: boolean;
   onSelect: (id: string, position: number) => void;
 }) {
   const origin = passage.reusedFrom;
@@ -414,6 +414,7 @@ function CitedPassage({ passage, labels, position, total, reportId, address, sel
           <Button size="sm" variant="ghost" loading={opening} onClick={() => void openOriginal()}>{labels.open}</Button>
         )}
         {address && <ReportAddress uri={address.uri} labels={labels} copyLabel={labels.copyPassage} />}
+        {selected && <ExportEvidence reportId={reportId} position={position} english={english} labels={labels} />}
         {origin && <Button size="sm" variant="ghost" onClick={() => onSelect(origin.reportId, origin.position)}>
           {labels.originalCitation}
         </Button>}
@@ -552,7 +553,9 @@ function EvidenceOrigin({ origin, labels }: { origin: EvidenceRef; labels: typeo
   </div>;
 }
 
-function ExportEvidence({ reportId, english, labels }: { reportId: string; english: boolean; labels: typeof copy.es }) {
+function ExportEvidence({ reportId, position, english, labels }: {
+  reportId: string; position?: number; english: boolean; labels: typeof copy.es;
+}) {
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -560,8 +563,9 @@ function ExportEvidence({ reportId, english, labels }: { reportId: string; engli
     setLoading(true);
     setFailed(false);
     try {
-      const language = english ? 'en' : 'es';
-      const url = `${endpoint}/${encodeURIComponent(reportId)}/markdown?language=${language}`;
+      const params = new URLSearchParams({ language: english ? 'en' : 'es' });
+      if (position !== undefined) params.set('position', String(position));
+      const url = `${endpoint}/${encodeURIComponent(reportId)}/markdown?${params}`;
       const { markdown, filename } = await hoardJson<{ markdown: string; filename: string }>(url);
       downloadMarkdown(markdown, filename);
     } catch {
@@ -572,7 +576,9 @@ function ExportEvidence({ reportId, english, labels }: { reportId: string; engli
   }
 
   return <div>
-    <Button size="sm" variant="ghost" loading={loading} onClick={() => void download()}>{labels.exportMarkdown}</Button>
+    <Button size="sm" variant="ghost" loading={loading} onClick={() => void download()}>
+      {position === undefined ? labels.exportMarkdown : labels.exportCitation}
+    </Button>
     {failed && <p role="alert">{labels.exportFailed}</p>}
   </div>;
 }
@@ -781,7 +787,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
               <ol className="divide-y divide-ink-700">
                 {report.passages.map((passage, index) => (
                   <CitedPassage key={index} passage={passage} labels={labels} position={index + 1}
-                    total={report.passages.length} reportId={report.id}
+                    total={report.passages.length} reportId={report.id} english={english}
                     address={report.passageRefs?.[index]} selected={selectedPassage === String(index + 1)} onSelect={select} />
                 ))}
               </ol>

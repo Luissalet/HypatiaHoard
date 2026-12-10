@@ -47,9 +47,11 @@ def refresh_evidence_delivery(request: Request, report_id: str, request_id: str)
 
 
 @router.get("/evidence/{report_id}/markdown")
-def export_evidence_markdown(request: Request, report_id: str, language: Literal["es", "en"] = "es"):
+def export_evidence_markdown(request: Request, report_id: str, language: Literal["es", "en"] = "es",
+                             position: int | None = None):
     try:
-        return evidence.markdown_export(services(request), evidence.EvidenceMarkdownArgs(id=report_id, language=language))
+        args = evidence.EvidenceMarkdownArgs(id=report_id, language=language, position=position)
+        return evidence.markdown_export(services(request), args)
     except LookupError as error:
         raise HTTPException(404, str(error)) from error
 

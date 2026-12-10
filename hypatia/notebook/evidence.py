@@ -120,6 +120,7 @@ class EvidenceGetArgs(BaseModel):
 
 class EvidenceMarkdownArgs(EvidenceGetArgs):
     language: Literal["es", "en"] = "es"
+    position: int | None = None
 
 
 class EvidenceCompareArgs(EvidenceGetArgs):
@@ -348,10 +349,13 @@ def markdown_export(services, args: EvidenceMarkdownArgs) -> dict:
     blocks = [f"# {report['title']}", f"[{labels['report']}](<{report_address}>)"]
     if report["claim"]:
         blocks.extend((f"## {labels['claim']}", report["claim"]))
-    if report["questions"]:
+    if args.position is None and report["questions"]:
         blocks.extend((f"## {labels['questions']}", "\n".join(f"- {question}" for question in report["questions"])))
     blocks.append(f"## {labels['passages']}")
-    for position, (passage, ref) in enumerate(zip(report["passages"], report["passageRefs"]), 1):
+    order = None if args.position is None else [args.position]
+    for position in _passage_positions(len(report["passages"]), order):
+        passage = report["passages"][position - 1]
+        ref = report["passageRefs"][position - 1]
         citation_address = _address(ref)
         source = passage["source"]
         source_address = _address(source)
@@ -365,7 +369,8 @@ def markdown_export(services, args: EvidenceMarkdownArgs) -> dict:
         if passage.get("reusedFrom"):
             origin = _address(passage["reusedFrom"]["ref"])
             blocks.append(f"[{labels['cited_from']}](<{origin}>)")
-    return {"filename": f"evidence-{args.id}.md", "markdown": "\n\n".join(blocks) + "\n"}
+    suffix = f"-citation-{args.position}" if args.position is not None else ""
+    return {"filename": f"evidence-{args.id}{suffix}.md", "markdown": "\n\n".join(blocks) + "\n"}
 
 
 def _report_text(report: dict) -> str:
