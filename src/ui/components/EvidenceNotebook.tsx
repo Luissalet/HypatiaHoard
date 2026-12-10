@@ -75,7 +75,7 @@ const copy = {
     create: 'Nuevo informe', cancel: 'Cancelar', back: 'Volver a evidencias', save: 'Guardar informe',
     subject: 'Asignatura', subjectEmpty: 'Elige una asignatura', title: 'Título', claim: 'Afirmación',
     searchReports: 'Buscar informes', searchHint: 'Título o asignatura', allSubjects: 'Todas las asignaturas',
-    emptySearch: 'Ningún informe coincide con esta búsqueda.',
+    latest: 'Solo revisiones vigentes', emptySearch: 'Ningún informe coincide con la búsqueda y los filtros.',
     questions: 'Preguntas pendientes', questionHint: 'Una pregunta por línea', passages: 'Pasajes guardados',
     emptyPassages: 'Guarda un pasaje para citarlo en el informe.', empty: 'Aún no hay informes de evidencias.',
     loading: 'Cargando evidencias…', failed: 'No se han podido cargar las evidencias.',
@@ -95,7 +95,7 @@ const copy = {
     create: 'New report', cancel: 'Cancel', back: 'Back to evidence', save: 'Save report',
     subject: 'Subject', subjectEmpty: 'Choose a subject', title: 'Title', claim: 'Claim',
     searchReports: 'Find reports', searchHint: 'Title or subject', allSubjects: 'All subjects',
-    emptySearch: 'No reports match this search.',
+    latest: 'Latest revisions only', emptySearch: 'No reports match the search and filters.',
     questions: 'Open questions', questionHint: 'One question per line', passages: 'Saved passages',
     emptyPassages: 'Save a passage to cite it here.', empty: 'No evidence reports yet.',
     loading: 'Loading evidence…', failed: 'Evidence could not be loaded.',
@@ -384,9 +384,11 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
   const selectedPassage = params.get('passage');
   const query = params.get('evidence_q') ?? '';
   const subject = params.get('evidence_subject') ?? '';
+  const latest = params.get('evidence_latest') === '1';
   const filters = new URLSearchParams();
   if (query.trim()) filters.set('q', query.trim());
   if (subject) filters.set('subject', subject);
+  if (latest) filters.set('latest_only', 'true');
   const listSearch = filters.toString();
   const [creating, setCreating] = useState(false);
   const [revisionBase, setRevisionBase] = useState<EvidenceReport>();
@@ -395,7 +397,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
   const [data, setData] = useState<{ route: string; reports?: Summary[]; report?: EvidenceReport; failed?: boolean }>();
   const route = reportId ?? `list:${listSearch}`;
 
-  function updateFilter(key: 'evidence_q' | 'evidence_subject', value: string) {
+  function updateFilter(key: 'evidence_q' | 'evidence_subject' | 'evidence_latest', value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
@@ -469,6 +471,11 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
                   <option value="">{labels.allSubjects}</option>
                   {subjects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
                 </select>
+              </label>
+              <label className="flex items-center gap-2 py-1 sm:col-span-2">
+                <input type="checkbox" checked={latest} className="shrink-0"
+                  onChange={(event) => updateFilter('evidence_latest', event.target.checked ? '1' : '')} />
+                {labels.latest}
               </label>
             </div>
           )}

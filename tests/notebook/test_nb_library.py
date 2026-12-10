@@ -743,3 +743,31 @@ def test_compare_evidence_revisions_with_exact_citation_addresses(client, monkey
     assert moved["before"]["ref"] == evidence.get(svc, initial["id"])["passageRefs"][2]
     assert moved["after"]["ref"] == evidence.get(svc, next_report["id"])["passageRefs"][0]
     assert annotated["noteChanged"] and annotated["after"]["passage"]["note"] == "The aperture changed."
+
+
+def test_filter_evidence_to_the_latest_revision_of_each_branch(client, monkeypatch):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    monkeypatch.setattr(evidence.worker, "submit_index", lambda *args: None)
+    subject = {"id": "sub1", "name": "Invented optics"}
+    svc.store.put("subject", subject)
+    passages = [{"source": {"uri": "hoard://kafka/document/prism", "revision": "doc-r4", "locator": "page:8"},
+                 "excerpt": "A fictitious beam divides."}]
+    with svc.db.tx():
+        initial = evidence._save(svc, subject, "First prism", "A test claim", [], passages)
+    first, alternative = [evidence.revise(svc, evidence.EvidenceRevisionArgs(
+        id=initial["id"], title=title, claim=initial["claim"], questions=[],
+    )) for title in ("Prism in light", "Prism in shade")]
+    latest = evidence.revise(svc, evidence.EvidenceRevisionArgs(
+        id=first["id"], title="Prism in daylight", claim=initial["claim"], questions=[],
+    ))
+    stored = svc.store.kv_get(evidence.CATALOGUE)
+    stored[latest["id"]].pop("previousId")
+    svc.store.kv_set(evidence.CATALOGUE, stored)
+    query = {"q": "prism", "subject": "sub1", "latest_only": True}
+    response = client.get("/api/notebook/library/evidence", params=query)
+    assert response.status_code == 200 and response.json() == call_tool(svc, "study_evidence_list", query)
+    assert {item["id"] for item in response.json()["reports"]} == {latest["id"], alternative["id"]}
+    assert len(evidence.listing(svc)["reports"]) == 4
+    assert evidence.listing(svc, q="first", latest_only=True)["reports"] == []

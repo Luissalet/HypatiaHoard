@@ -15,8 +15,8 @@ router = APIRouter(prefix="/api/notebook/library")
 
 
 @router.get("/evidence")
-def list_evidence(request: Request, q: str = "", subject: str | None = None):
-    return evidence.listing(services(request), q, subject)
+def list_evidence(request: Request, q: str = "", subject: str | None = None, latest_only: bool = False):
+    return evidence.listing(services(request), q, subject, latest_only)
 
 
 @router.post("/evidence/import")

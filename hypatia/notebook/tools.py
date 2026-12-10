@@ -411,9 +411,9 @@ NOTEBOOK_TOOLS: list[Tool] = [
     ),
     Tool(
         "study_evidence_list",
-        "Find evidence reports by title or subject in the notebook library.\n"
+        "Find evidence reports by title or subject and optionally keep only the latest revision of each branch.\n"
         "Sinónimos: listar evidencias, informes de evidencias, list evidence reports.",
-        evidence.EvidenceListArgs, ann(True), lambda services, args: evidence.listing(services, args.q, args.subject),
+        evidence.EvidenceListArgs, ann(True), lambda services, args: evidence.listing(services, args.q, args.subject, args.latest_only),
     ),
     Tool(
         "study_evidence_get",

@@ -103,6 +103,7 @@ class EvidenceRevisionArgs(EvidenceRevisionBody):
 class EvidenceListArgs(BaseModel):
     q: str = ""
     subject: str | None = None
+    latest_only: bool = False
 
 
 class EvidenceGetArgs(BaseModel):
@@ -214,21 +215,27 @@ def start_review(services, args: EvidenceGetArgs) -> dict:
     return study.start_selection(services, ordered)
 
 
-def listing(services, q: str = "", subject: str | None = None) -> dict:
+def _catalogue_lineage(services, entry: dict) -> tuple[str | None, str | None]:
+    subject = entry.get("subjectId")
+    if subject is not None and "previousId" in entry:
+        return subject, entry["previousId"]
+    saved = services.store.kv_get(f"studyEvidence:{entry['id']}") or {}
+    return subject or saved.get("subjectId"), entry.get("previousId", (saved.get("previous") or {}).get("id"))
+
+
+def listing(services, q: str = "", subject: str | None = None, latest_only: bool = False) -> dict:
     entries = services.store.kv_get(CATALOGUE) or {}
+    superseded = {_catalogue_lineage(services, entry)[1] for entry in entries.values()} if latest_only else set()
     terms = normalize_text(q).split()
     found = []
     for entry in entries.values():
+        if entry["id"] in superseded:
+            continue
         text = normalize_text(f"{entry['title']} {entry['subjectName']}")
         if terms and not all(term in text for term in terms):
             continue
-        if subject:
-            subject_id = entry.get("subjectId")
-            if subject_id is None:
-                saved = services.store.kv_get(f"studyEvidence:{entry['id']}") or {}
-                subject_id = saved.get("subjectId")
-            if subject_id != subject:
-                continue
+        if subject and (entry.get("subjectId") or _catalogue_lineage(services, entry)[0]) != subject:
+            continue
         found.append({key: entry[key] for key in ("id", "title", "subjectName", "createdAt")})
     return {"reports": sorted(found, key=lambda entry: (entry["createdAt"], entry["id"]), reverse=True)}
 
@@ -243,12 +250,7 @@ def history(services, args: EvidenceGetArgs) -> dict:
         subject_id = entry.get("subjectId")
         if subject_id is not None and subject_id != report["subjectId"]:
             continue
-        if subject_id is None or "previousId" not in entry:
-            saved = services.store.kv_get(f"studyEvidence:{ident}") or {}
-            subject_id = saved.get("subjectId")
-            previous_id = (saved.get("previous") or {}).get("id")
-        else:
-            previous_id = entry["previousId"]
+        subject_id, previous_id = _catalogue_lineage(services, entry)
         if subject_id != report["subjectId"]:
             continue
         editions[ident] = {"id": ident, "title": entry["title"], "createdAt": entry["createdAt"], "previousId": previous_id}
