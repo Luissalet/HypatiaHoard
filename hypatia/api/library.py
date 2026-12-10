@@ -1,5 +1,7 @@
 """Search indexed notebook passages across the study bank."""
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from ..notebook.retrieval import search_library
@@ -42,6 +44,14 @@ def send_evidence(request: Request, report_id: str, body: evidence.EvidenceSendB
 @router.post("/evidence/{report_id}/sent/{request_id}")
 def refresh_evidence_delivery(request: Request, report_id: str, request_id: str):
     return evidence.send_status(services(request), evidence.EvidenceSendStatusArgs(id=report_id, request_id=request_id))
+
+
+@router.get("/evidence/{report_id}/markdown")
+def export_evidence_markdown(request: Request, report_id: str, language: Literal["es", "en"] = "es"):
+    try:
+        return evidence.markdown_export(services(request), evidence.EvidenceMarkdownArgs(id=report_id, language=language))
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
 
 
 @router.get("/evidence/{report_id}/history")

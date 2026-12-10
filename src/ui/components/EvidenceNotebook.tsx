@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { openFamilyAddress } from '@/data/familyOpen';
+import { downloadMarkdown } from '@/data/exportStudyGuide';
 import { hoardJson } from '@/data/hoardClient';
 import { Button } from '@/ui/components';
 import { EvidenceHistory } from './EvidenceHistory';
@@ -83,6 +84,7 @@ const copy = {
     openError: 'No se ha podido abrir el pasaje.', source: 'Abrir como fuente', revision: 'Revisión',
     citations: 'Pasajes citados', received: 'Recibido de', copyAddress: 'Copiar dirección', copyPassage: 'Copiar dirección del pasaje',
     copied: 'Dirección copiada.', copyError: 'Selecciona la dirección para copiarla.',
+    exportMarkdown: 'Descargar Markdown', exportFailed: 'No se ha podido descargar el informe. Vuelve a intentarlo.',
     archive: 'Archivar informe', archived: 'Informe archivado.', openArchive: 'Abrir documento archivado',
     archiveError: 'No se ha podido archivar el informe.', openArchiveError: 'No se ha podido abrir el documento archivado.',
     publish: 'Publicar en memoria central', published: 'Publicado en memoria central.',
@@ -103,6 +105,7 @@ const copy = {
     openError: 'The passage could not be opened.', source: 'Open as a source', revision: 'Revision',
     citations: 'Cited passages', received: 'Received from', copyAddress: 'Copy address', copyPassage: 'Copy passage address',
     copied: 'Address copied.', copyError: 'Select the address to copy it.',
+    exportMarkdown: 'Download Markdown', exportFailed: 'The report could not be downloaded. Try again.',
     archive: 'Archive report', archived: 'Report archived.', openArchive: 'Open archived document',
     archiveError: 'The report could not be archived.', openArchiveError: 'The archived document could not be opened.',
     publish: 'Publish to central memory', published: 'Published to central memory.',
@@ -377,6 +380,31 @@ function ArchiveEvidence({ report, labels }: { report: EvidenceReport; labels: t
   );
 }
 
+function ExportEvidence({ reportId, english, labels }: { reportId: string; english: boolean; labels: typeof copy.es }) {
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function download() {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const language = english ? 'en' : 'es';
+      const url = `${endpoint}/${encodeURIComponent(reportId)}/markdown?language=${language}`;
+      const { markdown, filename } = await hoardJson<{ markdown: string; filename: string }>(url);
+      downloadMarkdown(markdown, filename);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return <div>
+    <Button size="sm" variant="ghost" loading={loading} onClick={() => void download()}>{labels.exportMarkdown}</Button>
+    {failed && <p role="alert">{labels.exportFailed}</p>}
+  </div>;
+}
+
 function focusPassage(position: string | number) {
   const passage = document.getElementById(`evidence-passage-${position}`);
   passage?.focus({ preventScroll: true });
@@ -517,6 +545,7 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
                   {labels.revise}
                 </Button>
                 <ReportAddress key={report.id} uri={report.reportRef.uri} labels={labels} />
+                <ExportEvidence key={`export-${report.id}`} reportId={report.id} english={english} labels={labels} />
               </div>
             </div>
             <EvidenceHistory reportId={report.id} english={english} open={showHistory}

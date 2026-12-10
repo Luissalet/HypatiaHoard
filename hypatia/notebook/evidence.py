@@ -110,6 +110,10 @@ class EvidenceGetArgs(BaseModel):
     id: str
 
 
+class EvidenceMarkdownArgs(EvidenceGetArgs):
+    language: Literal["es", "en"] = "es"
+
+
 class EvidenceCompareArgs(EvidenceGetArgs):
     base: str
 
@@ -317,6 +321,40 @@ def compare(services, args: EvidenceCompareArgs) -> dict:
                    for key in ("title", "claim", "questions") if base[key] != current[key]},
         "citations": {"added": added, "removed": removed, "changed": changed},
     }
+
+
+MARKDOWN_LABELS = {
+    "es": {"report": "Abrir informe", "claim": "Afirmación", "questions": "Preguntas pendientes",
+           "passages": "Pasajes citados", "citation": "Cita", "source": "Abrir original",
+           "note": "Nota", "revision": "Revisión de origen"},
+    "en": {"report": "Open report", "claim": "Claim", "questions": "Open questions",
+           "passages": "Cited passages", "citation": "Citation", "source": "Open original",
+           "note": "Note", "revision": "Original revision"},
+}
+
+
+def markdown_export(services, args: EvidenceMarkdownArgs) -> dict:
+    report = get(services, args.id)
+    labels = MARKDOWN_LABELS[args.language]
+    report_address = _address(report["reportRef"])
+    blocks = [f"# {report['title']}", f"[{labels['report']}](<{report_address}>)"]
+    if report["claim"]:
+        blocks.extend((f"## {labels['claim']}", report["claim"]))
+    if report["questions"]:
+        blocks.extend((f"## {labels['questions']}", "\n".join(f"- {question}" for question in report["questions"])))
+    blocks.append(f"## {labels['passages']}")
+    for position, (passage, ref) in enumerate(zip(report["passages"], report["passageRefs"]), 1):
+        citation_address = _address(ref)
+        source = passage["source"]
+        source_address = _address(source)
+        blocks.append(f"### [{labels['citation']} {position}](<{citation_address}>)")
+        if passage.get("title"):
+            blocks.append(passage["title"])
+        blocks.append("\n".join(f"> {line}" for line in passage["excerpt"].splitlines()))
+        if passage.get("note"):
+            blocks.append(f"**{labels['note']}**\n\n{passage['note']}")
+        blocks.append(f"[{labels['source']}](<{source_address}>) · {labels['revision']} {source['revision']}")
+    return {"filename": f"evidence-{args.id}.md", "markdown": "\n\n".join(blocks) + "\n"}
 
 
 def _report_text(report: dict) -> str:

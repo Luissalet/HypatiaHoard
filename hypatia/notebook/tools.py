@@ -332,6 +332,12 @@ def run_tutor_turn(services: Any, args: TutorTurnArgs) -> dict[str, Any]:
 
 NOTEBOOK_TOOLS: list[Tool] = [
     Tool(
+        "study_evidence_markdown",
+        "Export an annotated evidence report as Markdown with exact passage and original source links.\n"
+        "Sinónimos: descargar informe en Markdown, exportar evidencias, export evidence report.",
+        evidence.EvidenceMarkdownArgs, ann(True), evidence.markdown_export,
+    ),
+    Tool(
         "study_evidence_compare",
         "Compare two evidence report revisions, including changed text and exact citation references.\n"
         "Sinónimos: comparar revisiones de evidencias, cambios del informe, compare evidence revisions.",

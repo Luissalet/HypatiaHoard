@@ -809,3 +809,32 @@ def test_sent_evidence_receipt_keeps_selected_pages_when_confirmed(client, monke
     assert call_tool(svc, "study_evidence_send", {"id": report["id"], **args}) == confirmed
     assert client.get(path).json()["sent"] == [confirmed]
     assert calls == ["discovery_from_evidence", "family_delivery_get"]
+
+
+def test_download_annotated_evidence_markdown_with_exact_links(client):
+    from hypatia.notebook import evidence
+
+    svc = client.services
+    subject = {"id": "sub1", "name": "Invented optics"}
+    svc.store.put("subject", subject)
+    document = {"uri": "hoard://kafka/document/prism", "revision": "doc-r4"}
+    passages = [{"source": {**document, "locator": "page:8"}, "excerpt": "First line.\nSecond line.", "note": "Fictitious note"},
+                {"source": {**document, "locator": "page:11"}, "excerpt": "Another page."}]
+    with svc.db.tx():
+        saved = evidence._save(svc, subject, "An optical report", "A test claim", ["What moves?"], passages)
+    report = evidence.get(svc, saved["id"])
+    url = f"/api/notebook/library/evidence/{report['id']}/markdown"
+    response = client.get(url, params={"language": "en"})
+    export = call_tool(svc, "study_evidence_markdown", {"id": report["id"], "language": "en"})
+    assert response.status_code == 200 and response.json() == export
+    assert export["filename"] == f"evidence-{report['id']}.md"
+    content = export["markdown"]
+    assert content.startswith("# An optical report\n")
+    for phrase in ("## Claim", "A test claim", "- What moves?", "Fictitious note", "> First line.\n> Second line."):
+        assert phrase in content
+    assert content.index("#page:8") < content.index("#page:11")
+    assert report["reportRef"]["uri"] in content
+    for ref, locator in zip(report["passageRefs"], ("page:8", "page:11")):
+        assert f"(<{ref['uri']}>)" in content
+        assert f"(<{document['uri']}#{locator}>)" in content
+    assert "## Pasajes citados" in client.get(url).json()["markdown"]
