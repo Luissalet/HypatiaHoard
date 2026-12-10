@@ -89,22 +89,21 @@ def test_calculus_rejects_mismatched_or_invalid_arguments(operation, extra):
         math_tool.compute(operation, "1", **extra)
 
 
-def test_worker_timeout_terminates_the_real_process(monkeypatch):
-    run = subprocess.run
+@pytest.mark.parametrize(("ready", "expected"), [(False, "could not start"), (True, "did not finish")])
+def test_worker_timeout_terminates_the_real_process(monkeypatch, ready, expected):
     popen = subprocess.Popen
     children = []
 
-    def observe_child(*args, **kwargs):
-        child = popen(*args, **kwargs)
+    def slow_worker(command, **kwargs):
+        script = "import time; " + ("print('ready', flush=True); " if ready else "") + "time.sleep(30)"
+        child = popen([sys.executable, "-c", script], **kwargs)
         children.append(child)
         return child
 
-    def slow_worker(command, **kwargs):
-        return run([sys.executable, "-c", "import time; time.sleep(30)"], **{**kwargs, "timeout": 0.1})
-
-    monkeypatch.setattr(subprocess, "Popen", observe_child)
-    monkeypatch.setattr(subprocess, "run", slow_worker)
-    with pytest.raises(ValueError, match="did not finish"):
+    monkeypatch.setattr(subprocess, "Popen", slow_worker)
+    monkeypatch.setattr(math_tool, "WORKER_START_S", 30 if ready else 0.1)
+    monkeypatch.setattr(math_tool, "CALCULUS_TIMEOUT_S", 0.1)
+    with pytest.raises(ValueError, match=expected):
         math_tool.compute("integrate", "x")
     assert len(children) == 1 and children[0].poll() is not None
 

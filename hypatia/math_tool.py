@@ -10,12 +10,15 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from threading import Thread
 
 import sympy as sp
 
 
 FUNCTIONS = {"sqrt": sp.sqrt, "sin": sp.sin, "cos": sp.cos, "exp": sp.exp, "log": sp.log}
 CONSTANTS = {"pi": sp.pi, "E": sp.E}
+WORKER_START_S = 60
+CALCULUS_TIMEOUT_S = 15
 
 
 def parse_expression(source: str, variable: str, *, polynomial: bool = False,
@@ -240,15 +243,28 @@ def compute(operation: str, expression: str, variable: str = "x", *,
                      lower=lower, upper=upper, point=point, side=side)
     if operation not in ("integrate", "limit"):
         return _compute(**arguments)
-    # Symbolic calculus can fail to finish even on a short formula. A separate
-    # process keeps the server responsive and can actually be stopped on Windows.
-    try:
-        worker = subprocess.run([sys.executable, str(Path(__file__).resolve())],
-                                input=json.dumps(arguments), capture_output=True, text=True,
-                                timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=True)
-    except subprocess.TimeoutExpired as error:
-        raise ValueError("Calculation did not finish in 15 seconds. Simplify the expression and try again.") from error
-    payload = json.loads(worker.stdout)
+    # Time spent importing SymPy on a loaded machine is separate from the symbolic calculation.
+    command = [sys.executable, str(Path(__file__).resolve())]
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          text=True, encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as worker:
+        ready: list[str] = []
+        reader = Thread(target=lambda: ready.append(worker.stdout.readline()), daemon=True)
+        reader.start()
+        reader.join(WORKER_START_S)
+        if ready != ["ready\n"]:
+            worker.kill()
+            reader.join()
+            raise ValueError("The symbolic calculation worker could not start.")
+        try:
+            output, _ = worker.communicate(json.dumps(arguments), timeout=CALCULUS_TIMEOUT_S)
+        except subprocess.TimeoutExpired as error:
+            worker.kill()
+            worker.communicate()
+            raise ValueError(f"Calculation did not finish in {CALCULUS_TIMEOUT_S} seconds. "
+                             "Simplify the expression and try again.") from error
+    if worker.returncode:
+        raise ValueError("The symbolic calculation worker failed.")
+    payload = json.loads(output)
     if "error" in payload:
         raise ValueError(payload["error"])
     return payload
@@ -728,6 +744,7 @@ def linear_system(coefficients: list[list[str]], constants: list[str], variables
 
 
 if __name__ == "__main__":
+    print("ready", flush=True)
     try:
         print(json.dumps(_compute(**json.load(sys.stdin))))
     except ValueError as error:
