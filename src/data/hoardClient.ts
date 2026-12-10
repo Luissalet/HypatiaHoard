@@ -482,7 +482,9 @@ export async function getSyncState(): Promise<SyncState> {
 
 // ─── Open by URI ──────────────────────────────────────────────────────────
 
-export type LocateKind = 'source' | 'citation' | 'question';
+export const LOCATE_KINDS = ['source', 'citation', 'question', 'subject', 'topic', 'concept', 'exam',
+  'session', 'deliverable', 'chat', 'studio'] as const;
+export type LocateKind = typeof LOCATE_KINDS[number];
 
 export interface LocatedPassage {
   chunk: number;
@@ -495,9 +497,10 @@ export interface LocatedPassage {
 /** Where an item named by the central memory lives: its subject (server id) and its place. */
 export interface Located {
   kind: LocateKind;
-  subjectId: string;
+  subjectId: string | null;
   sourceId?: string;
   title?: string;
+  completed?: boolean;
   passage?: LocatedPassage | null;
   tab?: 'chat' | 'tutor' | 'studio';
   chatId?: string;
@@ -506,6 +509,6 @@ export interface Located {
   questionId?: string;
 }
 
-export async function locateItem(kind: LocateKind, id: string, chunk?: number): Promise<Located> {
-  return (await hoardJson(`/notebook/locate${qs({ kind, id, chunk })}`)) as Located;
+export async function locateItem(kind: LocateKind, id: string, chunk?: number, signal?: AbortSignal): Promise<Located> {
+  return (await hoardJson(`/notebook/locate${qs({ kind, id, chunk })}`, { signal })) as Located;
 }
