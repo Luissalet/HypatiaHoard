@@ -182,6 +182,8 @@ export interface Question {
    * de Links Hoard). Lo pone el servidor al añadir tarjetas; no entra en contentHash.
    */
   sourceRef?: string;
+  /** Source locations captured on FAQ conversion. Verify on the server before opening. */
+  notebookSources?: { sourceId: string; page: number | null; chunkId: number; stamp: string }[];
 
   /**
    * Nota personal del usuario. LOCAL — nunca se exporta al banco global,

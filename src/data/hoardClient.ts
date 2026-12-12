@@ -440,6 +440,19 @@ export async function studioToPage(id: string): Promise<Obj> {
   return (await hoardJson(`/notebook/studio/${encodeURIComponent(id)}/to-page`, jsonInit('POST', {}))) as Obj;
 }
 
+export interface QuestionEvidence {
+  questionId: string;
+  locations: (
+    | { status: 'verified'; sourceId: string; page: number | null; filename: string; chunkId: number; uri: string }
+    | { status: 'changed' | 'removed'; page: number | null }
+  )[];
+  relatedQuestionIds: string[];
+}
+
+export async function questionEvidence(id: string): Promise<QuestionEvidence> {
+  return await hoardJson(`/notebook/questions/${encodeURIComponent(id)}/evidence`) as QuestionEvidence;
+}
+
 export async function studioToQuestions(id: string): Promise<Obj> {
   return (await hoardJson(`/notebook/studio/${encodeURIComponent(id)}/to-questions`, jsonInit('POST', {}))) as Obj;
 }

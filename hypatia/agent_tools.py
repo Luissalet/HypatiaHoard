@@ -583,6 +583,9 @@ def run_questions_search(services: Services, args: QuestionsSearchArgs) -> dict:
 
 def run_question_get(services: Services, args: QuestionRef) -> dict:
     q = _question(services, args.id, args.prompt, args.subject)
+    if q.get("notebookSources"):
+        from .notebook.studio import question_evidence
+        return {"question": q, "evidence": question_evidence(services, q["id"])}
     return {"question": q}
 
 
@@ -940,6 +943,7 @@ STUDY_TOOLS: list[Tool] = [
          run_questions_search),
     Tool("question_get", "Get one question with its answer, stats and notes, by id or exact prompt. Keywords: ver pregunta."
          "\nReturns the full stored record (options, correctOptionIds, modelAnswer, blanks, explanation, stats, notes)."
+         " Questions linked to a notebook FAQ also return evidence.locations and evidence.relatedQuestionIds."
          + SYN + "ver pregunta, detalle de pregunta, respuesta de la pregunta.", QuestionRef, ann(True), run_question_get),
     Tool("questions_add", "Add exam questions to a subject (write): TEST, DESARROLLO, COMPLETAR, PRACTICO. Keywords: añadir preguntas."
          "\nExtractedQuestion shape. Idempotent per subject on the content hash (duplicates come back existing: true). "

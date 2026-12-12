@@ -7,6 +7,7 @@ citations always point at real chunks.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 import uuid
@@ -382,7 +383,11 @@ def _generate(services: Any, item: dict[str, Any], check: Callable[[], None]) ->
             a_clean, cites = retrieval.apply_citations(a, passages)
             for c in cites:
                 all_cites[c["n"]] = c
-            items.append({q_key: q, a_key: a_clean, "citations": cites})
+            saved = {q_key: q, a_key: a_clean, "citations": cites}
+            if kind == "faq":
+                # The student may convert this FAQ after the source has been replaced.
+                saved["notebookSources"] = _question_sources(services, item["subject_id"], cites)
+            items.append(saved)
             md.append(f"### {q}\n\n{a_clean}\n" if kind == "faq" else f"- **{q}**: {a_clean}")
         if not items:
             raise ValueError("El modelo no devolvió elementos utilizables")
@@ -491,6 +496,93 @@ def _topic_for_questions(services: Any, sid: str, scope: dict[str, Any]) -> str:
     return topic["id"]
 
 
+def _passage_stamp(passage: dict) -> str:
+    fields = [passage[k] for k in ("source_id", "sha256", "ord", "page", "text")]
+    return hashlib.sha256(json.dumps(fields, ensure_ascii=False).encode()).hexdigest()
+
+
+_QUESTION_PASSAGE = """SELECT c.id, c.source_id, c.page, c.ord, c.text, s.sha256, s.filename
+    FROM chunks c JOIN sources s ON s.id=c.source_id
+    WHERE s.status='indexed' AND s.subject_id=? AND c.source_id=?"""
+
+
+def _question_sources(services: Any, sid: str, citations: list[dict]) -> list[dict]:
+    """Keep only an unambiguous original passage. A filename or page alone cannot identify it."""
+    refs = []
+    for citation in citations:
+        source_id = citation.get("sourceId")
+        quote = " ".join((citation.get("snippet") or "").split())
+        if not source_id or not quote:
+            continue
+        candidates = rows(services, _QUESTION_PASSAGE + " AND c.page IS ?",
+                          (sid, source_id, citation.get("page")))
+        matches = [p for p in candidates if retrieval.snippet(p["text"]) == quote]
+        if len(matches) == 1:
+            p = matches[0]
+            ref = {"sourceId": source_id, "page": p["page"], "chunkId": p["id"], "stamp": _passage_stamp(p)}
+            if ref not in refs:
+                refs.append(ref)
+    return refs
+
+
+def question_evidence(services: Any, question_id: str) -> dict[str, Any]:
+    """Verified notebook locations and alternative practice IDs, never the answers."""
+    q = services.store.get("question", question_id)
+    if not q:
+        raise LookupError("Pregunta no encontrada")
+    sid = q["subjectId"]
+    checked = {}
+
+    def references(question):
+        # Older bank imports need not carry notebook metadata. An incomplete
+        # reference on one imported question should not break the rest of the bank.
+        refs = question.get("notebookSources")
+        if not isinstance(refs, list):
+            return
+        for ref in refs:
+            if (isinstance(ref, dict) and isinstance(ref.get("sourceId"), str)
+                    and type(ref.get("chunkId")) is int and 0 < ref["chunkId"] <= 2**53 - 1
+                    and (ref.get("page") is None or type(ref["page"]) is int)
+                    and isinstance(ref.get("stamp"), str)):
+                yield ref
+
+    def resolve(ref):
+        key = (ref.get("sourceId"), ref.get("chunkId"), ref.get("stamp"))
+        if key not in checked:
+            p = row(services, _QUESTION_PASSAGE + " AND c.id=?", (sid, key[0], key[1]))
+            checked[key] = p if p and _passage_stamp(p) == key[2] else None
+        p = checked[key]
+        return p if p and p["page"] == ref.get("page") else None
+
+    locations = []
+    pages = set()
+    chunks = set()
+    for ref in references(q):
+        p = resolve(ref)
+        if not p:
+            exists = row(services, "SELECT id FROM sources WHERE subject_id=? AND id=?", (sid, ref["sourceId"]))
+            locations.append({"status": "changed" if exists else "removed", "page": ref.get("page")})
+            continue
+        chunks.add((p["source_id"], p["id"]))
+        if p["page"] is not None:
+            pages.add((p["source_id"], p["page"]))
+        locations.append({"status": "verified", "sourceId": p["source_id"], "chunkId": p["id"],
+                          "filename": p["filename"], "page": p["page"],
+                          "uri": retrieval.passage_address(p["source_id"], p["ord"], p["id"], p["page"])})
+
+    related = []
+    if chunks:
+        for other in services.store.list("question", sid):
+            if other["id"] == question_id or (other.get("prompt") or "").strip().casefold() == q["prompt"].strip().casefold():
+                continue
+            for ref in references(other):
+                same_chunk = (ref["sourceId"], ref["chunkId"]) in chunks
+                if (same_chunk or (ref["sourceId"], ref.get("page")) in pages) and resolve(ref):
+                    related.append(other["id"])
+                    break
+    return {"questionId": question_id, "locations": locations, "relatedQuestionIds": related}
+
+
 def to_questions(services: Any, item_id: str) -> dict[str, Any]:
     """FAQ → DESARROLLO questions (origin 'alumno', tag 'cuaderno'), deduplicated by contentHash."""
     r = _item_row(services, item_id)
@@ -512,6 +604,11 @@ def to_questions(services: Any, item_id: str) -> dict[str, Any]:
         src = _source_line(it.get("citations") or [])
         if src:
             q["explanation"] = src
+        refs = it.get("notebookSources")
+        if refs is None:  # Older FAQs have a page and a quotation but no stored passage identity.
+            refs = _question_sources(services, sid, it.get("citations") or [])
+        if refs:
+            q["notebookSources"] = refs
         q["contentHash"] = compute_content_hash(q)
         if services.store.by_hash("question", q["contentHash"]):
             skipped += 1

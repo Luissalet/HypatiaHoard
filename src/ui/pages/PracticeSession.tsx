@@ -2,6 +2,7 @@ import { familyCopy, useFamilyArrival } from '@/ui/components/FamilyAddress';
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { db } from '@/data/db';
+import { questionEvidence, type QuestionEvidence } from '@/data/hoardClient';
 import { questionRepo, sessionRepo, keyConceptRepo } from '@/data/repos';
 import { scoreAnswer } from '@/domain/scoring';
 import { Button, Progress, TypeBadge, Modal } from '@/ui/components';
@@ -12,6 +13,86 @@ import { MdContent } from '@/ui/components/MdContent';
 import { QuestionForm } from '@/ui/components/QuestionForm';
 import { KeyConceptsSidebar } from '@/ui/components/KeyConceptsSidebar';
 
+
+function PracticeSources({ question, session, onAppend }: {
+  question: Question;
+  session: PracticeSession;
+  onAppend: (next: Question) => void;
+}) {
+  const navigate = useNavigate();
+  const english = navigator.language.toLowerCase().startsWith('en');
+  const [evidence, setEvidence] = useState<QuestionEvidence>();
+  const [example, setExample] = useState<Question>();
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const unavailable = english ? 'The source could not be verified.' : 'No se pudo verificar el origen.';
+  useEffect(() => {
+    let active = true;
+    void questionEvidence(question.id).then(async result => {
+      if (!active) return;
+      setEvidence(result);
+      const ids = result.relatedQuestionIds.filter(id => !session.questionIds.includes(id));
+      const candidates = await questionRepo.getManyByIds(ids);
+      if (active) setExample(candidates.find(q => q.subjectId === question.subjectId));
+    }).catch(() => { if (active) setNotice(unavailable); });
+    return () => { active = false; };
+  }, [question.id, question.subjectId, session.questionIds, unavailable]);
+
+  const follow = async (uri?: string) => {
+    setBusy(true);
+    try {
+      const latest = await questionEvidence(question.id);
+      setEvidence(latest);
+      if (uri) {
+        for (const ref of latest.locations) {
+          if (ref.status === 'verified' && ref.uri === uri) {
+            navigate(`/open/source/${encodeURIComponent(ref.sourceId)}?chunk=${ref.chunkId}`);
+            return;
+          }
+        }
+      } else if (example && latest.relatedQuestionIds.includes(example.id)) {
+        const appended = await db.transaction('rw', db.sessions, async () => {
+          const current = await db.sessions.get(session.id);
+          if (!current || current.finishedAt || current.questionIds.includes(example.id) ||
+              JSON.stringify(current.questionIds) !== JSON.stringify(session.questionIds)) return false;
+          await db.sessions.update(session.id, { questionIds: [...current.questionIds, example.id] });
+          return true;
+        });
+        if (appended) {
+          onAppend(example);
+          setNotice(english ? 'Example added to this session.' : 'Ejemplo añadido al final de esta sesión.');
+          return;
+        }
+        setNotice(english ? 'The session changed. Reopen it to continue.' : 'La sesión cambió. Vuelve a abrirla para continuar.');
+      }
+      setExample(undefined);
+    } catch { setNotice(unavailable); }
+    finally { setBusy(false); }
+  };
+  if (!evidence?.locations.length && !notice) return null;
+  return (
+    <aside className="space-y-2 rounded-xl border border-ink-700 bg-ink-900 p-4 text-sm" data-testid="practice-sources">
+      <h3 className="font-semibold">{english ? 'Study material' : 'Material de estudio'}</h3>
+      {evidence?.locations.map((ref, i) => ref.status === 'verified' ? (
+        <button key={ref.uri} type="button" className="block text-left text-amber-400 underline break-all"
+          disabled={busy} onClick={() => void follow(ref.uri)}>
+          {english ? 'Open passage' : 'Abrir pasaje'} · {ref.filename}
+          {ref.page != null ? ` · ${english ? 'p.' : 'pág.'} ${ref.page}` : ''}
+        </button>
+      ) : (
+        <p key={i}>{ref.status === 'removed'
+          ? (english ? 'The source was removed.' : 'Se ha retirado la fuente.')
+          : (english ? 'The original passage no longer matches the index.' : 'El pasaje original ya no coincide con el índice.')}</p>
+      ))}
+      {example && !session.questionIds.includes(example.id) && (
+        <button className="block text-amber-400 underline" type="button" disabled={busy} onClick={() => void follow()}>
+          {english ? 'Add another example from this material' : 'Añadir otro ejemplo de este material'}
+        </button>
+      )}
+      {notice && <p role="status">{notice}</p>}
+    </aside>
+  );
+}
 
 export function PracticeSessionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -489,6 +570,14 @@ export function PracticeSessionPage() {
               }
             }}
           />
+        )}
+
+        {submitted && !isExamMode && !!currentQuestion.notebookSources?.length && (
+          <PracticeSources key={currentQuestion.id} question={currentQuestion} session={session}
+            onAppend={next => {
+              setQuestions(previous => [...previous, next]);
+              setSession({ ...session, questionIds: [...session.questionIds, next.id] });
+            }} />
         )}
 
         {/* Action buttons */}

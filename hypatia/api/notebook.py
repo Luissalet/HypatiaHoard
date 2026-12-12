@@ -197,6 +197,11 @@ def studio_to_concepts(request: Request, item_id: str):
     return _run(studio.to_concepts, _svc(request), item_id)
 
 
+@router.get("/api/notebook/questions/{question_id}/evidence")
+def question_evidence(request: Request, question_id: str):
+    return _run(studio.question_evidence, _svc(request), question_id)
+
+
 @router.post("/api/notebook/studio/{item_id}/to-questions")
 def studio_to_questions(request: Request, item_id: str):
     return _run(studio.to_questions, _svc(request), item_id)
