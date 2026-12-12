@@ -506,6 +506,16 @@ _QUESTION_PASSAGE = """SELECT c.id, c.source_id, c.page, c.ord, c.text, s.sha256
     WHERE s.status='indexed' AND s.subject_id=? AND c.source_id=?"""
 
 
+def lesson_passages(services: Any, sid: str, source_id: str) -> list[dict]:
+    """Return each indexed passage and its exact practice reference in reading order."""
+    passages = rows(services, _QUESTION_PASSAGE + " ORDER BY c.ord", (sid, source_id))
+    return [{**p, "reference": _practice_reference(p)} for p in passages]
+
+
+def _practice_reference(p: dict) -> dict:
+    return {"sourceId": p["source_id"], "page": p["page"], "chunkId": p["id"], "stamp": _passage_stamp(p)}
+
+
 def _question_sources(services: Any, sid: str, citations: list[dict]) -> list[dict]:
     """Keep only an unambiguous original passage. A filename or page alone cannot identify it."""
     refs = []
@@ -518,8 +528,7 @@ def _question_sources(services: Any, sid: str, citations: list[dict]) -> list[di
                           (sid, source_id, citation.get("page")))
         matches = [p for p in candidates if retrieval.snippet(p["text"]) == quote]
         if len(matches) == 1:
-            p = matches[0]
-            ref = {"sourceId": source_id, "page": p["page"], "chunkId": p["id"], "stamp": _passage_stamp(p)}
+            ref = _practice_reference(matches[0])
             if ref not in refs:
                 refs.append(ref)
     return refs

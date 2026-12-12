@@ -324,6 +324,84 @@ def _lesson_markdown(lesson: dict) -> str:
     return "\n\n".join(parts)
 
 
+def _source_outline(passages: list[dict], language: str) -> tuple[list[dict], list[dict]]:
+    """One reading per page (or unpaged passage), with verbatim summaries and recall prompts."""
+    groups = {}
+    for p in passages:
+        key = ("page", p["page"]) if p["page"] is not None else ("chunk", p["ord"] + 1)
+        groups.setdefault(key, []).append(p)
+    sections, concepts = [], []
+    # Short PDFs may retain a running header. Exclude only a repeated first line from exercise selection.
+    starts = [group[0]["text"].partition("\n")[0] for group in groups.values()]
+    header = starts[0] if len(starts) > 1 and len(set(starts)) == 1 else None
+    for n, ((kind, number), group) in enumerate(groups.items(), 1):
+        label = ("Página" if language == "es" else "Page") if kind == "page" else (
+            "Fragmento" if language == "es" else "Passage")
+        title = f"{label} {number}"
+        text = "\n\n".join(p["text"] for p in group)
+        # Prefer definitions and statements with figures. Always keep the passage that supplied the sentence.
+        candidates = []
+        for p in group:
+            body = p["text"]
+            if kind == "page" and p is group[0] and header:
+                body = body.removeprefix(header + "\n")
+            for sentence in _SENTENCE_SPLIT.split(" ".join(body.split())):
+                if not 24 <= len(sentence) <= 460 or "{{" in sentence:
+                    continue
+                words = list(re.finditer(r"\b(?:\d+(?:[.,]\d+)?|[^\W\d_]{5,})\b", sentence))
+                eligible = [w for w in words if sentence.casefold().count(w[0].casefold()) == 1]
+                if eligible and len(sentence.split()) >= 5:
+                    priority = bool(_DEF.match(sentence) or _COLON_DEF.match(sentence) or any(c.isdigit() for c in sentence))
+                    candidates.append((priority, sentence, p, eligible))
+        candidates.sort(key=lambda c: not c[0])
+        selected = []
+        for _, sentence, p, words in candidates:
+            if sentence in selected:
+                continue
+            word = max(words, key=lambda w: (w[0][0].isdigit(), len(w[0])))
+            answer = word[0]
+            before, after = sentence[:word.start()], sentence[word.end():]
+            prompt = f"{p['filename']} · {title} — {before}____{after}"
+            question = {"type": "COMPLETAR", "prompt": prompt, "clozeText": before + "{{blank1}}" + after,
+                        "blanks": [{"id": "blank1", "accepted": [answer]}], "explanation": sentence,
+                        "tags": [LESSON_TAG, "cuaderno"]}
+            concept = f"{title} · {before[-36:]}…{after[:36]}"
+            concepts.append({"id": f"c{len(concepts) + 1}", "name": concept, "summary": sentence,
+                             "section": n, "question": question, "passage": p["reference"]})
+            selected.append(sentence)
+            if len(selected) == 2:
+                break
+        summary = " ".join(selected) or (text if len(text) <= 300 else text[:300] + "…")
+        sections.append({"n": n, "title": title, "text": text, "summary": summary})
+    return sections, concepts
+
+
+def create_indexed(services, subject: dict, args) -> dict:
+    from .notebook.studio import lesson_passages
+
+    with services.db.tx(immediate=args.save):
+        passages = lesson_passages(services, subject["id"], args.source_id)
+        if not passages:
+            raise LessonInputError("La fuente ya no está indexada en esta asignatura.")
+        revision = hashlib.sha256(json.dumps([p["reference"] for p in passages]).encode()).hexdigest()
+        if args.source_revision and revision != args.source_revision:
+            raise LessonInputError("La fuente ha cambiado. Vuelve a abrir la vista previa.")
+        existing = _by_hash(services, subject["id"], revision)
+        if existing and args.save:
+            return {**outline(services, existing), "sourceRevision": revision, "saved": True, "existing": True}
+        language = detect_language(passages[0]["text"]) if args.language == "auto" else args.language
+        sections, concepts = _source_outline(passages, language)
+        if not concepts:
+            raise LessonInputError("Faltan frases completas para preparar ejercicios de huecos.")
+        filename = passages[0]["filename"]
+        lesson = {"id": bank.new_id(), "title": (args.title or "").strip() or Path(filename).stem,
+                  "subjectId": subject["id"], "topicId": None, "source": filename, "language": language,
+                  "contentHash": revision, "createdAt": services.now_iso(), "model": None,
+                  "sections": sections, "concepts": concepts, "truncated": False}
+        result = _finish(services, subject, lesson, args.topic, args.save, args.as_page_card, [])
+        return {**result, "sourceRevision": revision}
+
+
 def create(services, subject: dict, text: str, title: str, source_label: str, topic_ref: str | None,
            language: str, max_sections: int, use_model: bool, save: bool, as_page_card: bool) -> dict:
     text = text.strip()
@@ -354,6 +432,11 @@ def create(services, subject: dict, text: str, title: str, source_label: str, to
     notes = list(info["notes"])
     if truncated:
         notes.append(f"The document was longer than {MAX_DOCUMENT_CHARS} characters; only its first part was used.")
+    return _finish(services, subject, lesson, topic_ref, save, as_page_card, notes)
+
+
+def _finish(services, subject, lesson, topic_ref, save, as_page_card, notes):
+    lesson_title = lesson["title"]
     if not save:
         return {"saved": False, "existing": False, "preview": True, "lesson": _public(lesson, services, with_text=True),
                 "note": " ".join(notes) or None}
@@ -361,6 +444,11 @@ def create(services, subject: dict, text: str, title: str, source_label: str, to
     lesson["topicId"] = topic["id"]
     for concept in lesson["concepts"]:
         question, was_existing = bank.add_question(services, subject, topic, concept.pop("question"), origin="alumno")
+        if concept.get("passage"):
+            refs = question.get("notebookSources") or []
+            if concept["passage"] not in refs:
+                question = {**question, "notebookSources": [*refs, concept["passage"]], "updatedAt": services.now_iso()}
+                services.store.put("question", question)
         _tag_lesson(services, question)
         concept["questionIds"] = [question["id"]]
         concept["questionExisting"] = was_existing
@@ -440,6 +528,8 @@ def _public(lesson: dict, services, with_text: bool = False) -> dict:
     for s in lesson["sections"]:
         row = {"n": s["n"], "title": s["title"], "chars": len(s["text"]),
                "concepts": [c["name"] for c in lesson["concepts"] if c["section"] == s["n"]]}
+        if s.get("summary"):
+            row["summary"] = s["summary"]
         if with_text:
             row["text"] = s["text"]
         sections.append(row)
@@ -476,6 +566,8 @@ def teach(services, lesson: dict, section: int | None, with_answers: bool = Fals
                 if q is not None:
                     out.append({"step": "question", "section": s["n"], "conceptId": c["id"], "concept": c["name"],
                                 "level": m[c["id"]]["level"], "question": bank.brief(q, with_answers, titles)})
+                    if c.get("passage"):
+                        out[-1]["passage"] = c["passage"]
         return out
 
     if section is None:
@@ -485,7 +577,7 @@ def teach(services, lesson: dict, section: int | None, with_answers: bool = Fals
     if not found:
         raise LookupError(f"The lesson has sections 1..{len(lesson['sections'])}, not {section}.")
     s = found[0]
-    return {"lesson": lesson["title"], "section": {"n": s["n"], "title": s["title"], "text": s["text"]},
+    return {"lesson": lesson["title"], "section": dict(s),
             "concepts": [{"id": c["id"], "name": c["name"], "summary": c["summary"], "level": m[c["id"]]["level"]}
                          for c in lesson["concepts"] if c["section"] == s["n"]],
             "flow": steps_for(s),

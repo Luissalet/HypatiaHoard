@@ -19,6 +19,7 @@ Instala paquetes de asignaturas desde el Marketplace o desde un archivo. Los reg
 - Sesiones de práctica: aleatoria, todas las preguntas, falladas, por tema, repaso espaciado inteligente y exámenes cronometrados. Tarjetas y práctica mixta entre asignaturas.
 - Repaso espaciado con SM-2 o FSRS-5 (retención deseada del 70 al 97 %); las tarjetas conservan su historial SM-2 y el asistente califica con el mismo planificador.
 - Estadísticas, temas débiles, conceptos clave, actividades y entregas.
+- En **Cuaderno → Lecciones**, elige una fuente indexada para leer un resumen con frases del original y completar hasta dos huecos por página o fragmento. Usa **Vista previa** para revisar el material antes de guardarlo. Las preguntas entran en el repaso espaciado. Tras responder puedes abrir el pasaje verificado o practicar otro ejemplo si lo hay.
 - Las lecciones guiadas dividen un documento en secciones y crean una pregunta por concepto clave, con lectura por secciones y seguimiento del dominio. En el cuaderno puedes pegar texto o subir un PDF con texto seleccionable, texto plano o Markdown. `lesson_from_document` también acepta rutas a archivos locales como DOCX y EPUB. Las lecciones pueden extraer los conceptos mediante reglas cuando el modelo no está disponible.
 - Tarjetas de página: lecciones HTML saneadas que se califican como cualquier tarjeta.
 - Calendario de estudio: filtra las entregas y los exámenes por fechas, asignatura y estado, y previsualiza y descarga la selección como archivo iCalendar (`.ics`).

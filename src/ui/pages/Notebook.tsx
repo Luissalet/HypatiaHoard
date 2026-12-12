@@ -189,7 +189,7 @@ export function NotebookPage() {
           </div>
           {tab === 'chat' && <ChatPanel key="chat" mode="sources" focusChat={focus.chat} focusMessage={focus.message} />}
           {tab === 'studio' && <StudioPanel focusItem={focus.item} />}
-          {tab === 'lessons' && <LessonsPanel />}
+          {tab === 'lessons' && <LessonsPanel sources={sources.filter(s => s.status === 'indexed')} />}
           {tab === 'tutor' && <ChatPanel key="tutor" mode="tutor" focusChat={focus.chat} focusMessage={focus.message} />}
         </main>
 

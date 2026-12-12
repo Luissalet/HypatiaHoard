@@ -19,6 +19,7 @@ Install subject packages from the Marketplace or from a file. Local study record
 - Practice sessions: random, all questions, missed questions, by topic, smart spaced repetition and timed exams. Flashcards and mixed practice across subjects.
 - Spaced repetition with SM-2 or FSRS-5 (desired retention 70-97 %); cards keep their SM-2 history and the assistant grades with the same scheduler.
 - Statistics, weak topics, key concepts, activities and deliverables.
+- In **Cuaderno → Lecciones**, choose an indexed source to preview a lesson with verbatim summaries and up to two fill-in exercises per page or passage. Saving adds the exercises to spaced review. After answering, open the verified passage or try another example when available.
 - Guided lessons split a document into sections and create a question per key concept, with a reading flow and mastery per concept. In the notebook, paste text or upload a PDF with selectable text, plain text or Markdown. `lesson_from_document` also accepts local file paths such as DOCX and EPUB. Lessons can extract concepts by rule when the model is unavailable.
 - Page cards: sanitised HTML lessons graded like any card.
 - Study calendar: filter deliverables and exams by date range, subject and completion, then preview and download the selection as an iCalendar (`.ics`) file.

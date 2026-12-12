@@ -15,6 +15,7 @@ export interface LessonSection {
   n: number;
   title: string;
   chars: number;
+  summary?: string;
   concepts: string[];
   /** Only in a preview (save = false). */
   text?: string;
@@ -43,6 +44,7 @@ export interface Lesson {
 
 export interface CreateLessonResult {
   saved: boolean;
+  sourceRevision?: string;
   existing: boolean;
   preview?: boolean;
   note: string | null;
@@ -77,6 +79,7 @@ export interface LessonStep {
   concept?: string;
   level?: LessonLevel;
   question?: LessonQuestion;
+  passage?: { sourceId: string; chunkId: number };
 }
 
 export interface LessonFlow {
@@ -87,7 +90,7 @@ export interface LessonFlow {
 
 export interface LessonSectionView {
   lesson: string;
-  section: { n: number; title: string; text: string };
+  section: { n: number; title: string; text: string; summary?: string };
   concepts: { id: string; name: string; summary: string; level: LessonLevel }[];
   flow: LessonStep[];
 }
@@ -130,7 +133,7 @@ export const listLessons = (subject: string) =>
   post<{ count: number; lessons: LessonRow[] }>('/study/lessons/get', { subject }).then((r) => r.lessons);
 
 export const createLesson = (params: {
-  subject: string; text: string; title?: string; topic?: string; save?: boolean; use_model?: boolean; as_page_card?: boolean;
+  subject: string; text?: string; source_id?: string; source_revision?: string; title?: string; topic?: string; save?: boolean; use_model?: boolean; as_page_card?: boolean;
 }) => post<CreateLessonResult>('/study/lessons', params);
 
 export const getLessonFlow = (lesson: string) => post<LessonFlow>('/study/lessons/get', { lesson });

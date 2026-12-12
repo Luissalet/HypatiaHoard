@@ -416,6 +416,8 @@ class LessonFromDocumentArgs(BaseModel):
     subject: str = Field(..., min_length=1, max_length=200, description="Subject name; created if missing.")
     text: str | None = Field(None, max_length=400_000, description="The document text (Markdown or plain). Or give path.")
     path: str | None = Field(None, max_length=2000, description="A local file Hypatia can read (PDF, DOCX, EPUB, TXT...). Or give text.")
+    source_id: str | None = Field(None, min_length=1, description="Indexed notebook source instead of text/path. Uses every indexed page or passage and deterministic cloze questions, independent of max_sections and use_model.")
+    source_revision: str | None = Field(None, description="Pass sourceRevision from a preview to save that exact source revision.")
     title: str | None = Field(None, max_length=200, description="Lesson title; defaults to the document's.")
     topic: str | None = Field(None, max_length=200, description="Topic for the questions; default: the lesson title.")
     language: Literal["es", "en", "auto"] = "auto"
@@ -428,7 +430,7 @@ class LessonFromDocumentArgs(BaseModel):
 class LessonRef(BaseModel):
     lesson: str | None = Field(None, max_length=200, description="Lesson id, title or unique prefix; omit to list.")
     subject: str | None = Field(None, max_length=200, description="Limit to this subject.")
-    section: int | None = Field(None, ge=1, le=50, description="One section: its text, concepts and questions to ask.")
+    section: int | None = Field(None, ge=1, description="One section: its text, concepts and questions to ask.")
     with_answers: bool = Field(False, description="Include the answers (false when quizzing).")
 
 
@@ -760,6 +762,13 @@ def run_pages_list(services: Services, args: PagesListArgs) -> dict:
 
 def run_lesson_from_document(services: Services, args: LessonFromDocumentArgs) -> dict:
     try:
+        if args.source_id:
+            if args.text or args.path:
+                raise ValueError("Elige una fuente indexada, un texto o un archivo.")
+            subject = services.resolve_subject(args.subject)
+            return {**lessons.create_indexed(services, subject, args), "subject": subject["name"], "subjectCreated": False}
+        if args.source_revision:
+            raise ValueError("Indica la fuente de la versión elegida.")
         text, doc_title, label = lessons.read_document(args.text, args.path)
         if args.save:
             subject, created = bank.ensure_subject(services, args.subject)
@@ -1024,7 +1033,7 @@ STUDY_TOOLS: list[Tool] = [
          "\nSame effect as questions_add (dedupe by content hash)." + SYN + "acepta las preguntas, guarda las sugeridas.",
          QuestionsSuggestAcceptArgs, ann(False, False, True), run_questions_suggest_accept),
     Tool("lesson_from_document", "Turn a document into a guided lesson: sections, concepts, questions (write). Keywords: enséñame.\n"
-         "Give text or a file path (PDF, DOCX...). Splits into sections, extracts key concepts per section with the local "
+         "Give source_id for an indexed notebook lesson with passage-linked cloze cards, or text or a file path (PDF, DOCX...). Splits into sections, extracts key concepts per section with the local "
          "model (deterministic rules if none answers), drafts one question per concept and stores them in the bank so the "
          "schedule reviews them; save=false previews. Idempotent per document. Teach it with lesson_get.\n"
          "Sinónimos: enséñame este documento, lección de un PDF, estudiar este texto, explícame este tema, guía de estudio.",

@@ -12,9 +12,10 @@ import { Button, EmptyState } from '@/ui/components';
 import {
   createLesson, deleteLesson, getLessonFlow, getLessonMastery, getLessonSection, gradeAnswer, listLessons, reviewQuestion,
   type ConceptMasteryRow, type CreateLessonResult, type GradeResult, type Lesson, type LessonLevel, type LessonMastery,
-  type LessonQuestion, type LessonRow, type LessonSectionView, type ReviewGrade,
+  type LessonQuestion, type LessonRow, type LessonSectionView, type LessonStep, type ReviewGrade,
 } from '@/data/lessonsClient';
-import { HoardError } from '@/data/hoardClient';
+import { useNavigate } from 'react-router-dom';
+import { HoardError, questionEvidence, type NotebookSource } from '@/data/hoardClient';
 import { useNotebook } from './NotebookContext';
 
 const MAX_CHARS = 60_000;
@@ -59,7 +60,7 @@ function Bold({ text }: { text: string }) {
 
 // ── Root ─────────────────────────────────────────────────────────────────────
 
-export function LessonsPanel() {
+export function LessonsPanel({ sources }: { sources: NotebookSource[] }) {
   const { serverSubjectId, subjectName, caps } = useNotebook();
   const ref = subjectName || serverSubjectId; // the name finds (or creates) the subject on the server even if its id was never synced
   const [rows, setRows] = useState<LessonRow[] | null>(null);
@@ -79,7 +80,7 @@ export function LessonsPanel() {
   }
   return (
     <div className="flex flex-col gap-5">
-      <NewLesson subjectRef={ref} hasModel={caps.llm} onCreated={(l) => { refresh(); setOpenId(l.id); }} />
+      <NewLesson sources={sources} subjectRef={ref} hasModel={caps.llm} onCreated={(l) => { refresh(); setOpenId(l.id); }} />
       {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
       <section aria-labelledby="lessons-list-h" className="flex flex-col gap-2">
         <h2 id="lessons-list-h" className="text-xs font-medium text-ink-400 uppercase tracking-widest">Mis lecciones</h2>
@@ -109,8 +110,10 @@ export function LessonsPanel() {
 
 // ── Create / preview ─────────────────────────────────────────────────────────
 
-function NewLesson({ subjectRef, hasModel, onCreated }: { subjectRef: string; hasModel: boolean; onCreated: (lesson: Lesson) => void }) {
-  const ids = { text: useId(), title: useId(), file: useId() };
+function NewLesson({ sources, subjectRef, hasModel, onCreated }: { sources: NotebookSource[]; subjectRef: string; hasModel: boolean; onCreated: (lesson: Lesson) => void }) {
+  const { serverSubjectId } = useNotebook();
+  const [sourceId, setSourceId] = useState('');
+  const ids = { source: useId(), text: useId(), title: useId(), file: useId() };
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState<'read' | 'preview' | 'save' | null>(null);
@@ -118,7 +121,7 @@ function NewLesson({ subjectRef, hasModel, onCreated }: { subjectRef: string; ha
   const [preview, setPreview] = useState<CreateLessonResult | null>(null);
 
   const tooLong = text.length > MAX_CHARS;
-  const ready = text.trim().length >= 40;
+  const ready = sourceId ? sources.some(s => s.id === sourceId) : text.trim().length >= 40;
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
@@ -153,7 +156,9 @@ function NewLesson({ subjectRef, hasModel, onCreated }: { subjectRef: string; ha
     setError(null);
     setBusy(save ? 'save' : 'preview');
     try {
-      const res = await createLesson({ subject: subjectRef, text: text.slice(0, MAX_CHARS), title: title.trim() || undefined, save });
+      const input = sourceId ? { source_id: sourceId, source_revision: save ? preview?.sourceRevision : undefined }
+        : { text: text.slice(0, MAX_CHARS) };
+      const res = await createLesson({ subject: sourceId ? serverSubjectId : subjectRef, ...input, title: title.trim() || undefined, save });
       if (save) onCreated(res.lesson);
       else setPreview(res);
     } catch (e) {
@@ -168,28 +173,44 @@ function NewLesson({ subjectRef, hasModel, onCreated }: { subjectRef: string; ha
       <div>
         <h2 id="new-lesson-h" className="font-display text-lg text-ink-100">Enséñame este documento</h2>
         <p className="text-xs text-ink-500 mt-0.5">
-          Hypatia lo divide en secciones, saca los conceptos clave y prepara una pregunta por concepto.
-          {hasModel ? '' : ' No hay modelo de texto disponible: se usarán reglas sencillas (definiciones y títulos).'}
+          {sourceId ? 'Lee un resumen con frases del original. Practica con hasta dos huecos por página o fragmento y vuelve al pasaje después de responder.'
+            : 'Hypatia prepara una pregunta por concepto a partir del documento.' + (hasModel ? '' : ' Se usarán definiciones y títulos.')}
         </p>
       </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={ids.file} className="text-xs font-medium text-ink-400 uppercase tracking-widest">Fichero (PDF, TXT o MD)</label>
-        <input id={ids.file} type="file" accept=".pdf,.txt,.md,.markdown,text/plain,application/pdf"
-          onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }}
-          className="text-sm text-ink-300 file:mr-3 file:rounded-lg file:border-0 file:bg-ink-700 file:px-3 file:py-2 file:text-ink-100 file:cursor-pointer" />
-      </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={ids.text} className="text-xs font-medium text-ink-400 uppercase tracking-widest">O pega el texto</label>
-        <textarea id={ids.text} value={text} rows={7} onChange={(e) => { setText(e.target.value); setPreview(null); }}
-          aria-describedby={`${ids.text}-hint`} placeholder="Pega aquí los apuntes, un capítulo, un artículo…"
-          className="bg-ink-900 border border-ink-600 text-ink-100 rounded-lg px-3 py-2 text-sm font-body placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent" />
-        <p id={`${ids.text}-hint`} className={`text-[11px] ${tooLong ? 'text-amber-400' : 'text-ink-500'}`}>
-          {text.length.toLocaleString('es-ES')} caracteres{tooLong ? ` · solo se usarán los primeros ${MAX_CHARS.toLocaleString('es-ES')}` : ' · mínimo 40'}
-        </p>
-      </div>
+      {(sources.length > 0 || sourceId) && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor={ids.source} className="text-xs font-medium text-ink-300">Material de la lección</label>
+          <select id={ids.source} value={sourceId} disabled={!!busy}
+            onChange={(e) => { setSourceId(e.target.value); setPreview(null); setError(null); }}
+            className="w-full min-w-0 bg-ink-900 border border-ink-600 rounded-lg px-3 min-h-[44px] text-sm text-ink-100">
+            <option value="">Pegar texto o subir un archivo</option>
+            <optgroup label="Fuentes del cuaderno">
+              {sources.map(s => <option key={s.id} value={s.id}>{s.filename}</option>)}
+            </optgroup>
+            {sourceId && !ready && <option value={sourceId} disabled>Fuente no disponible</option>}
+          </select>
+        </div>
+      )}
+      {!sourceId && <>
+        <div className="flex flex-col gap-1">
+          <label htmlFor={ids.file} className="text-xs font-medium text-ink-400 uppercase tracking-widest">Fichero (PDF, TXT o MD)</label>
+          <input id={ids.file} type="file" accept=".pdf,.txt,.md,.markdown,text/plain,application/pdf"
+            onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }}
+            className="text-sm text-ink-300 file:mr-3 file:rounded-lg file:border-0 file:bg-ink-700 file:px-3 file:py-2 file:text-ink-100 file:cursor-pointer" />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor={ids.text} className="text-xs font-medium text-ink-400 uppercase tracking-widest">O pega el texto</label>
+          <textarea id={ids.text} value={text} rows={7} onChange={(e) => { setText(e.target.value); setPreview(null); }}
+            aria-describedby={`${ids.text}-hint`} placeholder="Pega aquí los apuntes, un capítulo, un artículo…"
+            className="bg-ink-900 border border-ink-600 text-ink-100 rounded-lg px-3 py-2 text-sm font-body placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent" />
+          <p id={`${ids.text}-hint`} className={`text-[11px] ${tooLong ? 'text-amber-400' : 'text-ink-500'}`}>
+            {text.length.toLocaleString('es-ES')} caracteres{tooLong ? ` · solo se usarán los primeros ${MAX_CHARS.toLocaleString('es-ES')}` : ' · mínimo 40'}
+          </p>
+        </div>
+      </>}
       <div className="flex flex-col gap-1 sm:w-80">
         <label htmlFor={ids.title} className="text-xs font-medium text-ink-400 uppercase tracking-widest">Título (opcional)</label>
-        <input id={ids.title} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200}
+        <input id={ids.title} value={title} disabled={!!busy} onChange={(e) => { setTitle(e.target.value); setPreview(null); }} maxLength={200}
           className="bg-ink-900 border border-ink-600 text-ink-100 rounded-lg px-3 py-2 text-sm font-body focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent" />
       </div>
       <div className="flex flex-wrap gap-2">
@@ -203,7 +224,7 @@ function NewLesson({ subjectRef, hasModel, onCreated }: { subjectRef: string; ha
       <div aria-live="polite">
         {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
       </div>
-      {preview && <Preview result={preview} onDiscard={() => setPreview(null)} onSave={() => run(true)} saving={busy === 'save'} />}
+      {preview && ready && <Preview result={preview} onDiscard={() => setPreview(null)} onSave={() => run(true)} saving={busy === 'save'} />}
     </section>
   );
 }
@@ -225,6 +246,8 @@ function Preview({ result, onDiscard, onSave, saving }: { result: CreateLessonRe
         {lesson.sections.map((s) => (
           <li key={s.n} className="flex flex-col gap-1.5">
             <p className="text-sm text-ink-100"><span className="text-ink-500">{s.n}.</span> {s.title}</p>
+            {s.summary && <p className="text-sm text-ink-300 break-words">{s.summary}</p>}
+            {s.summary && s.concepts.length === 0 && <p className="text-xs text-ink-400">Solo lectura</p>}
             <ul className="flex flex-col gap-1 pl-4">
               {lesson.concepts.filter((c) => c.section === s.n).map((c) => (
                 <li key={c.id} className="text-xs text-ink-300">
@@ -309,27 +332,45 @@ function LessonView({ lessonId, onBack }: { lessonId: string; onBack: () => void
           <article aria-labelledby="section-h" className="bg-ink-800 border border-ink-700 rounded-xl p-4 flex flex-col gap-3">
             <h3 id="section-h" className="font-display text-lg text-ink-100 break-words">{section}. {view?.section.title ?? lesson.sections[section - 1]?.title}</h3>
             {!view && <p className="text-sm text-ink-500">Cargando sección…</p>}
-            {view && (
+            {view && view.section.n === section && (
               <>
-                <div className="text-sm text-ink-200 leading-relaxed whitespace-pre-wrap break-words font-body"><Bold text={view.section.text} /></div>
-                <ul className="flex flex-wrap gap-2" aria-label="Conceptos de la sección">
-                  {view.concepts.map((c) => (
-                    <li key={c.id} className="bg-ink-900 border border-ink-700 rounded-lg px-2.5 py-1.5 flex flex-col gap-0.5 max-w-full" title={c.summary}>
-                      <span className="text-xs text-amber-300 break-words">{c.name}</span>
-                      <LevelBadge level={levels.get(c.id) ?? c.level} />
-                    </li>
-                  ))}
-                </ul>
+                {view.section.summary ? (
+                  <details key={section} className="text-sm leading-relaxed text-ink-200 break-words">
+                    <summary className="text-amber-300 cursor-pointer">Consultar resumen y lectura</summary>
+                    <p className="mt-2">{view.section.summary}</p>
+                    {view.section.text !== view.section.summary && (
+                      <p className="mt-3 whitespace-pre-wrap text-ink-300"><Bold text={view.section.text} /></p>
+                    )}
+                  </details>
+                ) : (
+                  <>
+                    <div className="text-sm text-ink-200 leading-relaxed whitespace-pre-wrap break-words font-body"><Bold text={view.section.text} /></div>
+                    <ul className="flex flex-wrap gap-2" aria-label="Conceptos de la sección">
+                      {view.concepts.map((c) => (
+                        <li key={c.id} className="bg-ink-900 border border-ink-700 rounded-lg px-2.5 py-1.5 flex flex-col gap-0.5 max-w-full" title={c.summary}>
+                          <span className="text-xs text-amber-300 break-words">{c.name}</span>
+                          <LevelBadge level={levels.get(c.id) ?? c.level} />
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
               </>
             )}
           </article>
 
-          {view && view.flow.filter((s) => s.step === 'question').length > 0 && (
+          {view && view.section.n === section && view.flow.filter((s) => s.step === 'question').length > 0 && (
             <section aria-labelledby="questions-h" className="flex flex-col gap-3">
               <h3 id="questions-h" className="text-xs font-medium text-ink-400 uppercase tracking-widest">Comprueba lo que has leído</h3>
-              {view.flow.filter((s) => s.step === 'question' && s.question).map((s) => (
-                <QuestionCard key={s.question!.id} lessonId={lessonId} section={section} step={s} onReviewed={loadMastery} />
-              ))}
+              {view.flow.filter(s => s.step === 'question' && s.question).map((s, i) => {
+                const exercise = <QuestionCard key={s.question!.id} lessonId={lessonId} section={section} step={s} onReviewed={loadMastery} />;
+                return i > 0 && s.passage ? (
+                  <details key={s.question!.id}>
+                    <summary className="cursor-pointer text-amber-300 text-sm py-3">Practicar otro ejemplo</summary>
+                    {exercise}
+                  </details>
+                ) : exercise;
+              })}
             </section>
           )}
 
@@ -348,9 +389,23 @@ function LessonView({ lessonId, onBack }: { lessonId: string; onBack: () => void
 // ── Question ─────────────────────────────────────────────────────────────────
 
 function QuestionCard({ lessonId, section, step, onReviewed }: {
-  lessonId: string; section: number; step: { concept?: string; question?: LessonQuestion }; onReviewed: () => void;
+  lessonId: string; section: number; step: LessonStep; onReviewed: () => void;
 }) {
   const q = step.question!;
+  const navigate = useNavigate();
+  const isCloze = q.type === 'COMPLETAR';
+  const openPassage = async () => {
+    try {
+      const evidence = await questionEvidence(q.id);
+      const ref = evidence.locations.find(location => location.status === 'verified'
+        && location.sourceId === step.passage?.sourceId && location.chunkId === step.passage.chunkId);
+      if (ref?.status === 'verified') {
+        navigate(`/open/source/${encodeURIComponent(ref.sourceId)}?chunk=${ref.chunkId}`);
+      } else {
+        setError('El pasaje ha cambiado o ya no está disponible.');
+      }
+    } catch (e) { setError(errText(e)); }
+  };
   const inputId = useId();
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
@@ -398,7 +453,7 @@ function QuestionCard({ lessonId, section, step, onReviewed }: {
 
   return (
     <div className="bg-ink-800 border border-ink-700 rounded-xl p-4 flex flex-col gap-3">
-      {step.concept && <p className="text-[11px] text-amber-300">Concepto: {step.concept}</p>}
+      {step.concept && !isCloze && <p className="text-[11px] text-amber-300">Concepto: {step.concept}</p>}
       {isTest ? (
         <fieldset className="flex flex-col gap-2" disabled={!!graded}>
           <legend className="text-sm text-ink-100 mb-1 break-words">{q.prompt}</legend>
@@ -416,7 +471,7 @@ function QuestionCard({ lessonId, section, step, onReviewed }: {
       ) : (
         <div className="flex flex-col gap-2">
           <label htmlFor={inputId} className="text-sm text-ink-100 break-words">{q.prompt}</label>
-          <textarea id={inputId} value={text} rows={3} disabled={!!graded} onChange={(e) => setText(e.target.value)} placeholder="Tu respuesta con tus palabras"
+          <textarea id={inputId} value={text} rows={3} disabled={!!graded} onChange={(e) => setText(e.target.value)} placeholder={isCloze ? 'Completa el hueco' : 'Tu respuesta con tus palabras'}
             className="bg-ink-900 border border-ink-600 text-ink-100 rounded-lg px-3 py-2 text-sm font-body placeholder:text-ink-500 resize-y focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent" />
         </div>
       )}
@@ -432,6 +487,7 @@ function QuestionCard({ lessonId, section, step, onReviewed }: {
             {graded.missing && graded.missing.length > 0 && <p className="text-xs text-ink-400">Te faltó: {graded.missing.join(', ')}</p>}
             {answers?.modelAnswer && <p className="text-sm text-ink-200 whitespace-pre-wrap break-words"><span className="text-ink-500">Respuesta modelo: </span>{answers.modelAnswer}</p>}
             {answers?.explanation && <p className="text-xs text-ink-400 break-words">{answers.explanation}</p>}
+            {step.passage && <Button variant="secondary" onClick={openPassage}>Abrir pasaje</Button>}
             {!done && (
               <div role="group" aria-label="¿Cómo te ha ido?" className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-1">
                 {GRADES.map((g) => (
