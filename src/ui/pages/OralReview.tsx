@@ -24,7 +24,7 @@ import { useHoardDetection } from '@/data/hoardMode';
 import { serverIdFor, syncNow } from '@/data/hoardSync';
 import { reviewQuestion, type ReviewGrade } from '@/data/lessonsClient';
 import {
-  answerOralAudio, answerOralText, getOralStatus, nextOralCard, oralAudioSrc,
+  answerOralAudio, answerOralText, confirmOralGrade, getOralStatus, nextOralCard, oralAudioSrc,
   type OralAudio, type OralCard, type OralNext, type OralResult, type OralStatus,
 } from '@/data/oralClient';
 
@@ -62,6 +62,34 @@ function formatDay(iso: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
 }
 
+function Transcript({ result }: { result: OralResult }) {
+  const { transcript, evidence = [] } = result;
+  const spans = evidence.filter((e) => !e.ambiguous).map(({ quote }) => {
+    const start = transcript.indexOf(quote);
+    return { start, end: start + quote.length };
+  }).filter((s) => s.start >= 0).sort((a, b) => a.start - b.start);
+  let cursor = 0;
+  return (
+    <div className="text-sm text-ink-300 break-words">
+      <p><span className="text-ink-500">Has dicho </span>
+        <span data-testid="oral-transcript">«{spans.map(({ start, end }, i) => {
+          if (end <= cursor) return null;
+          const before = transcript.slice(cursor, start);
+          const hit = transcript.slice(Math.max(start, cursor), end);
+          cursor = end;
+          return <span key={i}>{before}<mark className="rounded bg-amber-400/20 text-amber-200">{hit}</mark></span>;
+        })}{transcript.slice(cursor)}»</span>
+      </p>
+      <ul className="mt-1 text-xs text-ink-400" data-testid="oral-evidence">
+        {evidence.map((item, i) => (
+          <li key={i}>{item.label} · «{item.quote}»{item.ambiguous && ' · Se repite en tu respuesta'}</li>
+        ))}
+        {result.evidence && !evidence.length && <li>{result.by === 'model' ? 'El evaluador no aportó una cita literal verificable.' : 'No se reconoció ninguna coincidencia.'}</li>}
+      </ul>
+    </div>
+  );
+}
+
 export function OralReviewPage() {
   const { subjectId: routeSubject = '' } = useParams<{ subjectId?: string }>();
   const navigate = useNavigate();
@@ -82,6 +110,7 @@ export function OralReviewPage() {
   const [confirmGrade, setConfirmGrade] = useState(false);
   const [tally, setTally] = useState({ correct: 0, partial: 0, wrong: 0, skipped: 0 });
   const [grading, setGrading] = useState(false);
+  const [correction, setCorrection] = useState<string | null>(null);
 
   const token = useRef(0);                         // every new step invalidates the ones still pending
   const exclude = useRef<string[]>([]);
@@ -270,7 +299,7 @@ export function OralReviewPage() {
     silences.current = 0;
     if (res.action === 'repeat') { await askRef.current(current); return; }
     if (res.action === 'stop') { finishSession(); return; }
-    exclude.current.push(current.id);
+    if (!exclude.current.includes(current.id)) exclude.current.push(current.id);
     pendingNext.current = res.next ?? null;
     if (res.action === 'skip') { setTally((t) => ({ ...t, skipped: t.skipped + 1 })); await advanceRef.current(); return; }
     setResult(res);
@@ -307,6 +336,7 @@ export function OralReviewPage() {
     stopListening.current?.(false);
     setCard(next);
     setResult(null);
+    setCorrection(null);
     setError('');
     setStage('asking');
     if (next.audio) setStatus((s) => (s ? { ...s, tts: true } : s));      // what just worked is the best evidence
@@ -361,22 +391,57 @@ export function OralReviewPage() {
     void advance();
   }, [advance]);
 
-  const gradeNow = useCallback(async (grade: ReviewGrade) => {
-    const current = cardRef.current;
-    if (!current || grading) return;
-    token.current += 1;
-    silence();
+  const reassess = async () => {
+    if (!card || !correction?.trim() || grading) return;
+    const mine = ++token.current;
+    setError('');
     setGrading(true);
     try {
-      await reviewQuestion(current.id, grade);
-      count(grade);
-      await advance();
+      const revised = await answerOralText(card.id, correction.trim(), { ...scope(), record: false });
+      if (mine !== token.current) return;
+      if (!revised.previewToken) {
+        setError('Escribe una respuesta para evaluarla. Los comandos de voz no se puntúan.');
+        return;
+      }
+      pendingNext.current = revised.next ?? null;
+      setResult(revised);
+      setCorrection(null);
+      void say(revised.feedbackAudio, revised.feedbackSpoken ?? '');
     } catch (e) {
-      setError(errText(e));
+      if (mine === token.current) setError(errText(e));
     } finally {
       setGrading(false);
     }
-  }, [grading, silence, count, advance]);
+  };
+
+  const gradeNow = useCallback(async (grade: ReviewGrade) => {
+    const current = cardRef.current;
+    const preview = resultRef.current;
+    if (!current || !preview || preview.recorded || grading || correction !== null) return;
+    const mine = ++token.current;
+    silence();
+    setError('');
+    setGrading(true);
+    try {
+      // An older server may still be running when the PWA is refreshed.
+      if (!preview.previewToken) {
+        await reviewQuestion(current.id, grade);
+        if (mine !== token.current) return;
+        count(grade);
+        await advance();
+        return;
+      }
+      const saved = await confirmOralGrade(current.id, preview.transcript, grade, preview.previewToken);
+      if (mine !== token.current) return;
+      setResult({ ...preview, ...saved });
+      count(grade);
+      if (options.current.autoAdvance) await advance();
+    } catch (e) {
+      if (mine === token.current) setError(errText(e));
+    } finally {
+      setGrading(false);
+    }
+  }, [grading, correction, silence, count, advance]);
 
   const onUpload = useCallback((file: File | undefined) => {
     const current = cardRef.current;
@@ -402,6 +467,7 @@ export function OralReviewPage() {
       const current = cardRef.current;
       const res = resultRef.current;
       const key = e.key.toLowerCase();
+      if (grading || correction !== null || (target?.tagName === 'BUTTON' && (key === 'enter' || key === ' '))) return;
       if (now === 'setup' || now === 'done') {
         if (key === 'enter') { e.preventDefault(); start(); }
         return;
@@ -430,7 +496,7 @@ export function OralReviewPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [start, finishSession, hear, ask, skip, gradeNow, advance]);
+  }, [start, finishSession, hear, ask, skip, gradeNow, advance, grading, correction]);
 
   useEffect(() => () => {
     token.current += 1;
@@ -458,21 +524,21 @@ export function OralReviewPage() {
   return (
     <div className="min-h-screen bg-ink-950 text-ink-100 flex flex-col" data-testid="oral-page">
       <header className="border-b border-ink-800 bg-ink-900/80 sticky top-0 z-10">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex flex-wrap sm:flex-nowrap items-center gap-3">
           <button onClick={() => navigate(routeSubject ? `/subject/${routeSubject}` : '/')} aria-label="Volver"
             className="text-ink-400 hover:text-ink-100 text-lg leading-none px-1">←</button>
           <div className="min-w-0">
             <h1 className="font-display text-lg text-ink-100 leading-tight">Repaso oral</h1>
             <p className="text-xs text-ink-500 truncate">{subjectName}</p>
           </div>
-          <div className="ml-auto flex flex-wrap justify-end gap-1.5 text-[11px]" data-testid="oral-status">
+          <div className="w-full sm:w-auto sm:ml-auto flex flex-wrap sm:justify-end gap-1.5 text-[11px]" data-testid="oral-status">
             {status === null ? (
               <span className="rounded-full border border-ink-700 text-ink-500 px-2 py-0.5">Comprobando voz y transcripción…</span>
             ) : (
               <>
                 <Chip ok={status.tts} on="Voz de la familia" off="Voz del navegador" />
                 <Chip ok={Boolean(status.stt)} on={`Transcripción: ${status.stt ?? ''}`} off="Sin transcripción" />
-                <Chip ok={status.llm} on="Comparación por significado" off="Sin modelo: nota a mano" />
+                <Chip ok={status.llm} on="Comparación por significado" off={card?.type === 'TEST' || card?.type === 'COMPLETAR' ? 'Por reglas' : 'Sin modelo'} />
               </>
             )}
           </div>
@@ -513,7 +579,7 @@ export function OralReviewPage() {
             </label>
             <label className="flex items-center gap-2 text-sm text-ink-300">
               <input type="checkbox" checked={confirmGrade} onChange={(e) => setConfirmGrade(e.target.checked)} data-testid="oral-confirm" />
-              Confirmar la nota antes de guardarla
+              Revisar la transcripción y confirmar la nota antes de guardarla
             </label>
             {status && !status.stt && (
               <p className="text-xs text-amber-300">
@@ -564,18 +630,35 @@ export function OralReviewPage() {
                 {hint && <p className="text-sm text-amber-300" data-testid="oral-hint">{hint}</p>}
                 {error && <p className="text-sm text-rose-400" role="alert" data-testid="oral-error">{error}</p>}
 
-                {stage === 'result' && result && (
+                {stage === 'result' && correction !== null && (
+                  <form className="flex flex-col gap-3 border-t border-ink-800 pt-4" onSubmit={(e) => { e.preventDefault(); void reassess(); }}>
+                    <label className="text-sm text-ink-300">Corrige lo que has dicho
+                      <textarea autoFocus value={correction} onChange={(e) => setCorrection(e.target.value)}
+                        className="mt-2 w-full bg-ink-900 border border-ink-700 rounded-xl p-3" rows={3}
+                        disabled={grading} maxLength={8000} data-testid="oral-correction" />
+                    </label>
+                    <p className="text-xs text-ink-400">Volver a evaluar no guarda ningún intento ni cambia la fecha del repaso.</p>
+                    <div className="flex gap-2 flex-wrap">
+                      <Button type="submit" disabled={grading || !correction.trim()} data-testid="oral-reassess">
+                        {grading ? 'Evaluando…' : 'Volver a evaluar'}
+                      </Button>
+                      <Button type="button" variant="ghost" disabled={grading} onClick={() => { setCorrection(null); setError(''); }}>Cancelar</Button>
+                    </div>
+                  </form>
+                )}
+                {stage === 'result' && result && correction === null && (
                   <div className="flex flex-col gap-3 border-t border-ink-800 pt-4" data-testid="oral-result">
-                    <p className="text-sm text-ink-300">
-                      <span className="text-ink-500">Has dicho: </span>
-                      <span data-testid="oral-transcript">«{result.transcript}»</span>
-                    </p>
+                    <Transcript result={result} />
+                    {wantsGrade && result.previewToken && (
+                      <Button variant="secondary" disabled={grading} data-testid="oral-edit"
+                        onClick={() => { silence(); setCorrection(result.transcript); }}>Corregir transcripción</Button>
+                    )}
                     {result.verdict && (
                       <span className={`self-start rounded-lg border px-3 py-1 text-sm font-medium ${VERDICT[result.verdict].cls}`} data-testid="oral-verdict" data-verdict={result.verdict}>
                         {VERDICT[result.verdict].label}
                       </span>
                     )}
-                    {result.feedback && <p className="text-sm text-ink-200">{result.feedback}</p>}
+                    {result.feedback && result.feedback !== 'Correcto.' && <p className="text-sm text-ink-200">{result.feedback}</p>}
                     {(result.covered?.length ?? 0) > 0 && (
                       <div data-testid="oral-covered">
                         <p className="text-xs uppercase tracking-widest text-sage-400 mb-1">Has acertado</p>
@@ -588,7 +671,7 @@ export function OralReviewPage() {
                         <ul className="list-disc pl-5 text-sm text-ink-200">{result.missing!.map((c, i) => <li key={i}>{c}</li>)}</ul>
                       </div>
                     )}
-                    {result.expected && (
+                    {result.expected && !result.covered?.includes(result.expected) && !result.missing?.includes(result.expected) && (
                       <div>
                         <p className="text-xs uppercase tracking-widest text-ink-500 mb-1">Respuesta esperada</p>
                         <p className="text-sm text-ink-300">{result.expected}</p>
@@ -603,7 +686,7 @@ export function OralReviewPage() {
                     {wantsGrade && (
                       <div data-testid="oral-grade">
                         <p className="text-xs text-ink-400 mb-2">
-                          {result.grade ? 'Nota propuesta marcada. Enter la acepta; 1-4 la cambia.' : 'Compara con la respuesta esperada y ponte nota.'}
+                          {result.grade ? 'Pulsa Enter para aceptar la nota marcada o elige otra con 1–4.' : 'Compara con la respuesta esperada y ponte nota.'}
                         </p>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                           {GRADES.map((g, i) => (
@@ -632,7 +715,7 @@ export function OralReviewPage() {
                   {stage === 'result' && result?.recorded && (
                     <Button onClick={() => void advance()} data-testid="oral-next">Siguiente <span className="opacity-60 text-xs">[Enter]</span></Button>
                   )}
-                  {!settled && (
+                  {!settled && correction === null && !grading && (
                     <>
                       <Button variant="secondary" disabled={stage === 'thinking'} onClick={() => void ask(card)} data-testid="oral-repeat">Repetir pregunta <span className="opacity-60 text-xs">[R]</span></Button>
                       <Button variant="secondary" disabled={stage === 'thinking'} onClick={skip} data-testid="oral-skip">Saltar <span className="opacity-60 text-xs">[S]</span></Button>

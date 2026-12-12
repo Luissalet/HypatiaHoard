@@ -26,6 +26,7 @@ AGENT_INSTRUCTIONS = """Hypatia's Hoard is the user's exam-prep bank (the same d
 Quizzing: call cards_due (or exam_mock for a mock exam), show ONLY the prompt (and the options for TEST), wait for the user's real answer, then grade it: answer_grade for TEST/COMPLETAR (deterministic) or DESARROLLO/PRACTICO (model rubric; if it returns no verdict, compare with modelAnswer yourself), then call card_review once with the prompt you showed (and the id) and the grade the answer earns: again if wrong, blank, "no me acuerdo" or about something else; hard if partly right; good if right; easy only if instant and complete. Then say what the model answer said.
 Page cards (kind \"page\" in cards_due: an HTML lesson, `pageHtml`) are reviewed whole: show the lesson (or its text), ask how much the user recalls, and call card_review with the prompt (the page title) and the grade they report; there is no answer to withhold. Create them with page_card_add from material the user has.
 Oral review (the user answers by voice): oral_card_next gives the next due card with its question already spoken (audio.path); play or read it, get the user's recorded answer (audio_path) or what they said (transcript), and call oral_card_answer once: it transcribes, compares by meaning, records the grade and returns what was right (covered), what was missing, the spoken feedback and the next card. Pass the ids already asked in `exclude`. Do not also call card_review for that answer.
+When the user wants to review a transcript, use oral_card_answer with record=false for each preview. Show the literal evidence, flag repeated passages and wait for confirmation. Save once with the card id, latest transcript, selected grade and confirm_preview set to the previewToken from that answer.
 Teach a document: lesson_from_document turns pasted text or a file (PDF, DOCX...) into a lesson (sections, key concepts, one question per concept stored in the bank; save=false previews). Then lesson_get(lesson, section=n) gives one section to teach and its questions to interleave; quiz them as usual (answer_grade, card_review). concept_mastery shows the mastery per concept computed from the review history; use it to pick what to reteach.
 Never reveal the answer before the user has answered. Never call card_review without a real answer from the user in this conversation. Never invent questions, grades or sources.
 Adding questions: only from material the user has (their notes, a notebook source, what they said). Prefer questions_suggest (shows drafts; nothing saved) and save only what the user accepts with questions_suggest_accept. If a tool returns `material` and a `note` instead of drafts/answers, no local model was available: do the work yourself from that material.
@@ -282,6 +283,7 @@ class OralCardAnswerArgs(BaseModel):
     audio_path: str | None = Field(None, max_length=1000, description="Absolute path on this PC of the recorded answer (wav, mp3, webm, m4a, ogg...).")
     transcript: str | None = Field(None, max_length=8000, description="What the user said, when it is already transcribed (then no audio is needed).")
     record: bool = Field(True, description="Enter the grade in the spaced-repetition schedule. False only previews the comparison.")
+    confirm_preview: str | None = Field(None, pattern=r"^[a-f0-9]{64}$", description="Confirm the latest previewToken once with its exact transcript and the chosen grade. No further evaluation.")
     grade: Grade | None = Field(None, description="Force again/hard/good/easy instead of the grade the comparison suggests.")
     speak_feedback: bool = Field(True, description="Also synthesize the feedback and the next question.")
     language: str = Field("es", max_length=12, description="Language of the answer for the transcription.")
@@ -642,6 +644,7 @@ def run_oral_card_answer(services: Services, args: OralCardAnswerArgs) -> dict:
     topic = _topic(services, subject, args.topic)
     question = _question(services, args.id, args.prompt, args.subject)
     return oral.answer(services, question, transcript=args.transcript, audio_path=args.audio_path, record=args.record,
+                       confirm_preview=args.confirm_preview,
                        grade=args.grade, speak_feedback=args.speak_feedback, language=args.language, exclude=args.exclude,
                        subject_id=subject["id"] if subject else None, topic_id=topic["id"] if topic else None)
 
@@ -984,7 +987,9 @@ STUDY_TOOLS: list[Tool] = [
          "with the expected one by meaning: verdict, covered (what was right), missing, feedback; the suggested grade enters "
          "the schedule exactly like card_review (record=false previews). Silence and the commands «repite», «siguiente», «parar» "
          "record nothing. Without a model, option and fill-in cards are graded by rule and open ones return needsSelfGrade. "
-         "Returns feedbackAudio and the next card." + SYN + "respuesta hablada, corregir de viva voz, transcribir respuesta, nota oral.",
+         "Returns feedbackAudio, the next card and literal evidence (ambiguous means repeated). To correct a transcript, "
+         "preview each edit with record=false. Confirm once with id, transcript, grade and confirm_preview=previewToken "
+         "from that preview. Confirmation returns the saved review without evaluating again." + SYN + "respuesta hablada, corregir de viva voz, transcribir respuesta, nota oral.",
          OralCardAnswerArgs, ann(False, False, False), run_oral_card_answer),
     Tool("oral_speak", "Synthesize a text with the family voice and get the WAV path. Keywords: leer en voz alta."
          "\nUsed for the questions and the feedback of oral cards; also makes a spoken answer to try oral_card_answer without a "

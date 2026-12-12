@@ -25,6 +25,7 @@ Instala paquetes de asignaturas desde el Marketplace o desde un archivo. Los reg
 - Lee o escucha el PDF de un tema desde la asignatura. Las herramientas PDF permiten unir, dividir, extraer o rotar páginas, convertir imágenes en PDF, añadir una marca de agua y editar metadatos.
 
 ### Repaso oral
+- Activa **Revisar la transcripción y confirmar la nota** al empezar. Pulsa **Corregir transcripción**, cambia lo que se entendió mal y pulsa **Volver a evaluar**. Solo se programa un repaso al elegir nota. Se señalan los fragmentos repetidos y se muestran únicamente citas del evaluador presentes en la respuesta.
 - Las tarjetas pendientes se leen en voz alta. Responde con el micrófono, con un archivo de audio o por escrito. Cuando hay modelo de lenguaje, califica por significado y admite paráfrasis y sinónimos.
 - La corrección se dice en voz alta, la nota se registra en el calendario de repaso y sigue la siguiente tarjeta sola. Funciona sin ratón con teclado y órdenes de voz (repetir, siguiente, parar, «no lo sé»).
 - Sin modelo de lenguaje, las tarjetas de test y completar se califican por reglas y las abiertas te piden la nota.

@@ -13,6 +13,7 @@ fill-in cards are still graded by rule and open cards come back for self-grading
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -47,6 +48,7 @@ ORAL_SYSTEM = (
     'Responde SOLO con JSON estricto: {"verdict":"correct|partial|wrong","score":0-10,'
     '"covered":["ideas de la respuesta esperada que el alumno sí ha dicho"],'
     '"missing":["ideas de la respuesta esperada que faltan o que ha dicho mal"],'
+    '"quotes":["fragmentos literales breves de la transcripción del alumno que justifican el veredicto, sin corregir ni parafrasear"],'
     '"feedback":"1-2 frases en español dirigidas al alumno, para leerlas en voz alta"}.'
 )
 
@@ -161,37 +163,42 @@ def is_no_answer(transcript: str) -> bool:
 
 def spoken_options(question: dict, transcript: str) -> list[str]:
     """Option ids named in a spoken answer: by letter ("la be"), position ("la segunda") or content."""
+    return [option["id"] for option, _ in _option_matches(question, transcript)]
+
+
+def _option_matches(question: dict, transcript: str) -> list[tuple[dict, str]]:
+    """Keep the words used in the decision, including ordinals and spoken letter names."""
     options = (question.get("options") or [])[:len(_LETTERS)]
     plain = _plain(transcript)
-    found: list[int] = []
+    found: dict[int, str] = {}
 
-    def add(index: int | None) -> None:
+    def add(index: int | None, phrase: str) -> None:
         if index is not None and 0 <= index < len(options) and index not in found:
-            found.append(index)
+            found[index] = phrase
 
     by_text = sorted(((len(_plain(o.get("text"))), i) for i, o in enumerate(options)), reverse=True)
     rest = f" {plain} "
     for size, i in by_text:
         text = _plain(options[i].get("text"))
         if size and f" {text} " in rest:
-            add(i)
+            add(i, text)
             rest = rest.replace(f" {text} ", " ")
     if found:
-        return [options[i]["id"] for i in sorted(found)]
+        return [(options[i], found[i]) for i in sorted(found)]
     words = plain.split()
     for pos, word in enumerate(words):
         previous = words[pos - 1] if pos else ""
         if previous in ("opcion", "letra", "respuesta") or (previous == "la" and (len(word) <= 2 or word in _ORDINALS)):
-            add(_LETTER_NAMES.get(word))
+            add(_LETTER_NAMES.get(word), f"{previous} {word}")
             if word in _ORDINALS:
-                add(_ORDINALS[word])
+                add(_ORDINALS[word], f"{previous} {word}")
         elif word in _ORDINALS and previous in ("el", "numero"):
-            add(_ORDINALS[word])
+            add(_ORDINALS[word], f"{previous} {word}")
     if not found and len(words) == 1:
-        add(_LETTER_NAMES.get(words[0]))
+        add(_LETTER_NAMES.get(words[0]), words[0])
         if not found:
-            add(_ORDINALS.get(words[0]))
-    return [options[i]["id"] for i in sorted(found)]
+            add(_ORDINALS.get(words[0]), words[0])
+    return [(options[i], found[i]) for i in sorted(found)]
 
 
 # ---------- transcription (Funes, else Prospero, else local) ----------
@@ -426,35 +433,72 @@ def _texts(value: Any, limit: int = 8) -> list[str]:
     return [str(v).strip() for v in value if str(v).strip()][:limit]
 
 
+def _rule_evidence(transcript: str, phrases: Iterable[tuple[str, str]]) -> list[dict]:
+    """Map normalized whole words back to the original spelling, punctuation and accents."""
+    tokens = [(word, m.start(), m.end()) for m in re.finditer(r"(?:[^\W_]|[\u0300-\u036f])+", transcript)
+              if (word := _plain(m.group()))]
+    words = [word for word, _, _ in tokens]
+    evidence = []
+    for phrase, label in phrases:
+        target = _plain(phrase).split()
+        if not target:
+            continue
+        starts = [i for i, word in enumerate(words) if word == target[0] and words[i:i + len(target)] == target]
+        if starts:
+            pos = starts[0]
+            quote = transcript[tokens[pos][1]:tokens[pos + len(target) - 1][2]]
+            evidence.append({"quote": quote, "label": label, "ambiguous": len(starts) > 1})
+    return evidence
+
+
+def _model_evidence(transcript: str, quotes: Any) -> list[dict]:
+    """Never infer a span from a paraphrase or pick one occurrence of a repeated quote."""
+    if not isinstance(quotes, list):
+        return []
+    evidence = []
+    for quote in dict.fromkeys(_texts([q for q in quotes if isinstance(q, str)])):
+        start = transcript.find(quote)
+        if start >= 0:
+            evidence.append({"quote": quote, "label": "Cita del evaluador",
+                             "ambiguous": transcript.find(quote, start + 1) >= 0})
+    return evidence
+
+
 def _by_rule(question: dict, transcript: str) -> dict:
     """Grading without a model: options and gaps by rule; open answers only show their matched keywords."""
     qtype = question.get("type")
     if qtype == "TEST":
-        chosen = spoken_options(question, transcript)
+        matches = _option_matches(question, transcript)
+        chosen = [option["id"] for option, _ in matches]
         if not chosen:
             return {"verdict": None, "score": None, "covered": [], "missing": [],
-                    "feedback": "No he reconocido qué opción has dicho."}
+                    "evidence": [], "feedback": "No he reconocido qué opción has dicho."}
         right = set(chosen) == set(question.get("correctOptionIds") or [])
         return {"verdict": "correct" if right else "wrong", "score": 10.0 if right else 0.0,
                 "covered": [expected_answer(question)] if right else [],
                 "missing": [] if right else [expected_answer(question)],
+                "evidence": _rule_evidence(transcript, [(phrase, f"Opción elegida · {speakable(option.get('text'))}")
+                                                        for option, phrase in matches]),
                 "feedback": "Correcto." if right else "No es la opción correcta."}
     if qtype == "COMPLETAR":
         plain = f" {_plain(transcript)} "
-        covered, missing = [], []
-        for blank in question.get("blanks") or []:
+        covered, missing, hits = [], [], []
+        for index, blank in enumerate(question.get("blanks") or [], 1):
             accepted = [str(a) for a in blank.get("accepted") or []]
             hit = next((a for a in accepted if _plain(a) and f" {_plain(a)} " in plain), None)
             (covered if hit else missing).append(hit or (accepted[0] if accepted else "?"))
+            if hit:
+                hits.append((hit, f"Hueco {index} · {hit}"))
         verdict = "correct" if not missing else "partial" if covered else "wrong"
         return {"verdict": verdict, "score": round(10.0 * len(covered) / max(1, len(covered) + len(missing)), 1),
                 "covered": covered, "missing": missing,
+                "evidence": _rule_evidence(transcript, hits),
                 "feedback": {"correct": "Correcto.", "partial": "Te ha faltado algún hueco.", "wrong": "No es correcto."}[verdict]}
     plain = _plain(transcript)
     keywords = [str(k) for k in question.get("keywords") or []]
-    covered = [k for k in keywords if _plain(k) and _plain(k) in plain]
+    covered = [k for k in keywords if _plain(k) and f" {_plain(k)} " in f" {plain} "]
     return {"verdict": None, "score": None, "covered": covered, "missing": [k for k in keywords if k not in covered],
-            "feedback": None}
+            "evidence": _rule_evidence(transcript, [(k, "Palabra clave") for k in covered]), "feedback": None}
 
 
 def judge(services, question: dict, transcript: str) -> dict:
@@ -462,6 +506,7 @@ def judge(services, question: dict, transcript: str) -> dict:
     `verdict` is None when nothing could decide (no model, open answer): the user grades it."""
     if is_no_answer(transcript):
         return {"verdict": "wrong", "score": 0.0, "covered": [], "missing": [], "feedback": "Sin respuesta.",
+                "evidence": [{"quote": transcript, "label": "Sin respuesta", "ambiguous": False}],
                 "model": None, "suggestedGrade": "again", "by": "rule"}
     try:
         result = ai.chat(services, _judge_messages(question, transcript), max_tokens=backend.GRADE_MAX_TOKENS,
@@ -481,6 +526,7 @@ def judge(services, question: dict, transcript: str) -> dict:
     except (TypeError, ValueError):
         score = {"correct": 10.0, "partial": 5.0, "wrong": 0.0}[verdict]
     return {"verdict": verdict, "score": score, "covered": _texts(data.get("covered")), "missing": _texts(data.get("missing")),
+            "evidence": _model_evidence(transcript, data.get("quotes")),
             "feedback": str(data.get("feedback") or "").strip(), "model": result.model,
             "suggestedGrade": SUGGESTED[verdict], "by": "model"}
 
@@ -504,15 +550,39 @@ def feedback_speech(question: dict, verdict: dict) -> str:
 
 # ---------- one answer ----------
 
+def _preview_key(question: dict, transcript: str) -> str:
+    """Optimistic concurrency token. No transcript or pending grade is stored."""
+    data = json.dumps([question, transcript], sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
+def _record_oral(services, question: dict, grade: str) -> dict:
+    review = study.review(services, question, grade, via="oral")
+    return {"recorded": True, "review": {key: review[key] for key in ("result", "nextReviewAt", "intervalDays", "scheduler")}}
+
+
 def answer(services, question: dict, *, transcript: str | None = None, audio_path: str | None = None, record: bool = True,
            grade: Any = None, speak_feedback: bool = True, language: str = "es", exclude: Iterable[str] = (),
-           subject_id: str | None = None, topic_id: str | None = None, with_next: bool = True) -> dict:
+           subject_id: str | None = None, topic_id: str | None = None, with_next: bool = True,
+           confirm_preview: str | None = None) -> dict:
     """Transcribe (when audio is given), compare by meaning, record the review and say what was right and
     what was missing. Nothing is recorded for silence, for a session command or when no verdict was possible."""
     if question.get("pageHtml"):
         raise ValueError("Las tarjetas de página se repasan enteras; no tienen respuesta que decir de viva voz.")
     base: dict[str, Any] = {"questionId": question["id"], "type": question.get("type"), "prompt": question.get("prompt"),
                             "recorded": False}
+    if confirm_preview is not None:
+        said = (transcript or "").strip()
+        if not record or not grade or not said or audio_path or spoken_command(said):
+            raise ValueError("Para confirmar, envía el texto evaluado y la nota elegida.")
+        final = parse_grade(grade)
+        # A concurrent confirmation or card edit changes the token. Check it under
+        # the same SQLite write lock as the schedule and review, without rejudging.
+        with services.db.tx():
+            current = services.store.get("question", question["id"])
+            if not current or _preview_key(current, said) != confirm_preview:
+                raise ValueError("La tarjeta o la respuesta ha cambiado. Revisa si la nota ya está guardada.")
+            return {**base, "heard": True, "transcript": said, "grade": final, **_record_oral(services, current, final)}
     stt: dict[str, Any] | None = None
     if transcript is None:
         if not (audio_path or "").strip():
@@ -545,10 +615,9 @@ def answer(services, question: dict, *, transcript: str | None = None, audio_pat
            "explanation": question.get("explanation"), "needsSelfGrade": final is None, "feedbackSpoken": spoken,
            "feedbackAudio": speak(services, spoken) if speak_feedback and spoken else None}
     if record and final is not None:
-        review = study.review(services, question, final, via="oral")
-        out["recorded"] = True
-        out["review"] = {"result": review["result"], "nextReviewAt": review["nextReviewAt"],
-                         "intervalDays": review["intervalDays"], "scheduler": review["scheduler"]}
+        out.update(_record_oral(services, question, final))
+    else:
+        out["previewToken"] = _preview_key(question, said)
     if with_next:
         out["next"] = next_card(services, subject_id, topic_id, skip + [question["id"]], speak_feedback)
     return out

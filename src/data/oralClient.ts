@@ -52,6 +52,9 @@ export interface OralResult {
   heard: boolean;
   transcript: string;
   recorded: boolean;
+  previewToken?: string;
+  evidence?: { quote: string; label: string; ambiguous: boolean }[];
+  by?: 'rule' | 'model';
   action?: 'repeat' | 'skip' | 'stop';
   error?: string;
   note?: string;
@@ -90,6 +93,10 @@ export const answerOralText = (id: string, transcript: string, scope: OralScope)
   post<OralResult>('/study/oral/answer', {
     id, transcript, subject: scope.subject || null, exclude: scope.exclude, record: scope.record,
   });
+
+/** Commit an already reviewed transcript, without re-running the judge. */
+export const confirmOralGrade = (id: string, transcript: string, grade: ReviewGrade, previewToken: string) =>
+  post<OralResult>('/study/oral/answer', { id, transcript, grade, confirm_preview: previewToken });
 
 /** A recorded or uploaded answer: the audio is the request body. */
 export async function answerOralAudio(id: string, audio: Blob, filename: string, scope: OralScope): Promise<OralResult> {

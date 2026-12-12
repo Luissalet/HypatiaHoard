@@ -1,5 +1,7 @@
 # Hypatia desde Faustus
 
+En **Repaso oral**, activa la revisión de la transcripción para corregir y volver a evaluar antes de elegir nota. Por MCP usa `oral_card_answer` o por HTTP `POST /api/study/oral/answer` con `id`, `transcript` y `record=false` en cada vista previa. Para enviar audio usa `POST /api/study/oral/answer-audio?id=…&record=false`. La respuesta incluye `evidence` con citas literales y su etiqueta. `ambiguous=true` señala una repetición. Para guardar una vez envía `id`, el último `transcript`, la nota elegida en `grade` y su `previewToken` en `confirm_preview`. Si cambió la tarjeta, revisa su estado antes de continuar. El registro no conserva la transcripción.
+
 Hypatia reúne asignaturas, preguntas, repaso espaciado y un cuaderno de fuentes. Faustus puede buscar preguntas, practicar con el banco, registrar repasos y trabajar con apuntes mediante las herramientas MCP. El cuaderno recupera fragmentos y los cita en respuestas y materiales de estudio.
 
 `notebook_search` busca en una asignatura si se le pasa `subject`. También admite tema y fuentes en ese ámbito. Si se omite `subject`, busca por palabras en la biblioteca indexada y devuelve la asignatura, página, extracto y dirección de cada fragmento. La búsqueda transversal se ejecuta en el índice local y no necesita un modelo.

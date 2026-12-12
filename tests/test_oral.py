@@ -1,6 +1,7 @@
 """Oral cards: spoken question, transcribed answer, comparison by meaning, review recorded."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -186,6 +187,74 @@ def test_without_a_model_rules_grade_options_and_gaps(services, bank):
     assert [r[1] for r in reviews(services)] == ["good", "hard", "hard"]
 
 
+def test_preview_edit_and_confirm_once_across_clients(services, bank, monkeypatch, tmp_path):
+    qid = bank["TEST"]
+    args = dict(id=qid, record=False, speak_feedback=False)
+    before = services.store.get("question", qid)
+    wav = tmp_path / "answer.wav"
+    wav.write_bytes(tiny_wav())
+    monkeypatch.setattr(oral, "transcribe", lambda *_: {"ok": True, "text": "Elijo la primera", "via": "local"})
+    wrong = call(services, "oral_card_answer", **args, audio_path=str(wav))
+    right = call(services, "oral_card_answer", **args, transcript="Elijo la segunda")
+    assert wrong["verdict"] == "wrong" and wrong["evidence"][0]["quote"] == "la primera"
+    assert right["verdict"] == "correct" and right["evidence"][0]["quote"] == "la segunda"
+    assert right["previewToken"] != wrong["previewToken"]
+    assert not reviews(services) and services.store.get("question", qid) == before
+    confirm = dict(id=qid, transcript=right["transcript"], grade="good")
+    with pytest.raises(ValueError, match="ha cambiado"):
+        call(services, "oral_card_answer", **confirm, confirm_preview=wrong["previewToken"])
+    monkeypatch.setattr(oral, "judge", lambda *_: pytest.fail("Confirmation must not rejudge"))
+
+    def save(_):
+        try:
+            return call(services, "oral_card_answer", **confirm, confirm_preview=right["previewToken"])
+        except ValueError as exc:
+            assert "ha cambiado" in str(exc)
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        saved = [out for out in pool.map(save, [1, 2]) if out]
+    assert len(saved) == 1 and reviews(services) == [(qid, "good", "oral")]
+    stats = services.store.get("question", qid)["stats"]
+    assert stats["seen"] == 1 and stats["nextReviewAt"] == saved[0]["review"]["nextReviewAt"]
+
+
+def test_changed_card_cannot_take_a_stale_grade(services, bank):
+    args = dict(id=bank["TEST"], transcript="La be", speak_feedback=False)
+    token = call(services, "oral_card_answer", **args, record=False)["previewToken"]
+    question = services.store.get("question", args["id"])
+    services.store.put("question", {**question, "prompt": "Nueva pregunta"})
+    with pytest.raises(ValueError, match="ha cambiado"):
+        call(services, "oral_card_answer", **args, confirm_preview=token, grade="good")
+    with pytest.raises(ValueError, match="Para confirmar"):
+        call(services, "oral_card_answer", **args, confirm_preview=token, grade="good", record=False)
+    assert not reviews(services)
+
+
+def test_rule_evidence_preserves_the_original_and_marks_repeats(services, bank):
+    gaps = call(services, "oral_card_answer", id=bank["COMPLETAR"], record=False, speak_feedback=False,
+                transcript="💡 PUERTOS, puertos y Números   de SECUENCIA.")
+    assert gaps["evidence"] == [
+        {"quote": "PUERTOS", "label": "Hueco 1 · puertos", "ambiguous": True},
+        {"quote": "Números   de SECUENCIA", "label": "Hueco 2 · números de secuencia", "ambiguous": False},
+    ]
+    opened = call(services, "oral_card_answer", id=bank["DESARROLLO"], speak_feedback=False,
+                  transcript="stack SYN")
+    assert opened["covered"] == ["SYN"] and opened["evidence"][0]["quote"] == "SYN"
+    assert opened["needsSelfGrade"] and opened["previewToken"] and not reviews(services)
+
+
+def test_model_quotes_are_exact_and_optional(services, bank):
+    data = {"verdict": "partial", "covered": ["Sincronización"],
+            "quotes": ["Un SYN", "Un SYN", "ACK", "Inventada", "sincronizar", 1]}
+    services.link = lambda: FakeLink(chat_handler=lambda *_args, **_kwargs: json.dumps(data))
+    out = call(services, "oral_card_answer", id=bank["DESARROLLO"], record=False, speak_feedback=False,
+               transcript="1. Un SYN, un ACK y otro ACK")
+    assert out["by"] == "model"
+    assert [(e["quote"], e["ambiguous"]) for e in out["evidence"]] == [("Un SYN", False), ("ACK", True)]
+    assert not reviews(services)
+
+
 def test_page_cards_are_not_oral(services, bank):
     page = next(q for q in services.store.list("question", "s1") if q.get("pageHtml"))
     with pytest.raises(ValueError):
@@ -298,6 +367,10 @@ def test_rest_routes(client, monkeypatch):
     assert client.post(f"/api/study/oral/answer-audio?id={ids[0]}", content=b"").status_code == 400
     typed = client.post("/api/study/oral/answer", json={"id": ids[1], "transcript": "SYN, SYN-ACK, ACK", "record": False}).json()
     assert typed["verdict"] == "correct" and not typed["recorded"]
+    confirm = {"id": ids[1], "transcript": typed["transcript"], "grade": "hard", "confirm_preview": typed["previewToken"]}
+    assert client.post("/api/study/oral/answer", json=confirm).json()["recorded"]
+    assert client.post("/api/study/oral/answer", json=confirm).status_code == 400
+    assert reviews(svc) == [(ids[0], "good", "oral"), (ids[1], "hard", "oral")]
     assert client.post("/api/study/oral/answer", json={"id": "nope", "transcript": "x"}).status_code == 404
     spoken = client.post("/api/study/oral/speak", json={"text": "Hola **mundo**"}).json()
     assert spoken["ok"] and spoken["text"] == "Hola mundo" and spoken["duration_s"] == 0.1

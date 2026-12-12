@@ -25,6 +25,7 @@ Install subject packages from the Marketplace or from a file. Local study record
 - Read or listen to a topic's PDF from the subject. PDF tools can merge, split, extract or rotate pages, turn images into a PDF, add a watermark and edit metadata.
 
 ### Oral review
+- Turn on **Revisar la transcripción y confirmar la nota** before starting. Use **Corregir transcripción** to edit the answer and **Volver a evaluar** to preview it again. Choose a grade to schedule one review. Repeated passages are flagged, and a model quotation is shown only when found verbatim in the answer.
 - Due cards are read aloud. Answer with a microphone, an audio file or typed text. When the language model is available, it grades by meaning, including paraphrases and synonyms.
 - Feedback is spoken, the grade is recorded in the schedule and the next card follows by itself. Keyboard and voice commands (repeat, next, stop, "I don't know") work without the mouse.
 - Without a language model, test and fill-in cards are graded by rule and open cards ask you for the grade.
