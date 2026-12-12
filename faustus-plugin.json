@@ -5,6 +5,14 @@
   "purpose": "The user's exam-prep bank (Exam Coach) on their PC: subjects, topics and questions with spaced repetition, quizzes and mock exams in chat, a day-by-day study plan until the exam (reviews, new cards, timed mocks on the weak topics), oral review (the question is read aloud and the spoken answer is transcribed and graded by meaning), answer grading, and a notebook of their own sources with cited answers, study guides, podcast, mind maps and a Socratic tutor. A teacher role adds classes, exams generated from the teacher's bank and sources with citations and versions, rubrics, batch correction with model proposals the teacher confirms, grades and class analysis (student data stays local). The Exam Coach PWA served by the same app shows and syncs the same data.",
   "capabilities": ["exam-prep", "question-bank", "spaced-repetition", "oral-review", "quiz", "mock-exams", "answer-grading", "weak-topics", "study-plan", "key-concepts", "deliverables", "question-suggestions", "notebook-sources", "citations", "study-guides", "podcast", "mind-map", "tutor", "search", "stats", "symbolic-math", "linear-systems", "exact-decimal-math", "teacher-classes", "exam-generation", "rubrics", "batch-grading", "class-analysis", "family-agenda", "job-events", "card-source-refs", "objection-rehearsal"],
   "x-family": {
+    "compiled_ui": {
+      "output": "dist-hoard",
+      "sources": [
+        "src", "public", "index.html", "tools/build-hoard.mjs", "package.json", "package-lock.json",
+        "vite.config.ts", "vite-plugin-init-resources.ts", "tailwind.config.js", "postcss.config.js",
+        "tsconfig.json", "tsconfig.node.json"
+      ]
+    },
     "open": [
       {"uri": "hoard://hypatia/document/{id}", "locator": "ord:{ord}/chunk:{chunk}/page:{page}", "path": "/#/open/source/{id}?chunk={chunk}&page={page}"},
       {"uri": "hoard://hypatia/document/{id}", "locator": "ord:{ord}/chunk:{chunk}", "path": "/#/open/source/{id}?chunk={chunk}"},
