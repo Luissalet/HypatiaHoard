@@ -326,11 +326,22 @@ def compare(services, args: EvidenceCompareArgs) -> dict:
         note_changed = before["passage"].get("note", "") != after["passage"].get("note", "")
         if moved or note_changed:
             changed.append({"before": before, "after": after, "moved": moved, "noteChanged": note_changed})
+    fields = {key: {"before": base[key], "after": current[key]}
+              for key in ("title", "claim", "questions") if base[key] != current[key]}
+    before_statement = base.get("proof", {}).get("statement", base["claim"])
+    after_statement = current.get("proof", {}).get("statement", current["claim"])
+    if before_statement != after_statement and (before_statement != base["claim"] or after_statement != current["claim"]):
+        fields["statement"] = {"before": before_statement, "after": after_statement}
+    for key, group, name in (("source", "manuscript", "url"), ("version", "manuscript", "version"),
+                             ("formal", "formalization", "url")):
+        before = base.get("proof", {}).get(group, {}).get(name, "")
+        after = current.get("proof", {}).get(group, {}).get(name, "")
+        if before != after:
+            fields[key] = {"before": before, "after": after}
     return {
         "base": {key: base[key] for key in ("id", "title", "reportRef")},
         "current": {key: current[key] for key in ("id", "title", "reportRef")},
-        "fields": {key: {"before": base[key], "after": current[key]}
-                   for key in ("title", "claim", "questions") if base[key] != current[key]},
+        "fields": fields,
         "citations": {"added": added, "removed": removed, "changed": changed},
     }
 

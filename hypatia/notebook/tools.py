@@ -444,6 +444,12 @@ NOTEBOOK_TOOLS: list[Tool] = [
         proof_status.ProofRecordArgs, ann(False, False, True), proof_status.record,
     ),
     Tool(
+        "study_evidence_identity",
+        "Check the saved statement as a polynomial identity in x over Q. Does not verify the linked formal proof.\n"
+        "Sinónimos: comprobar identidad de un manuscrito, verificar igualdad polinómica, check evidence identity.",
+        proof_status.ProofGetArgs, ann(False), proof_status.check_polynomial,
+    ),
+    Tool(
         "study_evidence_proof_check",
         "Run this machine's proof checker (lake or lean) on the recorded formalization.\n"
         "Keeps what happened: passed, failed or not run, holes (sorry/admit), extra axioms, whether the named declaration "

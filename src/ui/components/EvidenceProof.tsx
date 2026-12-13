@@ -15,11 +15,15 @@ export interface ProofState {
   };
   note: string;
   warning?: string;
+  identity?: { status: 'verified' | 'refuted' | 'unsupported'; difference?: string; engine?: string; attemptedAt: string };
   caveat?: string;
 }
 
 const copy = {
   es: {
+    identity: 'Comprobar igualdad', verified: 'Identidad polinómica comprobada', refuted: 'La igualdad no es una identidad',
+    unsupported: 'No se pudo comprobar este enunciado como identidad polinómica.', delta: 'Diferencia',
+    hint: 'Compara el enunciado completo en ℚ[x], por ejemplo (x+1)^2 = x^2+2*x+1. El cálculo es independiente del fichero formal.',
     title: 'Comprobación del resultado', manuscript: 'Manuscrito publicado', formal: 'Formalización disponible',
     check: 'Comprobación local ejecutada', none: 'No', statement: 'Enunciado', version: 'Versión',
     manuscriptUrl: 'Enlace al manuscrito', formalUrl: 'Enlace al artefacto formal', formalPath: 'Carpeta o fichero local', theorem: 'Declaración que enuncia el resultado',
@@ -32,6 +36,9 @@ const copy = {
       formal_path: 'la ruta ha cambiado', formal_coverage: 'la cobertura ha cambiado', formal_theorem: 'la declaración ha cambiado' }, staleLead: 'Comprobación anterior desactualizada:', failed: 'No se ha podido guardar.',
   },
   en: {
+    identity: 'Check equality', verified: 'Polynomial identity verified', refuted: 'The equality is not an identity',
+    unsupported: 'This statement could not be checked as a polynomial identity.', delta: 'Difference',
+    hint: 'Checks the entire statement in ℚ[x], e.g. (x+1)^2 = x^2+2*x+1. The check is independent of the formal file.',
     title: 'Result check', manuscript: 'Published manuscript', formal: 'Formalization available',
     check: 'Local check run', none: 'No', statement: 'Statement', version: 'Version',
     manuscriptUrl: 'Manuscript link', formalUrl: 'Formal artifact link', formalPath: 'Local folder or file', theorem: 'Declaration that states the result',
@@ -58,6 +65,9 @@ export function EvidenceProof({ reportId, claim, proof, english, onChange }: {
   reportId: string; claim: string; proof?: ProofState; english: boolean; onChange: (proof: ProofState) => void;
 }) {
   const labels = english ? copy.en : copy.es;
+  const levels = { compiled: 'Compiles here, linked declaration', compiled_partial: 'Partial formalization compiles',
+    compiled_unlinked: 'Compiles here, not linked to the statement', check_failed: 'Local check failed',
+    formalization_unchecked: 'Formalization available, unchecked', manuscript: 'Manuscript only' };
   const [editing, setEditing] = useState(!proof);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -81,18 +91,18 @@ export function EvidenceProof({ reportId, claim, proof, english, onChange }: {
       setEditing(false);
     } catch { setError(labels.failed); } finally { setBusy(''); }
   };
-  const run = async () => {
+  const run = async (operation: 'check' | 'identity') => {
     setBusy(labels.running); setError('');
-    try { onChange(await hoardJson<ProofState>(`${endpoint}/check`, { method: 'POST' })); }
+    try { onChange(await hoardJson<ProofState>(`${endpoint}/${operation}`, { method: 'POST' })); }
     catch (failure) { setError(failure instanceof Error ? failure.message : labels.failed); } finally { setBusy(''); }
   };
   const check = proof?.check;
 
   return (
-    <details className="rounded-lg border border-ink-700" open={!!proof}>
+    <details className="[overflow-wrap:anywhere] rounded-lg border border-ink-700" open={!!proof}>
       <summary className="cursor-pointer rounded-lg px-3 py-2 font-medium text-ink-100">
         {labels.title}{proof && <span className={`ml-2 rounded border px-2 py-0.5 text-xs ${tone[proof.level]}`}
-          data-testid="proof-level">{proof.label}</span>}
+          data-testid="proof-level">{english ? levels[proof.level] : proof.label}</span>}
       </summary>
       <div className="space-y-3 px-3 pb-3">
         {proof && <dl className="grid gap-1 text-sm sm:grid-cols-[14rem_1fr]">
@@ -112,13 +122,25 @@ export function EvidenceProof({ reportId, claim, proof, english, onChange }: {
             {check?.current && check.reason && <> · {check.reason}</>}</dd>
         </dl>}
         {proof && <p className="whitespace-pre-wrap text-sm text-ink-200"><span className="text-ink-300">{labels.statement}: </span>{proof.statement}</p>}
+        {proof && !editing && <div className="space-y-2 border-t border-ink-700 pt-2 text-sm">
+          <p>{labels.hint}</p>
+          {proof.identity && <div role="status">
+            <p className="font-medium text-ink-100">{labels[proof.identity.status]}</p>
+            {proof.identity.engine && <p>{proof.identity.engine} · {labels.delta} = <code>{proof.identity.difference}</code></p>}
+            <time className="text-xs" dateTime={proof.identity.attemptedAt}>{new Date(proof.identity.attemptedAt).toLocaleString()}</time>
+          </div>}
+          <Button size="sm" type="button" disabled={!!busy} onClick={() => run('identity')}>{labels.identity}</Button>
+        </div>}
         {!!check?.stale?.length && <p className="text-sm text-amber-300">{labels.staleLead} {check.stale.map((key) =>
           labels.stale[key as keyof typeof labels.stale] || key).join(', ')}.</p>}
-        {proof?.warning && <p className="text-sm text-amber-300" role="note">{proof.warning}</p>}
-        {proof?.caveat && <p className="text-sm text-ink-300" role="note">{proof.caveat}</p>}
+        {proof?.warning && <p className="text-sm text-amber-300" role="note">{english
+          ? 'A formal file alone is insufficient to establish the result.' : proof.warning}</p>}
+        {proof?.caveat && <p className="text-sm text-ink-300" role="note">{english
+          ? 'Confirm that the linked declaration matches the published statement. Compilation only checks the formal files.'
+          : proof.caveat}</p>}
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          {proof?.formalization.path && <Button type="button" size="sm" variant="secondary" disabled={!!busy} onClick={run}>
+          {proof?.formalization.path && <Button type="button" size="sm" variant="secondary" disabled={!!busy} onClick={() => run('check')}>
             {busy === labels.running ? labels.running : labels.run}</Button>}
           {proof && !editing && <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(true)}>{labels.edit}</Button>}
         </div>

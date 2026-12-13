@@ -142,6 +142,16 @@ def record_evidence_proof(request: Request, report_id: str, body: proof_status.P
         raise HTTPException(404, str(error)) from error
 
 
+@router.post("/evidence/{report_id}/proof/identity")
+def check_evidence_identity(request: Request, report_id: str):
+    try:
+        return proof_status.check_polynomial(services(request), proof_status.ProofGetArgs(id=report_id))
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+
+
 @router.post("/evidence/{report_id}/proof/check")
 def check_evidence_proof(request: Request, report_id: str):
     try:

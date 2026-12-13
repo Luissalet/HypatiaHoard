@@ -27,6 +27,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from .local_proof import check_identity
+
 KEY = "studyEvidenceProof:{}"
 MAX_FILES = 400
 #: Fields of the record a local run depends on: a change in any of them makes the run stale.
@@ -134,13 +136,17 @@ def _statement(report: dict, record: dict) -> str:
     return (record.get("statement") or report.get("claim") or "").strip()
 
 
+def _source(record: dict) -> dict:
+    return {key: record.get(key) or "" for key in BASIS}
+
+
 def _stale(report: dict, record: dict, check: dict) -> list[str]:
     reasons = []
     if check.get("statement_digest") != _sha(_statement(report, record)):
         reasons.append("statement")
     basis = check.get("basis") or {}
     reasons += [key for key in BASIS if (record.get(key) or "") != (basis.get(key) or "")]
-    path = Path(record.get("formal_path") or "")
+    path = Path(record.get("formal_path") or "").expanduser()
     if not record.get("formal_path") or not path.exists():
         reasons.append("missing")
     elif check.get("artifact_digest") and scan(path, record.get("formal_theorem", ""))["artifact_digest"] != check["artifact_digest"]:
@@ -180,6 +186,10 @@ def status(report: dict, record: dict | None, language: str = "es") -> dict:
         "note": record.get("note", ""),
         "updatedAt": record.get("updatedAt"),
     }
+    identity = record.get("identity")
+    if (identity and identity["statement"] == out["statement"] and identity["source"] == _source(record)
+            and identity["reportId"] == report["id"]):
+        out["identity"] = identity
     if level == "formalization_unchecked":
         out["warning"] = UNCHECKED_WARNING[lang]
     if level.startswith("compiled"):
@@ -205,10 +215,28 @@ def record(services, args: ProofRecordArgs) -> dict:
     fields = args.model_dump(exclude={"id"})
     fields["statement"] = " ".join(fields["statement"].split()) if fields["statement"].strip() else ""
     saved = {**fields, "updatedAt": services.now_iso()}
+    if previous.get("identity"):
+        saved["identity"] = previous["identity"]
     if previous.get("check"):
         saved["check"] = previous["check"]
     services.store.kv_set(KEY.format(args.id), saved)
     return status(report, saved)
+
+
+def check_polynomial(services, args: ProofGetArgs) -> dict:
+    """Check the saved statement itself, never a proof artifact or its coverage."""
+    from . import evidence
+    with services.db.tx():
+        report = evidence.get(services, args.id)
+        saved = _record(services, args.id)
+        if not saved:
+            raise ValueError("Record the manuscript before checking its statement.")
+        statement = _statement(report, saved)
+        receipt = {**check_identity(statement), "statement": statement, "source": _source(saved),
+                   "reportId": args.id, "reportRef": report["reportRef"], "attemptedAt": services.now_iso()}
+        saved["identity"] = receipt
+        services.store.kv_set(KEY.format(args.id), saved)
+        return status(report, saved)
 
 
 def check(services, args: ProofCheckArgs) -> dict:
@@ -222,7 +250,7 @@ def check(services, args: ProofCheckArgs) -> dict:
     if not path.exists():
         raise ValueError("The formalization path does not exist on this machine.")
     found = scan(path, saved.get("formal_theorem", ""))
-    result = {"statement_digest": _sha(_statement(report, saved)), "basis": {key: saved.get(key) or "" for key in BASIS},
+    result = {"statement_digest": _sha(_statement(report, saved)), "basis": _source(saved),
               "at": services.now_iso(), **found}
     command, cwd, tool = _checker(path)
     if found["files"] == 0:
@@ -244,9 +272,14 @@ def check(services, args: ProofCheckArgs) -> dict:
             result["tool_version"] = (version.stdout or version.stderr or "").strip()[:200]
         except Exception:  # noqa: BLE001 - the version is informative
             pass
-    saved = {**saved, "check": result}
-    services.store.kv_set(KEY.format(args.id), saved)
-    return status(report, saved)
+    # A long compiler run must not undo changes made while it was running.
+    with services.db.tx():
+        latest = _record(services, args.id)
+        if not latest or any(latest.get(k) != saved.get(k) for k in ("statement", "formal_path")) or _source(latest) != _source(saved):
+            raise ValueError("The manuscript changed during compilation. Run the check again.")
+        saved = {**latest, "check": result}
+        services.store.kv_set(KEY.format(args.id), saved)
+        return status(report, saved)
 
 
 def inherit(services, base_id: str, updated_id: str) -> None:

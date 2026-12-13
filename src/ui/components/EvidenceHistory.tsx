@@ -16,7 +16,7 @@ interface Citation {
 }
 
 interface Comparison {
-  fields: Partial<Record<'title' | 'claim' | 'questions', { before: string | string[]; after: string | string[] }>>;
+  fields: Partial<Record<'title' | 'claim' | 'questions' | 'statement' | 'source' | 'version' | 'formal', { before: string | string[]; after: string | string[] }>>;
   citations: {
     added: Citation[];
     removed: Citation[];
@@ -32,6 +32,7 @@ const copy = {
         compare: 'Comparar', close: 'Cerrar comparación', comparison: 'Comparación con',
         comparing: 'Cargando comparación…', compareError: 'No se ha podido cargar la comparación.',
         retryComparison: 'Reintentar comparación', noChanges: 'El contenido coincide en las dos revisiones.',
+        statement: 'Enunciado', source: 'Manuscrito', version: 'Versión del manuscrito', formal: 'Formalización',
         titleField: 'Título', claim: 'Afirmación', questions: 'Preguntas pendientes', empty: 'Sin contenido',
         base: 'Revisión elegida', opened: 'Revisión abierta', added: 'Cita añadida', removed: 'Cita retirada',
         moved: 'Cambió de orden', noteChanged: 'Cambió la nota', viewCitation: 'Ver cita' },
@@ -40,6 +41,7 @@ const copy = {
         compare: 'Compare', close: 'Close comparison', comparison: 'Comparison with',
         comparing: 'Loading comparison…', compareError: 'The comparison could not be loaded.',
         retryComparison: 'Retry comparison', noChanges: 'Both revisions have the same content.',
+        statement: 'Statement', source: 'Manuscript', version: 'Manuscript version', formal: 'Formalization',
         titleField: 'Title', claim: 'Claim', questions: 'Open questions', empty: 'No content',
         base: 'Selected revision', opened: 'Open revision', added: 'Citation added', removed: 'Citation removed',
         moved: 'Order changed', noteChanged: 'Note changed', viewCitation: 'View citation' },
@@ -49,7 +51,7 @@ function FieldValue({ value, empty }: { value: string | string[]; empty: string 
   if (Array.isArray(value) && value.length) {
     return <ul className="list-disc space-y-1 ps-4">{value.map((text, index) => <li key={index}>{text}</li>)}</ul>;
   }
-  return <p className="whitespace-pre-wrap">{typeof value === 'string' && value ? value : empty}</p>;
+  return <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{typeof value === 'string' && value ? value : empty}</p>;
 }
 
 function CitationSummary({ citation }: { citation: Citation }) {
@@ -78,7 +80,8 @@ function RevisionComparison({ reportId, base, onSelect, labels }: {
     return () => controller.abort();
   }, [reportId, base.id, attempt]);
 
-  const fields = [['title', labels.titleField], ['claim', labels.claim], ['questions', labels.questions]] as const;
+  const fields = [['title', labels.titleField], ['claim', labels.claim], ['questions', labels.questions],
+    ['statement', labels.statement], ['source', labels.source], ['version', labels.version], ['formal', labels.formal]] as const;
   const { added = [], removed = [], changed = [] } = result?.citations ?? {};
   const pair = 'grid min-w-0 gap-2 sm:grid-cols-2';
 
