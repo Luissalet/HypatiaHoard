@@ -1,4 +1,5 @@
 """Published result, available formalization and local check stay separate; a formal file alone never proves anything."""
+import os
 import subprocess
 
 from hypatia.agent_tools import call_tool
@@ -132,3 +133,34 @@ def test_two_revisions_of_a_result_keep_their_own_standing(client, monkeypatch, 
     state = call_tool(svc, "study_evidence_proof_check", {"id": second["id"]})
     assert state["level"] == "compiled_partial" and state["manuscript"]["version"] == "v2"
     assert call_tool(svc, "study_evidence_proof_status", {"id": first["id"]})["manuscript"]["version"] == "v1"
+
+
+def test_portable_lean_is_for_standalone_files_and_never_takes_precedence(client, monkeypatch, tmp_path):
+    svc = client.services
+    folder = svc.config.data_dir / "tools" / "lean" / "bin"
+    folder.mkdir(parents=True)
+    file = tmp_path / "space in name.lean"
+    file.write_text("theorem exact_result : 2 + 2 = 4 := by decide", encoding="utf-8")
+    initial_path = os.environ.get("PATH")
+    monkeypatch.setattr(proof_status.shutil, "which", lambda name: None)
+    assert client.get("/api/health").json()["proofCheckers"] == {"lean": None, "lake": None}
+    runtime = folder / ("lean.exe" if os.name == "nt" else "lean")
+    runtime.touch()
+    runtime.chmod(0o755)
+    assert client.get("/api/health").json()["proofCheckers"] == {"lean": "portable", "lake": None}
+    checker = proof_status._checker
+    assert checker(file, svc.config.data_dir)[0] == [str(runtime.resolve()), str(file.resolve())]
+    assert os.environ.get("PATH") == initial_path
+    monkeypatch.setattr(proof_status.shutil, "which", lambda name: "user-lean" if name == "lean" else None)
+    assert checker(file, svc.config.data_dir)[0] == ["user-lean", str(file)]
+    assert client.get("/api/health").json()["proofCheckers"]["lean"] == "path"
+
+    monkeypatch.setattr(proof_status.shutil, "which", lambda name: None)
+    project = _lean_project(tmp_path / "project")
+    (folder / runtime.name.replace("lean", "lake")).touch()
+    assert checker(project, svc.config.data_dir)[0] is None
+    assert checker(project / "Widgets.lean", svc.config.data_dir)[0] is None
+    (tmp_path / "lean-toolchain").write_text("leanprover/lean4:v4.20.0", encoding="utf-8")
+    assert checker(file, svc.config.data_dir)[0] is None
+    monkeypatch.chdir(tmp_path)
+    assert checker(file.relative_to(tmp_path), svc.config.data_dir)[0] is None

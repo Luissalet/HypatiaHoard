@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from .. import __version__, ai, knowledge_backend, mopple_shadow
 from ..hoard_link import family, tokens
+from ..notebook import proof_status
 from .deps import services
 
 router = APIRouter(prefix="/api")
@@ -15,6 +16,7 @@ router = APIRouter(prefix="/api")
 @router.get("/health")
 def health(request: Request):
     return {"service": "hypatia-hoard", "version": __version__,
+            "proofCheckers": proof_status.checker_sources(request.app.state.config.data_dir),
             "dataDirConfigured": request.app.state.config.data_dir_configured, "hoard_link": family.health_block(),
             "knowledgeBackend": mopple_shadow.status(request.app.state.config), "queryEmbedding": _query_embedding()}
 

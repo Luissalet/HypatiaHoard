@@ -76,7 +76,7 @@ def test_late_compilation_does_not_restore_replaced_metadata(client, monkeypatch
     args = {"id": report["id"], "version": "v1", "formal_path": str(path), "formal_theorem": "exact_result"}
     call_tool(svc, "study_evidence_proof_record", args)
 
-    def revise_during_run(file):
+    def revise_during_run(file, data_dir):
         call_tool(svc, "study_evidence_proof_record", {**args, "version": "v2"})
         return None, file.parent, ""
 

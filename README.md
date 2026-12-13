@@ -46,6 +46,8 @@ Search or filter reports by subject under **Evidence**. Use **Latest revisions o
 
 **Result check** in a report keeps three facts apart: the published manuscript (statement, version, link), the formalization available (link, local folder or file, the declaration that states the result, declared coverage) and the local check actually run here with Lean (passed, failed or not run, holes such as `sorry`, extra axioms, whether the named declaration is in the files, tool version). A formal file on its own never counts as proof. A run that compiles is tied to the statement only through the named declaration, and it goes stale when the statement, version, links, coverage, declaration, path or files change, or when the files are gone. A new revision of the report starts from the previous record and shows the earlier run as stale if its statement changed.
 
+To check a trusted standalone `.lean` file, Hypatia first looks for Lean on PATH. It can also use an official distribution unpacked under `tools/lean` in the data directory, with the executable in `tools/lean/bin`. This option leaves PATH unchanged and skips projects with `lakefile.lean`, `lakefile.toml` or `lean-toolchain`. Projects require user-installed tools. The `proofCheckers` field in `GET /api/health` reports the source of each tool without running it.
+
 **Check equality** separately compares both sides of the complete statement as a polynomial identity in x over the rationals. For example, `(x+1/2)^2 = x^2+x+1/4`. Its receipt includes the exact difference and belongs to that revision. The history also compares statements, manuscript versions and links.
 
 From **Saved**, archive selected passages and their notes as a family document with links to the original passages.

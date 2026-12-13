@@ -18,6 +18,7 @@ the declared coverage, the declaration name, the path or the files change, or wh
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import shutil
 import subprocess
@@ -97,6 +98,7 @@ def scan(path: Path, theorem: str = "") -> dict:
     files = _lean_files(path)
     digest = hashlib.sha256()
     holes, axioms, found = 0, [], False
+    path = path.resolve()
     root = path if path.is_dir() else path.parent
     short = theorem.rsplit(".", 1)[-1] if theorem else ""
     declared = re.compile(r"^\s*(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable)\s+)*(?:theorem|lemma|def|abbrev|instance)\s+"
@@ -117,11 +119,24 @@ def scan(path: Path, theorem: str = "") -> dict:
 
 def _run(command: list[str], cwd: Path, timeout_s: int) -> subprocess.CompletedProcess:
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    return subprocess.run(command, cwd=str(cwd), capture_output=True, text=True, timeout=timeout_s, creationflags=flags)
+    return subprocess.run(command, cwd=str(cwd), capture_output=True, encoding="utf-8", errors="replace",
+                          timeout=timeout_s, creationflags=flags)
 
 
-def _checker(path: Path) -> tuple[list[str] | None, Path, str]:
+def _portable_lean(data_dir: Path) -> Path | None:
+    candidate = data_dir / "tools" / "lean" / "bin" / ("lean.exe" if os.name == "nt" else "lean")
+    return candidate if candidate.is_file() and os.access(candidate, os.X_OK) else None
+
+
+def checker_sources(data_dir: Path) -> dict:
+    """Availability only. Do not execute a version manager or disclose local paths in health."""
+    lean = "path" if shutil.which("lean") else "portable" if _portable_lean(data_dir) else None
+    return {"lean": lean, "lake": "path" if shutil.which("lake") else None}
+
+
+def _checker(path: Path, data_dir: Path) -> tuple[list[str] | None, Path, str]:
     """The command that checks ``path``, where to run it and which tool it is (None when no checker is installed)."""
+    path = path.resolve()
     root = path if path.is_dir() else path.parent
     project = next((d for d in [root, *root.parents] if (d / "lakefile.lean").is_file() or (d / "lakefile.toml").is_file()), None)
     lake, lean = shutil.which("lake"), shutil.which("lean")
@@ -129,6 +144,11 @@ def _checker(path: Path) -> tuple[list[str] | None, Path, str]:
         return ([lake, "build"] if path.is_dir() else [lake, "env", "lean", str(path)]), project, "lake"
     if path.is_file() and lean:
         return [lean, str(path)], root, "lean"
+    # The optional runtime never starts Lake, resolves project dependencies or overrides a pinned toolchain.
+    if path.is_file() and path.suffix.lower() == ".lean" and project is None:
+        portable = _portable_lean(data_dir)
+        if portable and not any((d / "lean-toolchain").is_file() for d in [root, *root.parents]):
+            return [str(portable.resolve()), str(path)], root, "lean"
     return None, root, ""
 
 
@@ -252,11 +272,11 @@ def check(services, args: ProofCheckArgs) -> dict:
     found = scan(path, saved.get("formal_theorem", ""))
     result = {"statement_digest": _sha(_statement(report, saved)), "basis": _source(saved),
               "at": services.now_iso(), **found}
-    command, cwd, tool = _checker(path)
+    command, cwd, tool = _checker(path, services.config.data_dir)
     if found["files"] == 0:
         result.update(result="not_run", reason="No formal proof files were found at that path.")
     elif command is None:
-        result.update(result="not_run", reason="No proof checker (lake or lean) is installed on this machine.")
+        result.update(result="not_run", reason="No compatible checker is installed for this path. Portable Lean only checks standalone .lean files.")
     else:
         started = time.monotonic()
         try:
@@ -264,6 +284,8 @@ def check(services, args: ProofCheckArgs) -> dict:
             output = (done.stdout or "") + (done.stderr or "")
             result.update(result="passed" if done.returncode == 0 else "failed", exit_code=done.returncode,
                           tool=tool, output_tail=output[-1500:])
+        except OSError as exc:
+            result.update(result="not_run", reason=f"Could not launch {tool} ({type(exc).__name__}).", tool=tool)
         except subprocess.TimeoutExpired:
             result.update(result="failed", reason=f"The checker did not finish in {args.timeout_s} s.", tool=tool)
         result["seconds"] = round(time.monotonic() - started, 1)
