@@ -164,3 +164,33 @@ def test_portable_lean_is_for_standalone_files_and_never_takes_precedence(client
     assert checker(file, svc.config.data_dir)[0] is None
     monkeypatch.chdir(tmp_path)
     assert checker(file.relative_to(tmp_path), svc.config.data_dir)[0] is None
+
+
+def test_portable_relative_file_recorded_and_checked_from_api(client, monkeypatch, tmp_path):
+    svc = client.services
+    monkeypatch.setattr(evidence.worker, "submit_index", lambda *args: None)
+    monkeypatch.setattr(proof_status.shutil, "which", lambda name: None)
+    monkeypatch.chdir(tmp_path)
+    report = _report(svc)
+    file = tmp_path / "subdirectory" / "Widgets.lean"
+    file.parent.mkdir()
+    file.write_text("theorem widget_even : True := trivial", encoding="utf-8")
+    relative = file.relative_to(tmp_path)
+    assert proof_status.scan(relative) == proof_status.scan(file)
+    assert proof_status.scan(relative.parent) == proof_status.scan(file.parent)
+    runtime = svc.config.data_dir / "tools" / "lean" / "bin" / ("lean.exe" if os.name == "nt" else "lean")
+    runtime.parent.mkdir(parents=True)
+    runtime.touch()
+    runtime.chmod(0o755)
+    calls = []
+
+    def run(command, cwd, timeout_s):
+        calls.append((command, cwd))
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(proof_status, "_run", run)
+    call_tool(svc, "study_evidence_proof_record", _formal(report["id"], relative))
+    response = client.post(f"/api/notebook/library/evidence/{report['id']}/proof/check")
+    assert response.status_code == 200 and response.json()["level"] == "compiled"
+    assert calls[0] == ([str(runtime.resolve()), str(file.resolve())], file.parent.resolve())
+    assert call_tool(svc, "study_evidence_proof_status", {"id": report["id"]})["check"]["current"]

@@ -95,10 +95,10 @@ def _strip_comments(text: str) -> str:
 
 def scan(path: Path, theorem: str = "") -> dict:
     """Holes, extra axioms, whether ``theorem`` is declared, and one digest of everything the checker reads."""
+    path = path.resolve()
     files = _lean_files(path)
     digest = hashlib.sha256()
     holes, axioms, found = 0, [], False
-    path = path.resolve()
     root = path if path.is_dir() else path.parent
     short = theorem.rsplit(".", 1)[-1] if theorem else ""
     declared = re.compile(r"^\s*(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable)\s+)*(?:theorem|lemma|def|abbrev|instance)\s+"
