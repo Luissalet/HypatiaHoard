@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from ..notebook.retrieval import search_library
-from ..notebook import bookmarks, evidence, family_library
+from ..notebook import bookmarks, evidence, family_library, proof_status
 from ..notebook.tools import (
     BookmarkArchiveArgs, BookmarkSaveArgs, BookmarkSourceArgs, CitationTargetArgs, FamilyDocumentArgs, FamilyExcerptArgs,
     PassageArgs, PassageCardArgs, run_citation_target, run_passage_card,
@@ -120,6 +120,32 @@ def add_evidence_review(request: Request, report_id: str, body: evidence.Evidenc
     try:
         args = evidence.EvidenceReviewArgs(id=report_id, index=body.index, answer=body.answer)
         return evidence.add_review_card(services(request), args)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+
+
+@router.get("/evidence/{report_id}/proof")
+def evidence_proof(request: Request, report_id: str):
+    try:
+        return proof_status.get(services(request), proof_status.ProofGetArgs(id=report_id))
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+@router.post("/evidence/{report_id}/proof")
+def record_evidence_proof(request: Request, report_id: str, body: proof_status.ProofRecordBody):
+    try:
+        return proof_status.record(services(request), proof_status.ProofRecordArgs(id=report_id, **body.model_dump()))
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+@router.post("/evidence/{report_id}/proof/check")
+def check_evidence_proof(request: Request, report_id: str):
+    try:
+        return proof_status.check(services(request), proof_status.ProofCheckArgs(id=report_id))
     except LookupError as error:
         raise HTTPException(404, str(error)) from error
     except ValueError as error:

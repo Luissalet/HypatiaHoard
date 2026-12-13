@@ -12,7 +12,7 @@ from .. import bank, study
 from ..hoard_link import waiting
 from ..tooling import Tool, ann
 from . import ask as ask_mod
-from . import bookmarks, evidence, family_library, locate, retrieval, sources, studio, tutor, worker
+from . import bookmarks, evidence, family_library, locate, proof_status, retrieval, sources, studio, tutor, worker
 from .llm import NoModel
 from .schema import rows
 
@@ -426,6 +426,30 @@ NOTEBOOK_TOOLS: list[Tool] = [
         "Read an evidence report with its open questions and exact source references.\n"
         "Sinónimos: abrir informe de evidencias, ver pasajes citados, get evidence report.",
         evidence.EvidenceGetArgs, ann(True), lambda services, args: evidence.get(services, args.id),
+    ),
+    Tool(
+        "study_evidence_proof_status",
+        "Where a report's result stands: published manuscript, formalization available, local check run.\n"
+        "Three separate facts and the level they support; a formal file never counts as proof, and a run that compiles is tied "
+        "to the statement only through the named declaration.\n"
+        "Sinónimos: estado de la demostración, resultado comprobado, formalización, Lean, proof status.",
+        proof_status.ProofGetArgs, ann(True), proof_status.get,
+    ),
+    Tool(
+        "study_evidence_proof_record",
+        "Record a report's statement, manuscript version and link, and its formal artifact.\n"
+        "The artifact: link, local path, declaration that states the result, declared coverage. An earlier local run is kept "
+        "and goes stale when any of these, the statement or the files change.\n"
+        "Sinónimos: registrar enunciado, versión del manuscrito, enlazar formalización, record proof artifact.",
+        proof_status.ProofRecordArgs, ann(False, False, True), proof_status.record,
+    ),
+    Tool(
+        "study_evidence_proof_check",
+        "Run this machine's proof checker (lake or lean) on the recorded formalization.\n"
+        "Keeps what happened: passed, failed or not run, holes (sorry/admit), extra axioms, whether the named declaration "
+        "is in the files, tool version and digests.\n"
+        "Sinónimos: comprobar demostración, compilar Lean, verificar formalización, check proof locally.",
+        proof_status.ProofCheckArgs, ann(False, False, False), proof_status.check,
     ),
     Tool(
         "notebook_practice_sets",

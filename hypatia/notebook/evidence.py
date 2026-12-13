@@ -12,7 +12,7 @@ from .. import bank, study
 from ..hashing import normalize_text
 from ..hoard_link import fam_know, fam_open, fam_related, family
 from ..mopple_shadow import scope_of
-from . import bookmarks, family_library, retrieval, sources, worker
+from . import bookmarks, family_library, proof_status, retrieval, sources, worker
 from .schema import row
 
 
@@ -184,6 +184,9 @@ def get(services, report_id: str) -> dict:
     archived = services.store.kv_get(f"studyEvidenceArchive:{report_id}")
     if archived:
         report = {**report, "archive": archived}
+    proof = services.store.kv_get(proof_status.KEY.format(report_id))
+    if proof:
+        report = {**report, "proof": proof_status.status(report, proof)}
     return _with_report_ref(report)
 
 
@@ -516,6 +519,7 @@ def revise(services, args: EvidenceRevisionArgs) -> dict:
         previous = {**base["reportRef"], "id": base["id"]}
         updated = _save(services, subject, title, claim, questions, passages, base["context"], previous, base.get("incoming"))
         _inherit_review_cards(services, base, updated)
+        proof_status.inherit(services, base["id"], updated["id"])
         updated = get(services, updated["id"])
     _indexed(services, updated)
     return updated

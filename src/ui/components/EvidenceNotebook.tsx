@@ -6,6 +6,7 @@ import { hoardJson } from '@/data/hoardClient';
 import { Button } from '@/ui/components';
 import { EvidenceHistory } from './EvidenceHistory';
 import { EvidenceRelated } from './EvidenceRelated';
+import { EvidenceProof, type ProofState } from './EvidenceProof';
 import { EvidenceReview } from './EvidenceReview';
 import { EvidenceHandoff, type EvidenceReceipt } from './EvidenceHandoff';
 
@@ -46,6 +47,7 @@ export interface EvidenceReport extends Summary {
   publication?: Publication;
   archive?: ArchiveReceipt;
   previous?: EvidenceRef & { id: string };
+  proof?: ProofState;
 }
 
 interface Publication extends EvidenceRef {
@@ -791,6 +793,8 @@ export function EvidenceNotebook({ english, subjects }: { english: boolean; subj
             <EvidenceHistory reportId={report.id} english={english} open={showHistory}
               onOpen={setShowHistory} onSelect={select} />
             {report.claim && <p className="whitespace-pre-wrap break-words text-base text-ink-100">{report.claim}</p>}
+            <EvidenceProof key={`proof-${report.id}`} reportId={report.id} claim={report.claim} proof={report.proof}
+              english={english} onChange={(proof) => setData({ route, report: { ...report, proof } })} />
             <Button size="sm" variant="ghost" onClick={openEvidenceHandoff}>{labels.openHandoff}</Button>
             {report.passages.length > 0 && <CitationSearch key={`citation-search-${report.id}`} passages={report.passages}
               labels={labels} onSelect={(position) => select(report.id, position)} />}
