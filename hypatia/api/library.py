@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from ..notebook.retrieval import search_library
-from ..notebook import bookmarks, evidence, family_library, proof_status
+from ..notebook import bookmarks, evidence, evidence_status, family_library, proof_status
 from ..notebook.tools import (
     BookmarkArchiveArgs, BookmarkSaveArgs, BookmarkSourceArgs, CitationTargetArgs, FamilyDocumentArgs, FamilyExcerptArgs,
     PassageArgs, PassageCardArgs, run_citation_target, run_passage_card,
@@ -77,6 +77,24 @@ def revise_evidence(request: Request, report_id: str, body: evidence.EvidenceRev
     args = evidence.EvidenceRevisionArgs(id=report_id, **body.model_dump())
     try:
         return evidence.revise(services(request), args)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+
+
+@router.post("/evidence/{report_id}/check")
+def check_evidence(request: Request, report_id: str):
+    try:
+        return evidence_status.check(services(request), evidence.EvidenceGetArgs(id=report_id))
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+@router.post("/evidence/{report_id}/refresh")
+def refresh_evidence(request: Request, report_id: str, body: evidence_status.EvidenceRefreshBody):
+    try:
+        return evidence_status.refresh(services(request), evidence_status.EvidenceRefreshArgs(id=report_id, **body.model_dump()))
     except LookupError as error:
         raise HTTPException(404, str(error)) from error
     except ValueError as error:

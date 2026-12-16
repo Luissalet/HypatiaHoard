@@ -12,7 +12,7 @@ from .. import bank, study
 from ..hoard_link import waiting
 from ..tooling import Tool, ann
 from . import ask as ask_mod
-from . import bookmarks, evidence, family_library, locate, proof_status, retrieval, sources, studio, tutor, worker
+from . import bookmarks, evidence, evidence_status, family_library, locate, proof_status, retrieval, sources, studio, tutor, worker
 from .llm import NoModel
 from .schema import rows
 
@@ -354,6 +354,28 @@ NOTEBOOK_TOOLS: list[Tool] = [
         "Save a linked report revision with updated text, saved passages or selected citations from other reports.\n"
         "Sinónimos: revisar informe de evidencias, nueva versión de informe, revise evidence report.",
         evidence.EvidenceRevisionArgs, ann(False, False, True), evidence.revise,
+    ),
+    Tool(
+        "study_evidence_check",
+        "Compare each passage cited by an evidence report with its source as it is now.\n"
+        "An edited file is read again first. States: current, kept (the document changed, the quote did not), changed (with the "
+        "text it has now), missing, unavailable or unsupported. The report is not altered; the answer is kept with it.\n"
+        "Sinónimos: comprobar citas, fuente corregida, citas desfasadas, vigencia de las pruebas, check cited passages, outdated citations.",
+        evidence.EvidenceGetArgs, ann(False, False, True), evidence_status.check,
+    ),
+    Tool(
+        "study_evidence_refresh",
+        "Save a linked revision of an evidence report whose citations carry the text their sources have now.\n"
+        "The earlier revision keeps what it quoted; notes, questions and review cards are carried over.\n"
+        "Sinónimos: actualizar citas, poner al día el informe, refresh citations, update outdated passages.",
+        evidence_status.EvidenceRefreshArgs, ann(False, False, True), evidence_status.refresh,
+    ),
+    Tool(
+        "family_reference_status",
+        "Say whether Hypatia passages quoted by another app still match their source.\n"
+        "Takes quotes [{source: {uri, revision, locator}, excerpt}] and answers in the same order.\n"
+        "Sinónimos: vigencia de una cita, reference status.",
+        evidence_status.ReferenceStatusArgs, ann(True), evidence_status.reference_status,
     ),
     Tool(
         "study_evidence_related",

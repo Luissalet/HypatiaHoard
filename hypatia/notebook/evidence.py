@@ -187,6 +187,9 @@ def get(services, report_id: str) -> dict:
     proof = services.store.kv_get(proof_status.KEY.format(report_id))
     if proof:
         report = {**report, "proof": proof_status.status(report, proof)}
+    checked = services.store.kv_get(f"studyEvidenceCheck:{report_id}")
+    if checked:
+        report = {**report, "check": checked}
     return _with_report_ref(report)
 
 
