@@ -9,7 +9,7 @@ from datetime import date
 
 from pydantic import BaseModel, Field
 
-from . import bank, grading, lessons, oral, pages, plan, records, study, suggest, study_calendar
+from . import __version__, bank, grading, lessons, oral, pages, plan, records, study, suggest, study_calendar
 from .math_tool import compute as compute_math
 from .math_tool import continued_fraction, congruence_system, convert_base, descriptive_statistics, integer_pair, interpolate, linear_congruence, linear_system, matrix_calculate, partial_fractions, polynomial_division, polynomial_gcd, rational_taylor, values as math_values
 from .services import Services
@@ -1076,7 +1076,11 @@ COMPAT_TOOLS: list[Tool] = [
          "\nSame data as subjects_list." + SYN + "mazos, barajas, listar mazos.", Empty, ann(True), run_decks_list),
 ]
 
+LINK_HEALTH = "hypatia_link_health"
+
 TOOLS: list[Tool] = STUDY_TOOLS + list(NOTEBOOK_TOOLS) + COMPAT_TOOLS + TEACHER_TOOLS
+TOOLS.append(Tool(LINK_HEALTH, "Check the HTTP tool connection. Comprobar la conexión HTTP de herramientas.",
+                  Empty, ann(True), lambda svc, args: {"ok": True, "app": "hypatia", "version": __version__}))
 TOOLS += [
     Tool("record_get", "Read one study-bank record by its exact kind and id, including all native fields. Keywords: objeto."
          + SYN + "ver objeto, asignatura, tema, sesion, examen, entrega.",

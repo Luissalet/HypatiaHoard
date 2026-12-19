@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError
 
-from ..agent_tools import AGENT_INSTRUCTIONS, call_tool, tool_catalog
+from ..agent_tools import AGENT_INSTRUCTIONS, LINK_HEALTH, call_tool, tool_catalog
 from .deps import services
 from ..hoard_link import family, tokens
 
@@ -31,6 +31,10 @@ def call(request: Request, body: CallBody):
     svc = services(request)
     if not tokens.check_bearer(request.headers.get("authorization"), svc.token):
         raise HTTPException(401, "Invalid MCP token.")
+    if body.name == LINK_HEALTH:
+        if body.arguments not in (None, {}):
+            raise HTTPException(400, "Link health takes no arguments.")
+        return call_tool(svc, body.name, body.arguments)
     t0 = time.monotonic()
     outcome = {"ok": False, "error": ""}
     try:

@@ -123,6 +123,8 @@ The donation menu reads `VITE_DONATION_PAYPAL_URL` and `VITE_DONATION_COFFEE_URL
 
 ## Connection with Faustus and Hoard Hub
 
+The read-only `hypatia_link_health` tool takes no arguments. Its authenticated HTTP call returns the app ID and version without reading question banks or running models.
+
 Declares its oral-practice handoff with the requirement to register an objection as a question with a reference answer in a subject, and the objection rehearsal that takes an editable deck and returns slide defects to Cicero.
 
 - `faustus-plugin.json` is the manifest (`id: hypatia`, `HYPATIA_DIR` = this folder). The stdio bridge (`python mcp_server.py`) reads the catalog from `GET /api/agent/tools` and forwards app calls to `POST /api/agent/call` with the app's Bearer token. It uses the HTTP API for all app data. `HYPATIA_URL` sets the local HTTP address (default `http://127.0.0.1:5187`), and `HYPATIA_BRIDGE_AUTOSTART=0` disables its standalone autostart. Set `HYPATIA_TOKEN` or `HYPATIA_TOKEN_FILE` to override the token or its location (default `mcp-token` in `HYPATIA_DATA_DIR`).

@@ -68,6 +68,32 @@ def test_bank_http(client):
     assert client.post("/api/study/stats", json={}).json()["subjects"][0]["questions"] == 0
 
 
+def test_link_health_does_not_access_question_bank_or_models(client, monkeypatch):
+    from hypatia import __version__
+    from hypatia.hoard_link import family
+
+    class TokenOnly:
+        token = client.services.token
+
+        def __getattr__(self, name):
+            raise AssertionError(f"Health accessed {name}")
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Health emitted an event")
+
+    monkeypatch.setattr(client.app.state, "services", TokenOnly())
+    monkeypatch.setattr(family, "record_call", forbidden)
+    rows = client.get("/api/agent/tools").json()["tools"]
+    probe = next(row for row in rows if row["name"] == "hypatia_link_health")
+    assert probe["annotations"]["readOnlyHint"] is True
+    assert not probe["inputSchema"].get("required")
+    body = {"name": probe["name"], "arguments": {}}
+    assert client.post("/api/agent/call", json=body).status_code == 401
+    result = client.post("/api/agent/call", json=body, headers={"Authorization": f"Bearer {TokenOnly.token}"})
+    assert result.status_code == 200
+    assert result.json() == {"ok": True, "app": "hypatia", "version": __version__}
+
+
 def test_agent_call_needs_token(client):
     body = {"name": "subjects_list", "arguments": {}}
     assert client.post("/api/agent/call", json=body).status_code == 401
