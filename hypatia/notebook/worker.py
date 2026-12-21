@@ -232,6 +232,12 @@ def get_worker(services: Any) -> Worker:
     return start_worker(services, initial_scan=False)
 
 
+def working() -> bool:
+    """Whether the running worker has something to do now."""
+    w = _worker
+    return w is not None and w.alive() and not w.idle.is_set()
+
+
 def stop_worker(timeout: float = 10.0) -> None:
     global _worker
     with _lock:

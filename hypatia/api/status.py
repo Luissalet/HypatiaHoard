@@ -18,7 +18,19 @@ def health(request: Request):
     return {"service": "hypatia-hoard", "version": __version__,
             "proofCheckers": proof_status.checker_sources(request.app.state.config.data_dir),
             "dataDirConfigured": request.app.state.config.data_dir_configured, "hoard_link": family.health_block(),
-            "knowledgeBackend": mopple_shadow.status(request.app.state.config), "queryEmbedding": _query_embedding()}
+            "knowledgeBackend": mopple_shadow.status(request.app.state.config), "queryEmbedding": _query_embedding(),
+            **({"busy": True} if _busy(request) else {})}
+
+
+def _busy(request: Request) -> bool:
+    """Work that goes on after the request that asked for it: the Hub does not close the app meanwhile."""
+    try:
+        from ..notebook.worker import working
+        from ..teacher.jobs import list_jobs
+
+        return working() or bool(list_jobs(services(request), active_only=True, limit=1))
+    except Exception:  # noqa: BLE001 - health never fails
+        return False
 
 
 def _query_embedding():
