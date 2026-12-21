@@ -163,11 +163,13 @@ interface CardProps {
   className?: string;
   onClick?: () => void;
   hover?: boolean;
+  'data-proposal-path'?: string;
 }
 
-export function Card({ children, className = '', onClick, hover = false }: CardProps) {
+export function Card({ children, className = '', onClick, hover = false, ...rest }: CardProps) {
   return (
     <div
+      {...rest}
       className={`bg-ink-800 border border-ink-700 rounded-xl p-5 ${hover ? 'cursor-pointer hover:border-ink-500 hover:bg-ink-750 transition-all duration-150' : ''} ${className}`}
       onClick={onClick}
     >

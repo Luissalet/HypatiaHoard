@@ -4,6 +4,7 @@ import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
 import { useEffect, useRef, useState, useCallback, lazy, Suspense } from 'react';
 import { changedFields } from '@/data/copilotCore';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { SubjectProposals, proposalPlace } from '@/ui/components/Proposals';
 import { useStore } from '@/ui/store';
 import {
   Button, Card, Modal, Input, Tabs, Badge, TypeBadge, Difficulty,
@@ -402,6 +403,7 @@ export function SubjectView() {
   const [viewPdfUrl, setViewPdfUrl] = useState<string | null>(null);
   const topicPdfViewerRef = useRef<PdfViewerHandle>(null);
   const activeObjectUrlRef = useRef<string | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
 
   // PDF text selection → create question
   const [pdfSelectedText, setPdfSelectedText] = useState<string>('');
@@ -872,7 +874,8 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col max-w-5xl mx-auto w-full px-4 sm:px-6 py-4 sm:py-6 gap-4">
+      <main ref={mainRef} className="flex-1 flex flex-col max-w-5xl mx-auto w-full px-4 sm:px-6 py-4 sm:py-6 gap-4">
+        {hoard && subjectId && <SubjectProposals subjectId={subjectId} root={mainRef} />}
 
         {/* TEMAS */}
         {tab === 'topics' && (
@@ -895,6 +898,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                   return (
                     <div
                       key={t.id}
+                      {...proposalPlace('topics', t.id)}
                       ref={arrivedItem === t.id ? setArrivalTarget : undefined}
                       tabIndex={arrivedItem === t.id ? -1 : undefined}
                       onDragOver={(e: React.DragEvent) => {
@@ -1177,6 +1181,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                   return (
                     <div
                       key={q.id}
+                      {...proposalPlace('questions', q.id)}
                       className={`flex items-center gap-2 px-3 py-2 rounded-lg border border-transparent hover:border-ink-700 hover:bg-ink-800/40 cursor-pointer transition-all text-sm group ${selectMode && selectedIds.has(q.id) ? 'bg-amber-500/10 border-amber-500/30' : ''}`}
                       onClick={() => selectMode ? setSelectedIds((prev) => { const next = new Set(prev); next.has(q.id) ? next.delete(q.id) : next.add(q.id); return next; }) : setPreviewQuestion(q)}
                     >
@@ -1207,7 +1212,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                     ? q.topicIds.filter((id) => id !== q.topicId).map((id) => subjectTopics.find((t) => t.id === id)).filter(Boolean)
                     : [];
                   return (
-                    <Card key={q.id} className="group cursor-pointer" onClick={() => selectMode ? setSelectedIds((prev) => { const next = new Set(prev); next.has(q.id) ? next.delete(q.id) : next.add(q.id); return next; }) : setPreviewQuestion(q)}>
+                    <Card key={q.id} {...proposalPlace('questions', q.id)} className="group cursor-pointer" onClick={() => selectMode ? setSelectedIds((prev) => { const next = new Set(prev); next.has(q.id) ? next.delete(q.id) : next.add(q.id); return next; }) : setPreviewQuestion(q)}>
                        <div className="flex items-start gap-3">
                         {/* C2: Selection checkbox */}
                         {selectMode && (

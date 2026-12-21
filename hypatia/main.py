@@ -15,13 +15,13 @@ from . import __version__
 from .api import ROUTERS
 from .agenda import agenda_items
 from .config import Config
-from .hoard_link import family, fam_agenda
+from .hoard_link import fam_agenda, fam_proposals, family
 from .hoard_link.guard import install_guard
 from .hoard_link.copilot import make_copilot_router
 from .hoard_link.config import LinkConfig
 from .resources import index_for
 from .services import Services
-from . import family_related, knowledge_backend
+from . import family_materials, family_related, knowledge_backend, proposals
 from .teacher import start as start_teacher
 
 log = logging.getLogger("hypatia")
@@ -70,6 +70,7 @@ def create_app(config: Config | None = None, services: Services | None = None) -
         try:
             yield
         finally:
+            app.state.proposals.close()
             stop_services(svc)
 
     app = FastAPI(title="Hypatia's Hoard", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None)
@@ -99,6 +100,10 @@ def create_app(config: Config | None = None, services: Services | None = None) -
     fam_agenda.install_fastapi(app, agenda_provider)
     # Related across the family: what the other apps know about the selected notebook source (question built here).
     family_related.install(app)
+    family_materials.install(app)
+    # What an agent proposes for a subject, to keep or discard change by change.
+    app.state.proposals = proposals.build(config.data_dir, lambda: app.state.services)
+    fam_proposals.install_fastapi(app, app.state.proposals)
     if notebook_router is not None:
         app.include_router(notebook_router)
 

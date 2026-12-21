@@ -145,7 +145,7 @@ def load_passages(services: Any, chunk_ids: list[int]) -> list[dict[str, Any]]:
     """Passages for chunk ids, numbered 1..n in the given order."""
     if not chunk_ids:
         return []
-    found = rows(services, f"SELECT c.id, c.source_id, c.page, c.heading, c.text, s.filename, s.title"
+    found = rows(services, f"SELECT c.id, c.ord, c.source_id, c.page, c.heading, c.text, s.filename, s.title"
                            f" FROM chunks c JOIN sources s ON s.id=c.source_id WHERE c.id IN ({_marks(chunk_ids)})",
                  chunk_ids)
     by_id = {r["id"]: r for r in found}
@@ -155,7 +155,7 @@ def load_passages(services: Any, chunk_ids: list[int]) -> list[dict[str, Any]]:
         if not r:
             continue
         out.append({
-            "n": len(out) + 1, "chunkId": r["id"], "sourceId": r["source_id"], "filename": r["filename"],
+            "n": len(out) + 1, "chunkId": r["id"], "ord": r["ord"], "sourceId": r["source_id"], "filename": r["filename"],
             "title": r["title"], "page": r["page"], "heading": r["heading"], "text": r["text"],
             "snippet": snippet(r["text"]),
         })
@@ -346,6 +346,15 @@ def citation(p: dict[str, Any]) -> dict[str, Any]:
 
 def strip_markers(text: str) -> str:
     return re.sub(r"\s*" + _CITE_RE.pattern, "", text or "").strip()
+
+
+def addressed_passage(p: dict[str, Any]) -> dict[str, Any]:
+    """A passage with its id and address, so it can be bookmarked, turned into a card or opened."""
+    out = public_passage(p)
+    if p.get("chunkId") is not None:
+        out["chunkId"] = p["chunkId"]
+        out["uri"] = passage_address(p["sourceId"], p["ord"], p["chunkId"], p.get("page"))
+    return out
 
 
 def public_passage(p: dict[str, Any]) -> dict[str, Any]:

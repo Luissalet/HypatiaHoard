@@ -55,3 +55,12 @@ def indexed(svc: StubServices, resources: Path) -> StubServices:
     for sid in counts["pending"]:
         sources.index_source(svc, sid)
     return svc
+
+
+@pytest.fixture(autouse=True)
+def embedder_on_its_own(monkeypatch):
+    """These tests give the family embedder an app of its own, apart from the memory that also embeds."""
+    from hypatia.hoard_link import _famsvc, fam_embed
+
+    monkeypatch.setattr(_famsvc, "OWNERS", {**_famsvc.OWNERS, "embed": "borges"})
+    monkeypatch.setattr(fam_embed, "OWNER", "borges")

@@ -15,10 +15,12 @@ from .math_tool import continued_fraction, congruence_system, convert_base, desc
 from .services import Services
 from .tooling import Tool, ann
 
+from .study_tools import FAMILY_STUDY_TOOLS
 from .teacher.tools import TEACHER_TOOLS
 
 try:  # Agent B's notebook package; the study tools work without it.
     from .notebook import NOTEBOOK_TOOLS
+    from .notebook.sources import subject_of_sources
 except ImportError:  # pragma: no cover - depends on the checkout
     NOTEBOOK_TOOLS = []
 
@@ -413,7 +415,7 @@ class PagesListArgs(BaseModel):
 
 
 class LessonFromDocumentArgs(BaseModel):
-    subject: str = Field(..., min_length=1, max_length=200, description="Subject name; created if missing.")
+    subject: str | None = Field(None, min_length=1, max_length=200, description="Subject name, created if missing. Omit it with source_id to use the subject of that source.")
     text: str | None = Field(None, max_length=400_000, description="The document text (Markdown or plain). Or give path.")
     path: str | None = Field(None, max_length=2000, description="A local file Hypatia can read (PDF, DOCX, EPUB, TXT...). Or give text.")
     source_id: str | None = Field(None, min_length=1, description="Indexed notebook source instead of text/path. Uses every indexed page or passage and deterministic cloze questions, independent of max_sections and use_model.")
@@ -765,10 +767,13 @@ def run_lesson_from_document(services: Services, args: LessonFromDocumentArgs) -
         if args.source_id:
             if args.text or args.path:
                 raise ValueError("Elige una fuente indexada, un texto o un archivo.")
-            subject = services.resolve_subject(args.subject)
-            return {**lessons.create_indexed(services, subject, args), "subject": subject["name"], "subjectCreated": False}
+            subject = services.resolve_subject(args.subject or subject_of_sources(services, [args.source_id]))
+            return {**lessons.create_indexed(services, subject, args), "subject": subject["name"], "subjectId": subject["id"],
+                    "subjectCreated": False}
         if args.source_revision:
             raise ValueError("Indica la fuente de la versión elegida.")
+        if not args.subject:
+            raise ValueError("Indica la asignatura.")
         text, doc_title, label = lessons.read_document(args.text, args.path)
         if args.save:
             subject, created = bank.ensure_subject(services, args.subject)
@@ -781,7 +786,7 @@ def run_lesson_from_document(services: Services, args: LessonFromDocumentArgs) -
                              args.language, args.max_sections, args.use_model, args.save, args.as_page_card)
     except lessons.LessonInputError as error:
         raise ValueError(str(error)) from error
-    return {**out, "subject": subject["name"], "subjectCreated": created}
+    return {**out, "subject": subject["name"], "subjectId": subject.get("id"), "subjectCreated": created}
 
 
 def _lesson_scope(services: Services, ref: str | None, subject_ref: str | None) -> tuple[dict | None, dict | None]:
@@ -1079,7 +1084,8 @@ COMPAT_TOOLS: list[Tool] = [
 LINK_HEALTH = "hypatia_link_health"
 
 TOOLS: list[Tool] = STUDY_TOOLS + list(NOTEBOOK_TOOLS) + COMPAT_TOOLS + TEACHER_TOOLS
-TOOLS.append(Tool(LINK_HEALTH, "Check the HTTP tool connection. Comprobar la conexión HTTP de herramientas.",
+TOOLS.append(Tool(LINK_HEALTH, "Check the HTTP tool connection. Comprobar la conexión HTTP de herramientas."
+                  "\nSinónimos: estado de la conexión.",
                   Empty, ann(True), lambda svc, args: {"ok": True, "app": "hypatia", "version": __version__}))
 TOOLS += [
     Tool("record_get", "Read one study-bank record by its exact kind and id, including all native fields. Keywords: objeto."
@@ -1131,6 +1137,7 @@ TOOLS += [
          knowledge_backend.KnowledgeBackendArgs, ann(False, idempotent=True), knowledge_backend.run_tool),
 ]
 
+TOOLS += FAMILY_STUDY_TOOLS
 TOOLS_BY_NAME = {tool.name: tool for tool in TOOLS}
 
 

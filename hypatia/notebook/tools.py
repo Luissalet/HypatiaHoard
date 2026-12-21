@@ -122,7 +122,7 @@ class NotebookAskArgs(BaseModel):
 
 
 class StudioGenerateArgs(BaseModel):
-    subject: str = Field(..., min_length=1, max_length=200, description=SUBJECT_DESC)
+    subject: Optional[str] = Field(None, min_length=1, max_length=200, description="Subject name, slug, prefix or id. Omit it with source_ids to use the subject of those sources.")
     kind: StudioKind = Field(..., description="study_guide, briefing, faq, glossary, timeline, mindmap or podcast.")
     topic: Optional[str] = Field(None, max_length=200, description=TOPIC_DESC)
     source_ids: Optional[list[str]] = Field(None, max_length=50)
@@ -207,7 +207,7 @@ def run_notebook_search(services: Any, args: NotebookSearchArgs) -> dict[str, An
         return retrieval.search_library(services, args.query, k=args.k)
     subject = services.resolve_subject(args.subject)
     found = retrieval.search(services, subject["id"], args.query, topic=args.topic, source_ids=args.source_ids, k=args.k)
-    out: dict[str, Any] = {"passages": [retrieval.public_passage(p) for p in found["passages"]]}
+    out: dict[str, Any] = {"passages": [retrieval.addressed_passage(p) for p in found["passages"]]}
     if found["note"]:
         out["note"] = found["note"]
     return out
@@ -293,7 +293,9 @@ def run_notebook_ask(services: Any, args: NotebookAskArgs) -> dict[str, Any]:
 
 
 def run_studio_generate(services: Any, args: StudioGenerateArgs) -> dict[str, Any]:
-    res = studio.create(services, args.subject, args.kind, topic=args.topic, source_ids=args.source_ids,
+    if not args.subject and not args.source_ids:
+        raise ValueError("Indica la asignatura o las fuentes.")
+    res = studio.create(services, args.subject or sources.subject_of_sources(services, args.source_ids or []), args.kind, topic=args.topic, source_ids=args.source_ids,
                         instructions=args.instructions, add_as_source=args.add_as_source)
     item = res.get("item")
     if not item:

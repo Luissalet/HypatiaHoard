@@ -47,6 +47,16 @@ class SourceError(ValueError):
 
 # ---------------------------------------------------------------- extraction
 
+def subject_of_sources(services: Any, source_ids: list[str]) -> str:
+    """The subject the given indexed sources belong to (all of them the same one)."""
+    found = {r["subject_id"] for r in rows(services, f"SELECT DISTINCT subject_id FROM sources WHERE id IN ({','.join('?' * len(source_ids))})", source_ids)}
+    if not found:
+        raise LookupError("Fuente no encontrada")
+    if len(found) > 1:
+        raise ValueError("Las fuentes son de asignaturas distintas: indica cuál.")
+    return found.pop()
+
+
 def file_kind(path: Path | str) -> Optional[str]:
     return SUPPORTED.get(Path(path).suffix.lower())
 
