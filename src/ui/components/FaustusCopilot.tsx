@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { Icon } from './Icon';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
@@ -202,10 +204,12 @@ export function FaustusCopilot() {
     return () => observer.disconnect();
   }, []);
   if (!hoard) return null;
+  const slot = document.getElementById('faustus-slot');
+  const toggle = <button className="h-btn h-btn-0 hypatia-copilot-toggle" type="button" aria-label="Faustus" title="Faustus" aria-expanded={open} onClick={() => setOpen(value => !value)}><FaustusMark /></button>;
   return <>
-    <button className="hypatia-copilot-toggle" type="button" aria-label="Faustus" title="Faustus" aria-expanded={open} onClick={() => setOpen(value => !value)}><FaustusMark /></button>
-    {open && <aside className="hypatia-copilot" aria-label="Faustus">
-      <header><strong>Faustus · Hypatia</strong><button type="button" aria-label="Cerrar Faustus" onClick={() => setOpen(false)}>×</button></header>
+    {slot ? createPortal(toggle, slot) : null}
+    {open && <aside className="hypatia-copilot h-suelto" aria-label="Faustus">
+      <header><strong>Faustus</strong><button type="button" aria-label="Cerrar Faustus" className="h-btn h-btn-0 h-btn-i" onClick={() => setOpen(false)}><Icon n="x" /></button></header>
       {error && <p role="alert">{error}</p>}<div ref={host} className="hypatia-copilot-host" />
     </aside>}
   </>;

@@ -134,7 +134,9 @@ Each file is a default-exported (named export, used by `routes.tsx`) React page 
 
 | Route | File | Function |
 |---|---|---|
-| `/` | `Dashboard.tsx` 🎨 | Home grid. Subjects with progress, calendar widget, deliverables, study streak, sync banner, quick global search, links to global stats, marketplace, settings. Triggers orphan-subject migration, color-fix migration, record-repair, and `syncGlobalBank` on mount. |
+| `/` | `Home.tsx` 🎨 | Hoy: what is due, unfinished sessions, the days ahead (exams, deliverables, plan) and the subjects in a table, with the calendar on the right. The frame around every page is `ui/shell/Shell.tsx`. |
+| `/?q=` | `Search.tsx` 🎨 | Questions, passages and guides of every subject. |
+| `/math` | `Calculators.tsx` 🎨 | Exact calculators. |
 | `/marketplace` (lazy) | `Marketplace.tsx` 🎨 | Fetches `packageRegistry`, installs `.examcoach.zip` (decrypts `.enc` if needed via `packageCrypto`). Shows installed list with update hints. |
 | `/pdf-tools` (lazy) | `PdfToolsPage.tsx` 🎨 | UI for `services/pdfTools/*` — merge, split, extract, rotate, images→PDF, watermark, metadata. All client-side. |
 | `/global-practice` (lazy) | `GlobalPracticePage.tsx` 🎨 | Cross-subject session builder. Picks subjects, topics, types, mode; persists `subjectIds` on the resulting `PracticeSession`. |
@@ -175,9 +177,7 @@ Each file is a default-exported (named export, used by `routes.tsx`) React page 
 | `PdfExportModal.tsx` 🧱 | Generic selector for "export N items as PDF" with grouping/expand-collapse — reused by Questions, Concepts, Exams tabs. |
 | `TtsControls.tsx` 🔊 | Mini-player UI for the TTS engines. Rate cycling (0.75–2.0). |
 | `LeitnerBoxes.tsx` 🧱 | 5-bucket histogram derived from SM-2 stats; clicking a box starts a session of those questions. |
-| `KnowledgeMap.tsx` 🧱 | Per-topic mastery grid (none/low/medium/high) computed from `stats.seen` and `stats.correct/seen`. |
 | `CalendarWidget.tsx` 🧱 | Monthly dashboard calendar fed by `deliverableRepo.getAll()`. Diamond = exam, dot = other. |
-| `ActiveSessionsSidebar.tsx` 🧱 | Lists unfinished `PracticeSession`s (incl. multi-subject) for resume/cancel. Mobile drawer below `lg`. |
 | `PwaUpdateBanner.tsx` 🧱 | Listens to `controllerchange` → shows "reload to update" banner. |
 | `PwaInstallBanner.tsx` 🧱 | Listens to `beforeinstallprompt` → install banner (dismissable, localStorage). |
 | `RoleSwitch.tsx` 🧱 | Estudiante / Profesor segmented switch (compact in headers). |
@@ -199,7 +199,7 @@ Critical routes are eager-loaded; the rest are lazy with a `<PageLoader>` Suspen
 
 | Eager | Path | Component |
 |---|---|---|
-| ✓ | `/` | `Dashboard` |
+| ✓ | `/` | `Home` |
 | ✓ | `/subject/:subjectId` | `SubjectView` |
 | ✓ | `/practice/:sessionId` | `PracticeSessionPage` |
 | ✓ | `/results/:sessionId` | `ResultsPage` |

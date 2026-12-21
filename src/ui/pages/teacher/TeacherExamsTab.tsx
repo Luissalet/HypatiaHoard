@@ -117,13 +117,13 @@ function GenerateForm({ onCreated }: { onCreated: (examId: string, jobId?: strin
         </Select>
       </div>
       <div className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-ink-400 uppercase tracking-widest">Temas (ninguno = todos)</span>
+        <span className="text-xs font-medium text-ink-400">Temas (ninguno = todos)</span>
         <div className="flex flex-wrap gap-2">
           {topics.map((t, i) => {
             const on = topicIds.includes(t.id);
             return (
               <button key={t.id} type="button" onClick={() => setTopicIds(on ? topicIds.filter((x) => x !== t.id) : [...topicIds, t.id])}
-                className={`px-2.5 py-1 rounded-lg text-xs border ${on ? 'border-amber-500 bg-amber-500/15 text-amber-300' : 'border-ink-600 text-ink-300 hover:border-ink-400'}`}>
+                className={`px-2.5 py-1 rounded-lg text-xs border ${on ? 'border-amber-500 bg-ink-600 text-amber-300' : 'border-ink-600 text-ink-300 hover:border-ink-400'}`}>
                 {i + 1}. {t.title}
               </button>
             );
@@ -131,7 +131,7 @@ function GenerateForm({ onCreated }: { onCreated: (examId: string, jobId?: strin
         </div>
       </div>
       <div>
-        <span className="text-xs font-medium text-ink-400 uppercase tracking-widest">Preguntas por tipo · puntos por pregunta</span>
+        <span className="text-xs font-medium text-ink-400">Preguntas por tipo · puntos por pregunta</span>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-1">
           {QTYPES.map((t) => (
             <div key={t} className="rounded-lg border border-ink-700 p-2">
@@ -149,7 +149,7 @@ function GenerateForm({ onCreated }: { onCreated: (examId: string, jobId?: strin
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-ink-400 uppercase tracking-widest">Origen</span>
+          <span className="text-xs font-medium text-ink-400">Origen</span>
           {([['bank', 'Banco de preguntas'], ['mixed', 'Banco + IA para lo que falte'], ['generate', 'Nuevas con IA desde el material']] as [ExamSource, string][]).map(([v, label]) => (
             <label key={v} className={`flex items-center gap-2 text-sm ${v !== 'bank' && !canGenerate ? 'text-ink-500' : 'text-ink-200'}`}>
               <input type="radio" name="source" checked={source === v} disabled={v !== 'bank' && !canGenerate} onChange={() => setSource(v)} />

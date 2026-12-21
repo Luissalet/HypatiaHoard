@@ -1,3 +1,6 @@
+import { findSynced } from '@/data/findSynced';
+import { PageHead } from '@/ui/components/PageHead';
+import { Icon } from '@/ui/components/Icon';
 import { familyCopy, useFamilyArrival } from '@/ui/components/FamilyAddress';
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -33,7 +36,7 @@ export function ResultsPage() {
   useEffect(() => {
     if (!sessionId) return;
     (async () => {
-      const s = await sessionRepo.getById(sessionId);
+      const s = await findSynced(() => sessionRepo.getById(sessionId));
       if (!s) { navigate('/'); return; }
       // Support multi-subject (global) sessions
       const subjectIds = s.subjectIds ?? [s.subjectId];
@@ -58,7 +61,7 @@ export function ResultsPage() {
 
   if (loading || !session) {
     return (
-      <div className="min-h-screen bg-ink-950 flex items-center justify-center">
+      <div className="flex items-center justify-center">
         <p className="text-ink-500 animate-pulse-soft">Cargando resultados...</p>
       </div>
     );
@@ -111,30 +114,18 @@ export function ResultsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-ink-950 text-ink-100">
+    <div className="text-ink-100">
       {/* Header */}
-      <header className="border-b border-ink-800 bg-ink-900/50">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-2">
-          <button
-            onClick={() => navigate(`/subject/${session.subjectId}`)}
-            className="text-ink-400 hover:text-ink-200 text-sm transition-colors flex-shrink-0"
-          >
-            ← Volver
-          </button>
-          <span className="text-sm text-ink-500 flex-shrink-0">
-            {new Date(session.createdAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}
-          </span>
-        </div>
-      </header>
+      <PageHead title={`Resultado del ${new Date(session.createdAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`} onBack={() => navigate(`/subject/${session.subjectId}`)} />
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <main className="max-w-4xl px-3 py-3">
         {/* Summary */}
         <div className="mb-8">
           <h1 ref={arrived ? setTarget : undefined} tabIndex={arrived ? -1 : undefined}
             className="font-display text-2xl text-ink-100 mb-6">Resultados</h1>
           {arrived && <span className="sr-only" role="status">{announcement}</span>}
           <div className="grid grid-cols-4 gap-4 mb-6">
-            <div className="bg-ink-800 border border-ink-700 rounded-xl p-4 text-center">
+            <div className="border-t border-ink-700 py-3 text-center">
               <p className="text-3xl font-display text-ink-100">{total}</p>
               <p className="text-xs text-ink-500 mt-1">Total</p>
             </div>
@@ -146,7 +137,7 @@ export function ResultsPage() {
               <p className="text-3xl font-display text-rose-400">{wrong}</p>
               <p className="text-xs text-ink-500 mt-1">Incorrectas</p>
             </div>
-            <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 text-center">
+            <div className="bg-ink-600 border border-amber-500/20 rounded-xl p-4 text-center">
               <p className="text-3xl font-display text-amber-400">{pct}%</p>
               <p className="text-xs text-ink-500 mt-1">Acierto</p>
             </div>
@@ -175,11 +166,11 @@ export function ResultsPage() {
         <div className="flex gap-3 mb-8">
           {wrong > 0 && (
             <Button onClick={handleRepeatFailed}>
-              🔴 Repetir falladas ({wrong})
+              Repetir falladas ({wrong})
             </Button>
           )}
           <Button variant="secondary" onClick={handleRepeatExact}>
-            🔄 Repetir sesión
+            Repetir sesión
           </Button>
           <Button variant="secondary" onClick={() => navigate(`/subject/${session.subjectId}`)}>
             Nueva sesión
@@ -189,7 +180,7 @@ export function ResultsPage() {
         {/* Question list */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="flex flex-col gap-2">
-            <h2 className="text-xs font-medium text-ink-400 uppercase tracking-widest mb-2">Preguntas</h2>
+            <h2 className="text-xs font-medium text-ink-400 mb-2">Preguntas</h2>
             {session.questionIds.map((qId, i) => {
               const q = questions.find((q) => q.id === qId);
               const a = answers.find((a) => a.questionId === qId);
@@ -202,16 +193,16 @@ export function ResultsPage() {
                   onClick={() => setSelectedQ(selectedQ === qId ? null : qId)}
                   className={`text-left flex items-start gap-3 p-3 rounded-xl border transition-all ${
                     selectedQ === qId
-                      ? 'border-amber-500/50 bg-amber-500/5'
+                      ? 'border-amber-500/50 bg-ink-600'
                       : 'border-ink-700 hover:border-ink-600 bg-ink-800/50'
                   }`}
                 >
                   <div className={`flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold mt-0.5 ${
                     result === 'CORRECT' ? 'bg-sage-600/20 text-sage-400' :
                     result === 'WRONG' ? 'bg-rose-500/20 text-rose-400' :
-                    'bg-amber-500/20 text-amber-400'
+                    'bg-ink-600 text-amber-400'
                   }`}>
-                    {result === 'CORRECT' ? '✓' : result === 'WRONG' ? '✗' : '?'}
+                    {result === 'CORRECT' ? <Icon n="check" size={13} /> : result === 'WRONG' ? <Icon n="x" size={13} /> : '?'}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 mb-0.5">
@@ -227,11 +218,11 @@ export function ResultsPage() {
           {/* Detail panel */}
           {selectedQuestion && selectedAnswer && (
             <div className="lg:sticky lg:top-20 lg:self-start flex flex-col gap-4 animate-slide-up">
-              <h2 className="text-xs font-medium text-ink-400 uppercase tracking-widest">Detalle</h2>
+              <h2 className="text-xs font-medium text-ink-400">Detalle</h2>
               <div className={`border rounded-xl p-4 ${
                 selectedAnswer.result === 'CORRECT' ? 'border-sage-600/30 bg-sage-600/5' :
                 selectedAnswer.result === 'WRONG' ? 'border-rose-500/30 bg-rose-500/5' :
-                'border-amber-500/30 bg-amber-500/5'
+                'border-amber-500/30 bg-ink-600'
               }`}>
                 {/* Prompt de la pregunta seleccionada */}
               <p className="text-ink-100 text-sm leading-relaxed">{selectedQuestion.prompt}</p>
@@ -254,7 +245,7 @@ export function ResultsPage() {
                   {/* TEST: unified options list showing selected + correct */}
                   {selectedQuestion.type === 'TEST' && selectedQuestion.options && selectedQuestion.options.length > 0 ? (
                     <div>
-                      <p className="text-xs text-ink-500 uppercase tracking-widest mb-2">Opciones</p>
+                      <p className="text-xs text-ink-500 mb-2">Opciones</p>
                       <div className="flex flex-col gap-1.5">
                         {selectedQuestion.options.map((opt, i) => {
                           const isCorrectOpt = (selectedQuestion.correctOptionIds ?? []).includes(opt.id);
@@ -277,7 +268,7 @@ export function ResultsPage() {
                                 isSelected ? 'bg-rose-500/30 text-rose-300' :
                                 'bg-ink-800 border border-ink-600 text-ink-500'
                               }`}>
-                                {isCorrectOpt ? '✓' : isSelected ? '✗' : String.fromCharCode(65 + i)}
+                                {isCorrectOpt ? <Icon n="check" size={13} /> : isSelected ? <Icon n="x" size={13} /> : String.fromCharCode(65 + i)}
                               </span>
                               <span
                                 className="prose prose-invert prose-sm max-w-none flex-1"
@@ -294,11 +285,11 @@ export function ResultsPage() {
                   ) : (
                     <>
                       <div>
-                        <p className="text-xs text-ink-500 uppercase tracking-widest mb-1">Tu respuesta</p>
+                        <p className="text-xs text-ink-500 mb-1">Tu respuesta</p>
                         <UserAnswerSummary question={selectedQuestion} answer={selectedAnswer} />
                       </div>
                       <div>
-                        <p className="text-xs text-ink-500 uppercase tracking-widest mb-1">Respuesta correcta</p>
+                        <p className="text-xs text-ink-500 mb-1">Respuesta correcta</p>
                         <CorrectAnswerSummary question={selectedQuestion} />
                       </div>
                     </>
@@ -309,15 +300,15 @@ export function ResultsPage() {
                     <>
                       {selectedQuestion.modelAnswer && (
                         <div className="mt-3 pt-3 border-t border-amber-500/30">
-                          <p className="text-xs text-amber-600 uppercase tracking-widest mb-1">Respuesta modelo</p>
+                          <p className="text-xs text-amber-600 mb-1">Respuesta modelo</p>
                           <p className="text-sm text-ink-300 whitespace-pre-wrap">{selectedQuestion.modelAnswer}</p>
                         </div>
                       )}
                       {selectedQuestion.keywords && selectedQuestion.keywords.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1.5">
-                          <p className="text-xs text-amber-600 uppercase tracking-widest w-full">Keywords</p>
+                          <p className="text-xs text-amber-600 w-full">Keywords</p>
                           {selectedQuestion.keywords.map((kw) => (
-                            <span key={kw} className="text-xs bg-amber-500/10 border border-amber-500/20 text-amber-400 rounded px-2 py-0.5">
+                            <span key={kw} className="text-xs bg-ink-600 border border-amber-500/20 text-amber-400 rounded px-2 py-0.5">
                               {kw}
                             </span>
                           ))}
@@ -334,21 +325,21 @@ export function ResultsPage() {
                         onClick={() => handleCorrectAnswer('CORRECT')}
                         className="flex-1 bg-sage-600 hover:bg-sage-700 text-white"
                       >
-                        ✓ Correcto
+                        Correcto
                       </Button>
                       <Button
                         size="sm"
                         onClick={() => handleCorrectAnswer('WRONG')}
                         className="flex-1 bg-rose-500 hover:bg-rose-600 text-white"
                       >
-                        ✗ Incorrecto
+                        Incorrecto
                       </Button>
                     </div>
                   )}
 
                   {selectedQuestion.explanation && (
                     <div className="mt-2 pt-3 border-t border-ink-700">
-                      <p className="text-xs text-amber-600 uppercase tracking-widest mb-1">Explicación</p>
+                      <p className="text-xs text-amber-600 mb-1">Explicación</p>
                       <p className="text-sm text-ink-300">{selectedQuestion.explanation}</p>
                     </div>
                   )}
@@ -356,7 +347,7 @@ export function ResultsPage() {
                   {/* A4: Notas personales */}
                   {selectedQuestion.notes && (
                     <div className="mt-3 pt-3 border-t border-ink-700">
-                      <p className="text-xs text-ink-500 uppercase tracking-widest mb-1">Mis notas</p>
+                      <p className="text-xs text-ink-500 mb-1">Mis notas</p>
                       <p className="text-sm text-ink-300 whitespace-pre-wrap">{selectedQuestion.notes}</p>
                     </div>
                   )}
@@ -367,7 +358,7 @@ export function ResultsPage() {
                       onClick={() => setEditingQuestion(selectedQuestion)}
                       className="text-xs text-ink-600 hover:text-amber-400 transition-colors flex items-center gap-1"
                     >
-                      ✎ Editar esta pregunta
+                      Editar esta pregunta
                     </button>
                   </div>
                 </div>

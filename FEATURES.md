@@ -14,8 +14,8 @@ Feature-by-feature map: what each one does, where it lives in code, the user flo
 
 ### 1.1 Subjects
 - **What**: Create / rename / recolor / delete a subject. Optional `examDate` (local-only) and `allowsNotes` flag (cheat-sheet allowed at the exam). Cascade-deletes topics, questions, sessions, anchors, key concepts, PDFs.
-- **Where**: `domain/models.ts` (`Subject`), `data/repos.ts` (`subjectRepo`), `ui/pages/Dashboard.tsx`, `ui/store/index.ts`.
-- **Flow**: Dashboard → "Nueva asignatura" → modal → save → tile appears with progress.
+- **Where**: `domain/models.ts` (`Subject`), `data/repos.ts` (`subjectRepo`), `ui/shell/NewSubject.tsx`, `ui/store/index.ts`.
+- **Flow**: "Nueva asignatura" (the + beside the list of subjects) → name and colour → the subject opens.
 
 ### 1.2 Topics
 - **What**: Ordered list per subject (`order` field). Each topic can link to a single `pdfFilename` (the official PDF in `resources/[slug]/Temas/`).
@@ -101,12 +101,12 @@ Feature-by-feature map: what each one does, where it lives in code, the user flo
 - **Where**: `domain/scoring.ts#keywordMatchCount`, `ui/pages/Results.tsx`.
 
 ### 2.6 Resume incomplete sessions
-- **What**: Sessions without `finishedAt` show up in `<ActiveSessionsSidebar>`. Practice page resumes at the first unanswered question.
-- **Where**: `ui/components/ActiveSessionsSidebar.tsx`, resume logic in `PracticeSession.tsx`.
+- **What**: Sessions without `finishedAt` show up in Hoy (`ui/pages/Home.tsx`), with resume and discard. Practice page resumes at the first unanswered question.
+- **Where**: `ui/pages/Home.tsx`, resume logic in `PracticeSession.tsx`.
 
 ### 2.7 Study streak
 - **What**: `studyStreak` and `lastStudyDate` updated when a session finishes (`sessionRepo.finish`). Reset to 1 if more than one day gap.
-- **Where**: `data/repos.ts#sessionRepo.finish`, displayed on Dashboard and `GlobalStats.tsx`.
+- **Where**: `data/repos.ts#sessionRepo.finish`, displayed on Hoy and `GlobalStats.tsx`.
 
 ---
 
@@ -278,7 +278,7 @@ This is the most engineering-heavy feature.
 
 ### 11.5 Orphan migration & repair
 - **What**: `migrateOrphanSubjects` — for old subjects imported before the marketplace existed, build a synthetic `InstalledPackage` so they show up as "installed". `repairOrphanRecords` — find deliverables / sessions / grading configs / topics / questions that point to a now-deleted subject and reassign them by slug or by `contentHash` matching.
-- **Where**: `data/packageManager.ts`. Triggered from `Dashboard` on mount.
+- **Where**: `data/packageManager.ts`. Triggered from `ui/shell/Shell.tsx` on mount.
 
 ### 11.6 UI
 - **Where**: `ui/pages/Marketplace.tsx`. Search, install progress, update detection (`checkForUpdates` via semver compare).
@@ -310,11 +310,11 @@ This is the most engineering-heavy feature.
 
 ### 13.5 Commit & clean (maintainer)
 - **What**: `commitAndCleanContributions` writes the current global bank to `src/data/global-bank.json` via `POST /api/write-global-bank` (dev server only), then clears `sourcePackId` from all questions / key concepts so they become part of the bank.
-- **Where**: `data/exportImport.ts`. Used from Dashboard's "Commit" button.
+- **Where**: `data/exportImport.ts`. Used from the window menu.
 
 ### 13.6 Remove duplicates
 - **What**: Re-hash every question with the current algorithm, group by hash, keep the most-seen + most-recent, delete the rest, and prune broken refs from sessions.
-- **Where**: `data/exportImport.ts#removeDuplicateQuestions`. Used from Dashboard.
+- **Where**: `data/exportImport.ts#removeDuplicateQuestions`. Used from the window menu.
 
 ---
 
@@ -344,10 +344,10 @@ This is the most engineering-heavy feature.
 
 ## 17. Stats and visualizations
 
-- **Per-subject** (`Stats.tsx`): `LeitnerBoxes` (5 buckets from SM-2 fields), `KnowledgeMap` (topic-mastery grid), recent sessions, study-guide download.
+- **Per-subject** (`Stats.tsx`): `LeitnerBoxes` (5 buckets from SM-2 fields), mastery by topic, recent sessions, study-guide download.
 - **Per-subject study guide**: `data/exportStudyGuide.ts#generateStudyGuide` — Markdown of weak (<70 %) or starred questions, with model answers/options and personal notes.
 - **Global** (`GlobalStats.tsx`): performance curve, streak, 70 %-target reference line.
-- **Search**: Global search bar on Dashboard, scoped to all questions across all subjects.
+- **Search**: `ui/pages/Search.tsx` (`/`, or the field of the window bar), over every question, passage and guide of every subject.
 
 ---
 
@@ -372,7 +372,7 @@ This is the most engineering-heavy feature.
 
 ## 20. Teacher role (Profesor)
 
-Role switch: `ui/components/RoleSwitch.tsx` (Dashboard header, Ajustes → Rol; on phones above the subjects), stored per device in `localStorage` by `data/role.ts`. Teacher mode adds screens; nothing of the student mode is hidden. Routes `/teacher` (tabs), `/teacher/exam/:examId`, `/teacher/batch/:batchId` (`ui/pages/teacher/*`).
+Role switch: `ui/components/RoleSwitch.tsx` (foot of the side list, Ajustes → Rol; on phones above the subjects), stored per device in `localStorage` by `data/role.ts`. Teacher mode adds screens; nothing of the student mode is hidden. Routes `/teacher` (tabs), `/teacher/exam/:examId`, `/teacher/batch/:batchId` (`ui/pages/teacher/*`).
 
 ### 20.1 Classes
 - **What**: groups (`TeacherClass`: name, course, year, subjectIds) and students (`TeacherStudent`: displayName, optional email, order). Roster import from pasted text or CSV with header (`nombre`, `apellidos`, `email/correo`, `alias`) or `Apellidos, Nombre` lines; duplicates skipped.

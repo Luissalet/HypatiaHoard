@@ -1,3 +1,4 @@
+import { PageHead } from '@/ui/components/PageHead';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '@/data/db';
@@ -40,7 +41,7 @@ export function SessionHistoryPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-ink-950 flex items-center justify-center">
+      <div className="flex items-center justify-center">
         <p className="text-ink-500 animate-pulse">Cargando historial…</p>
       </div>
     );
@@ -58,20 +59,10 @@ export function SessionHistoryPage() {
   });
 
   return (
-    <div className="min-h-screen bg-ink-950 text-ink-100 flex flex-col">
-      <header className="border-b border-ink-800 bg-ink-900/50 sticky top-0 z-10">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-            <button onClick={() => navigate('/')} className="text-ink-400 hover:text-ink-200 text-sm transition-colors flex-shrink-0">
-              ←
-            </button>
-            <h1 className="font-display text-lg sm:text-xl text-ink-100 truncate">Historial de sesiones</h1>
-          </div>
-          <span className="text-sm text-ink-500 flex-shrink-0">{filtered.length} sesiones</span>
-        </div>
-      </header>
+    <div className="text-ink-100 flex flex-col">
+      <PageHead title={`${filtered.length} ${filtered.length === 1 ? 'sesión' : 'sesiones'}`} />
 
-      <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8">
+      <main className="flex-1 max-w-5xl w-full px-3 py-3">
         {/* Filters */}
         <div className="flex gap-3 mb-6 flex-wrap">
           <Select value={filterSubject} onChange={e => setFilterSubject(e.target.value)} className="text-xs py-1.5">
@@ -167,7 +158,7 @@ export function SessionHistoryPage() {
                         </td>
                         <td className="py-2.5 text-right">
                           <span className="text-xs text-amber-500 hover:text-amber-400 transition-colors">
-                            Ver →
+                            Ver
                           </span>
                         </td>
                       </tr>

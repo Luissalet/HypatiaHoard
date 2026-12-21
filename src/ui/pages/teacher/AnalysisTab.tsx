@@ -104,7 +104,7 @@ function ExamBlock({ ctx, a }: { ctx: BatchContext; a: ExamAnalysis }) {
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <div>
-          <p className="text-xs text-ink-400 uppercase tracking-widest mb-2">Calificaciones</p>
+          <p className="text-xs text-ink-400 mb-2">Calificaciones</p>
           {d.bands.map((b) => (
             <div key={b.label} className="grid grid-cols-[110px_1fr_auto] gap-2 items-center mb-1">
               <span className="text-xs text-ink-300">{b.label}</span>
@@ -116,13 +116,13 @@ function ExamBlock({ ctx, a }: { ctx: BatchContext; a: ExamAnalysis }) {
             {d.histogram.map((n, i) => (
               <div key={i} className="flex-1 flex flex-col items-center gap-1">
                 <div className={`w-full rounded-t ${i < 5 ? 'bg-rose-500/70' : 'bg-amber-500/80'}`} style={{ height: `${(n / maxBin) * 60}px` }} title={`${i}–${i + 1}: ${n}`} />
-                <span className="text-[10px] text-ink-500">{i}</span>
+                <span className="text-dato text-ink-500">{i}</span>
               </div>
             ))}
           </div>
         </div>
         <div>
-          <p className="text-xs text-ink-400 uppercase tracking-widest mb-2">Temas (peor primero)</p>
+          <p className="text-xs text-ink-400 mb-2">Temas (peor primero)</p>
           <TopicBars rows={a.topics.map((t) => ({ label: t.topic ?? 'Sin tema', value: t.success }))} />
         </div>
       </div>

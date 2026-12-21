@@ -1,14 +1,18 @@
+import { Icon } from '@/ui/components/Icon';
 import { serverIdFor } from '@/data/hoardSync';
 import { CopyFamilyAddress, familyAddress, useFamilyArrival } from '@/ui/components/FamilyAddress';
 import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
 import { useEffect, useRef, useState, useCallback, lazy, Suspense } from 'react';
 import { changedFields } from '@/data/copilotCore';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { SubjectProposals, proposalPlace } from '@/ui/components/Proposals';
+import { Decide, Marked, ProposalsBar, QuestionChanges, useSubjectChanges } from '@/ui/components/Proposals';
+import { MenuButton } from '@/ui/components/Menu';
+import { dayText, localDay } from '@/ui/shell/appData';
 import { useStore } from '@/ui/store';
 import {
   Button, Card, Modal, Input, Tabs, Badge, TypeBadge, Difficulty,
   EmptyState, StatsSummary, Select,
+  TYPE_LABEL,
 } from '@/ui/components';
 import { QuestionForm } from '@/ui/components/QuestionForm';
 import { PageCardForm } from '@/ui/components/PageCardForm';
@@ -191,7 +195,7 @@ function WavStatusIcon({
           <circle cx="12" cy="12" r="9" strokeOpacity="0.25" />
           <path d="M12 3a9 9 0 0 1 9 9" strokeLinecap="round" />
         </svg>
-        <span className="text-[10px] font-mono">{pct}%</span>
+        <span className="text-dato font-mono">{pct}%</span>
       </span>
     );
   }
@@ -260,7 +264,7 @@ function ResourceWavStatusIcon({
           <circle cx="12" cy="12" r="9" strokeOpacity="0.25" />
           <path d="M12 3a9 9 0 0 1 9 9" strokeLinecap="round" />
         </svg>
-        <span className="text-[10px] font-mono">{pct}%</span>
+        <span className="text-dato font-mono">{pct}%</span>
       </span>
     );
   }
@@ -283,6 +287,15 @@ function ResourceWavStatusIcon({
       </svg>
     </span>
   );
+}
+
+/** Asks for one PDF of this computer. */
+function pickPdf(done: (file: File) => void) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'application/pdf';
+  input.onchange = () => { const file = input.files?.[0]; if (file) done(file); };
+  input.click();
 }
 
 export function SubjectView() {
@@ -312,7 +325,7 @@ export function SubjectView() {
     : topics.find((item) => item.id === arrivedItem && item.subjectId === subjectId)?.title;
   const announcement = useFamilyArrival(arrivalTarget, titleAtArrival || '');
 
-  const [filterTopic, setFilterTopic] = useState('');
+  const [filterTopic, setFilterTopic] = useState(searchParams.get('topic') ?? '');
   const [filterType, setFilterType] = useState('');
   const [filterOrigin, setFilterOrigin] = useState('');
   const [filterText, setFilterText] = useState('');
@@ -369,6 +382,9 @@ export function SubjectView() {
   const [questionModal, setQuestionModal] = useState(false);
   const [pageModal, setPageModal] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
+  const packInput = useRef<HTMLInputElement>(null);
+  const [chosenId, setChosenId] = useState<string>();
+  const proposed = useSubjectChanges(subjectId, hoard, setChosenId);
   const [previewQuestion, setPreviewQuestion] = useState<Question | null>(null);
   // Open by URI: ?question=<id> opens that question's preview once the bank has it (once per visit).
   const focusQuestion = searchParams.get('question');
@@ -378,7 +394,8 @@ export function SubjectView() {
     const q = questions.find((x) => x.id === focusQuestion && x.subjectId === subjectId);
     if (!q) return;
     setFocusQuestionDone(true);
-    setPreviewQuestion(q);
+    setChosenId(q.id);
+    if (matchMedia('(max-width:760px)').matches) setPreviewQuestion(q);
   }, [focusQuestion, focusQuestionDone, questions, subjectId]);
 
   // Lista combinada: resources/ estáticos + IndexedDB
@@ -403,7 +420,6 @@ export function SubjectView() {
   const [viewPdfUrl, setViewPdfUrl] = useState<string | null>(null);
   const topicPdfViewerRef = useRef<PdfViewerHandle>(null);
   const activeObjectUrlRef = useRef<string | null>(null);
-  const mainRef = useRef<HTMLElement>(null);
 
   // PDF text selection → create question
   const [pdfSelectedText, setPdfSelectedText] = useState<string>('');
@@ -581,7 +597,7 @@ export function SubjectView() {
   // ── 4. Añadir categoría "Temas" con los PDFs vinculados a temas ──
   const currentTopics = topics
     .filter((t) => t.subjectId === subjectId && t.pdfFilename)
-    .sort((a, b) => a.title.localeCompare(b.title, 'es', { numeric: true }));
+    .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'es', { numeric: true }));
 
   if (currentTopics.length > 0) {
     const temaFiles: ResourceFile[] = currentTopics.map((t) => ({
@@ -649,10 +665,10 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
 
   if (!subject) {
     return (
-      <div className="min-h-screen bg-ink-950 flex items-center justify-center">
+      <div className="flex items-center justify-center">
         <div className="text-ink-500 text-center">
           <p className="font-display text-xl mb-4">Asignatura no encontrada</p>
-          <Button onClick={() => navigate('/')}>← Inicio</Button>
+          <Button onClick={() => navigate('/')}>Ir a Hoy</Button>
         </div>
       </div>
     );
@@ -660,7 +676,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
 
   const subjectTopics = topics
   .filter((t) => t.subjectId === subjectId)
-  .sort((a, b) => a.title.localeCompare(b.title, 'es', { numeric: true }));
+  .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'es', { numeric: true }));
   const subjectQuestions = questions.filter((q) => q.subjectId === subjectId);
 
   const filteredQuestions = subjectQuestions.filter((q) => {
@@ -791,6 +807,12 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
 
   const subjectExams = exams.filter((e) => e.subjectId === subjectId);
 
+  const topicNames = Object.fromEntries(subjectTopics.map((t) => [t.id, t.title])) as Record<string, string>;
+  const authors = [...new Set(subjectQuestions.map((q) => q.createdBy).filter(Boolean))] as string[];
+  const newChosen = proposed.added.find((c) => c.id === chosenId);
+  const chosen = filteredQuestions.find((q) => q.id === chosenId) ?? filteredQuestions[0];
+  const chosenChanges = chosen ? proposed.at('questions', chosen.id) : [];
+
   // Items for contribution pack export (optionally filtered to current user's questions)
   const contribItems = contribOnlyMine && settings?.alias
     ? filteredQuestions.filter((q) => q.createdBy === settings.alias)
@@ -828,472 +850,173 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
     navigate(`/subject/${subjectId}/stats`);
   };
 
+  const wide = tab === 'questions' || tab === 'topics';
   return (
-    <div className="min-h-screen bg-ink-950 text-ink-100 flex flex-col">
-      <header className="border-b border-ink-800 bg-ink-900/50 backdrop-blur-sm sticky top-0 z-10">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 sm:py-4">
-          <div className="flex items-center justify-between gap-2 sm:gap-4">
-            <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-              <button onClick={() => navigate('/')} className="text-ink-400 hover:text-ink-200 transition-colors text-sm flex-shrink-0">
-                ←
-              </button>
-              <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: subject.color ?? '#f59e0b' }} />
-              <h1 ref={arrivedSubject ? setArrivalTarget : undefined} tabIndex={arrivedSubject ? -1 : undefined}
-                className="font-display text-lg sm:text-xl text-ink-100 truncate">{subject.name}</h1>
-              <span className="sr-only" role="status">{announcement}</span>
-            </div>
-            <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-              <CopyLinkButton subjectId={subjectId} tab={tab} />
-              {hoard && (
-                <Button size="sm" variant="ghost" onClick={() => navigate(`/subject/${subjectId}/notebook`)} title="Cuaderno: fuentes, chat con citas, guías y tutor (Hypatia)">
-                  <span className="sm:hidden">📓</span>
-                  <span className="hidden sm:inline">📓 Cuaderno</span>
-                </Button>
-              )}
-              {hoard && (
-                <Button size="sm" variant="ghost" onClick={() => navigate(`/oral/${subjectId}`)} title="Repaso oral: Hypatia pregunta en voz alta y tú respondes de viva voz" aria-label="Repaso oral" data-testid="subject-oral">
-                  <span className="sm:hidden">🎙️</span>
-                  <span className="hidden sm:inline">🎙️ Repaso oral</span>
-                </Button>
-              )}
-              {hoard && (
-                <Button size="sm" variant="ghost" onClick={() => navigate(`/subject/${subjectId}/notebook?tab=lessons`)} title="Enséñame este documento: lección por secciones con preguntas y dominio por concepto" aria-label="Enséñame este documento">
-                  <span className="sm:hidden">🎓</span>
-                  <span className="hidden sm:inline">🎓 Enséñame un documento</span>
-                </Button>
-              )}
-              <Button size="sm" variant="ghost" onClick={handleStatsClick}>
-                <span className="sm:hidden">📊</span>
-                <span className="hidden sm:inline">📊 Estadísticas</span>
-              </Button>
-            </div>
-          </div>
-          <div className="mt-3">
-            <Tabs tabs={tabs} active={tab} onChange={(id) => setTab(id as TabId)} />
-          </div>
-        </div>
+    <div className="flex h-full flex-col">
+      <header className="h-herr">
+        <h1 ref={arrivedSubject ? setArrivalTarget : undefined} tabIndex={arrivedSubject ? -1 : undefined} className="nombre h-crece text-lg">
+          <i className="h-canal" data-look="data" style={{ background: subject.color }} /><b className="font-semibold">{subject.name}</b></h1>
+        <span className="sr-only" role="status">{announcement}</span>
+        {hoard && <button type="button" className="h-btn" onClick={() => navigate(`/subject/${subjectId}/notebook`)}>Cuaderno</button>}
+        {hoard && <button type="button" className="h-btn solo-ancho" data-testid="subject-oral" onClick={() => navigate(`/oral/${subjectId}`)}>Repaso oral</button>}
+        <button type="button" className="h-btn solo-ancho" onClick={handleStatsClick}>Estadísticas</button>
+        <MenuButton label="Más acciones" items={() => [
+          ...(hoard ? [{ label: 'Repaso oral', onSelect: () => navigate(`/oral/${subjectId}`) }, { label: 'Enseñarme un documento', onSelect: () => navigate(`/subject/${subjectId}/notebook?tab=lessons`) }] : []),
+          { label: 'Tarjetas', onSelect: () => navigate(`/flashcard/${subjectId}`) },
+          { label: 'Estadísticas', onSelect: handleStatsClick },
+          { label: 'Copiar enlace a esta pestaña', onSelect: () => void navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}#/subject/${subjectId}?tab=${tab}`) },
+          ...(hoard && subjectId ? [{ label: 'Copiar dirección de familia', onSelect: () => void navigator.clipboard.writeText(familyAddress('subject', serverIdFor('subject', subjectId))) }] : []),
+        ]} />
       </header>
+      <Tabs tabs={tabs} active={tab} onChange={(id) => setTab(id as TabId)} />
+      <ProposalsBar changes={proposed} />
 
-      <main ref={mainRef} className="flex-1 flex flex-col max-w-5xl mx-auto w-full px-4 sm:px-6 py-4 sm:py-6 gap-4">
-        {hoard && subjectId && <SubjectProposals subjectId={subjectId} root={mainRef} />}
+      <div className={wide ? 'flex min-h-0 flex-1 flex-col' : 'h-rueda px-3 py-3'}>
+      <div className={wide ? 'contents' : 'max-w-5xl'}>
 
         {/* TEMAS */}
         {tab === 'topics' && (
-          <div className="flex flex-col gap-4">
-            <div className="flex justify-end">
-              <Button size="sm" onClick={() => { setEditingTopic(null); setTopicTitle(''); setTopicModal(true); }}>
-                + Nuevo tema
-              </Button>
-            </div>
+          <div className="h-rueda">
             {subjectTopics.length === 0 ? (
-              <EmptyState icon={<span>📚</span>} title="Sin temas" description="Crea un tema para organizar tus preguntas" />
+              <EmptyState title="No hay temas" action={<Button onClick={() => { setEditingTopic(null); setTopicTitle(''); setTopicModal(true); }}>Nuevo tema</Button>} />
             ) : (
-              <div className="flex flex-col gap-2">
-                {subjectTopics.map((t, tIdx) => {
-                  const qs = subjectQuestions.filter((q) => questionBelongsToTopic(q, t.id));
-                  const isDragging = draggingOver === t.id;
-                  const isUploading = uploading === t.id;
-                  const isReorderTarget = reorderOverIdx === tIdx && reorderDragIdx !== tIdx;
-
-                  return (
-                    <div
-                      key={t.id}
-                      {...proposalPlace('topics', t.id)}
-                      ref={arrivedItem === t.id ? setArrivalTarget : undefined}
-                      tabIndex={arrivedItem === t.id ? -1 : undefined}
-                      onDragOver={(e: React.DragEvent) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        // If this is a reorder drag (no files), set reorder target
-                        if (reorderDragIdx != null) {
-                          setReorderOverIdx(tIdx);
-                        } else {
-                          setDraggingOver(t.id);
-                        }
-                      }}
-                      onDragLeave={(e: React.DragEvent) => {
-                        e.stopPropagation();
-                        if (reorderDragIdx != null) setReorderOverIdx(null);
-                        else setDraggingOver(null);
-                      }}
-                      onDrop={(e: React.DragEvent) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        if (reorderDragIdx != null) {
-                          handleTopicReorder(reorderDragIdx, tIdx);
-                          setReorderDragIdx(null);
-                          setReorderOverIdx(null);
-                          return;
-                        }
-                        const file = e.dataTransfer.files[0];
-                        if (file) handlePdfFile(t, file);
-                      }}
-                    >
-                    <Card
-                      className={`group transition-all ${isDragging ? 'border-amber-500/60 bg-amber-500/5 ring-1 ring-amber-500/30' : ''} ${isReorderTarget ? 'border-sage-500/60 bg-sage-500/5 ring-1 ring-sage-500/30' : ''}`}
-                    >
-                      <div className="flex items-center justify-between gap-4">
-                        {/* B2: Drag handle for reordering */}
-                        <span
-                          draggable
-                          onDragStart={(e) => {
-                            e.stopPropagation();
-                            setReorderDragIdx(tIdx);
-                            e.dataTransfer.effectAllowed = 'move';
-                          }}
-                          onDragEnd={() => { setReorderDragIdx(null); setReorderOverIdx(null); }}
-                          className="cursor-grab active:cursor-grabbing text-ink-600 hover:text-ink-400 transition-colors select-none text-sm flex-shrink-0"
-                          title="Arrastra para reordenar"
-                        >
-                          ⠿
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-ink-100">{t.title}</p>
-                          <div className="mt-0.5">
-                            <div className="flex items-center justify-between text-xs text-ink-500">
-                              <span>{qs.length} preguntas</span>
-                              <span className={`font-medium ${(() => { const seen = qs.filter(q => q.stats.seen > 0).length; const seenPct = qs.length === 0 ? 0 : Math.round((seen / qs.length) * 100); return seenPct === 100 ? 'text-sage-400' : seenPct > 0 ? 'text-amber-400' : 'text-ink-600'; })()}`}>
-                                {qs.filter(q => q.stats.seen > 0).length}/{qs.length} vistas
-                              </span>
-                            </div>
-                            {qs.length > 0 && (() => {
-                              const seen = qs.filter(q => q.stats.seen > 0).length;
-                              const seenPct = Math.round((seen / qs.length) * 100);
-                              return (
-                                <div className="h-1.5 bg-ink-700 rounded-full overflow-hidden mt-1">
-                                  <div
-                                    className={`h-full rounded-full transition-all duration-500 ${
-                                      seenPct === 100 ? 'bg-sage-500' : 'bg-amber-500'
-                                    }`}
-                                    style={{ width: `${seenPct}%` }}
-                                  />
-                                </div>
-                              );
-                            })()}
-                          </div>
-
-                          {/* PDF adjunto */}
-                          {isUploading ? (
-                            <p className="mt-2 text-xs text-amber-400 animate-pulse">⏳ Guardando PDF…</p>
-                          ) : t.pdfFilename ? (
-                            <div className="flex items-center gap-2 mt-2 flex-wrap">
-                              <span className="text-xs text-ink-400 flex items-center gap-1">
-                                📄 <span className="truncate max-w-[200px]" title={t.pdfFilename}>{t.pdfFilename}</span>
-                              </span>
-                              <button
-                                onClick={(e) => { e.stopPropagation(); openViewPdf(t); }}
-                                className="text-xs bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 hover:text-amber-300 transition-all font-medium px-2 py-0.5 rounded-md"
-                              >
-                                👁 Ver PDF
-                              </button>
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate(`/subject/${subjectId}/listen/${t.id}`);
-                                }}
-                                className="text-xs bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 hover:text-blue-300 transition-all font-medium px-2 py-0.5 rounded-md flex items-center gap-1"
-                              >
-                                🎧 Escuchar
-                                <WavStatusIcon topicId={t.id} synthesisJobs={synthesisJobs} />
-                              </button>
-                              <label
-                                onClick={(e) => e.stopPropagation()}
-                                className="text-xs text-ink-500 hover:text-ink-300 hover:bg-ink-700 transition-all px-1.5 py-0.5 rounded cursor-pointer"
-                                title="Cambiar PDF"
-                              >
-                                ✎ Cambiar
-                                <input
-                                  type="file"
-                                  accept="application/pdf"
-                                  className="hidden"
-                                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handlePdfFile(t, f); e.target.value = ''; }}
-                                />
-                              </label>
-                              <button
-                                onClick={(e) => { e.stopPropagation(); removePdf(t); }}
-                                className="text-xs text-rose-500/50 hover:text-rose-400 hover:bg-ink-700 transition-all px-1.5 py-0.5 rounded"
-                                title="Quitar PDF"
-                              >
-                                ✕
-                              </button>
-                            </div>
-                          ) : isDragging ? (
-                            <p className="mt-2 text-xs text-amber-400 font-medium">Suelta el PDF aquí</p>
+              <table className="h-tabla tabla-fija temas">
+                <colgroup><col style={{ width: 30 }} /><col /><col style={{ width: 92 }} /><col className="solo-ancho" style={{ width: 92 }} /><col className="solo-ancho" style={{ width: 150 }} /><col className="solo-ancho" style={{ width: 300 }} /><col style={{ width: 44 }} /></colgroup>
+                <thead><tr><th /><th>Tema</th><th className="h-num">Preguntas</th><th className="h-num solo-ancho">Vistas</th><th className="solo-ancho">Acierto</th><th className="solo-ancho">PDF</th>
+                  <th><button type="button" aria-label="Nuevo tema" title="Nuevo tema" onClick={() => { setEditingTopic(null); setTopicTitle(''); setTopicModal(true); }}><Icon n="plus" /></button></th></tr></thead>
+                <tbody>
+                  {subjectTopics.map((t, tIdx) => {
+                    const qs = subjectQuestions.filter((q) => questionBelongsToTopic(q, t.id));
+                    const seen = qs.reduce((n, q) => n + q.stats.seen, 0);
+                    const good = qs.reduce((n, q) => n + q.stats.correct, 0);
+                    const over = draggingOver === t.id || (reorderOverIdx === tIdx && reorderDragIdx !== tIdx);
+                    const show = () => { setFilterTopic(t.id); setTab('questions'); };
+                    return (
+                      <tr key={t.id} ref={arrivedItem === t.id ? setArrivalTarget : undefined} tabIndex={0} aria-selected={over || undefined}
+                        onDoubleClick={show} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) show(); }}
+                        onDragOver={(e) => { e.preventDefault(); if (reorderDragIdx != null) setReorderOverIdx(tIdx); else setDraggingOver(t.id); }}
+                        onDragLeave={() => { if (reorderDragIdx != null) setReorderOverIdx(null); else setDraggingOver(null); }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (reorderDragIdx != null) { void handleTopicReorder(reorderDragIdx, tIdx); setReorderDragIdx(null); setReorderOverIdx(null); return; }
+                          const file = e.dataTransfer.files[0];
+                          if (file) void handlePdfFile(t, file); else setDraggingOver(null);
+                        }}>
+                        <td><span draggable className="tirador" title="Arrastra para cambiar el orden"
+                          onDragStart={(e) => { setReorderDragIdx(tIdx); e.dataTransfer.effectAllowed = 'move'; }} onDragEnd={() => { setReorderDragIdx(null); setReorderOverIdx(null); }}><Icon n="grip" /></span></td>
+                        <td><button type="button" className="enlace" onClick={show}><Marked text={t.title} changes={proposed.at('topics', t.id)} /></button></td>
+                        <td className="h-num">{qs.length}</td>
+                        <td className="h-num solo-ancho text-ink-300">{qs.filter((q) => q.stats.seen > 0).length}</td>
+                        <td className="solo-ancho">{seen ? <span className="medida"><span className="h-prog h-neutro" style={{ '--v': good / seen } as React.CSSProperties} />{Math.round((100 * good) / seen)} %</span> : <span className="text-ink-500">Sin ver</span>}</td>
+                        <td className="solo-ancho">
+                          {uploading === t.id ? <span role="status">Guardando el PDF</span> : t.pdfFilename ? (
+                            <span className="flex items-center gap-1">
+                              <button type="button" className="enlace h-crece truncate text-ink-300" title={t.pdfFilename} onClick={() => openViewPdf(t)}>{t.pdfFilename}</button>
+                              <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={() => navigate(`/subject/${subjectId}/listen/${t.id}`)}>Escuchar <WavStatusIcon topicId={t.id} synthesisJobs={synthesisJobs} /></button>
+                            </span>
                           ) : (
-                            <label
-                              onClick={(e) => e.stopPropagation()}
-                              className="mt-2 text-xs text-amber-500/60 hover:text-amber-400 flex items-center gap-1.5 px-2 py-1 rounded-md border border-dashed border-amber-500/25 hover:border-amber-500/50 hover:bg-amber-500/5 w-fit transition-all cursor-pointer"
-                            >
-                              📎 Añadir PDF <span className="text-ink-600">(arrastra o haz clic)</span>
-                              <input
-                                type="file"
-                                accept="application/pdf"
-                                className="hidden"
-                                onChange={(e) => { const f = e.target.files?.[0]; if (f) handlePdfFile(t, f); e.target.value = ''; }}
-                              />
-                            </label>
+                            <label className="enlace text-ink-500">{draggingOver === t.id ? 'Suelta el PDF' : 'Añadir PDF'}
+                              <input type="file" accept="application/pdf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handlePdfFile(t, f); e.target.value = ''; }} /></label>
                           )}
-                        </div>
-
-                        <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
-                          <Button size="sm" variant="ghost" onClick={() => navigate(`/subject/${subjectId}/read/${t.id}`)} title="Lectura rápida">📖</Button>
-                          <Button size="sm" variant="ghost" onClick={() => { setFilterTopic(t.id); setTab('questions'); }}>Ver</Button>
-                          <Button size="sm" variant="ghost" onClick={() => openEditTopic(t)}>✎</Button>
-                          <Button size="sm" variant="ghost" onClick={() => { if (confirm(`¿Eliminar "${t.title}" y sus preguntas?`)) deleteTopic(t.id); }}>
-                            <span className="text-rose-400">✕</span>
-                          </Button>
-                        </div>
-                      </div>
-                    </Card>
-                    </div>
-                  );
-                })}
-              </div>
+                        </td>
+                        <td><MenuButton label={`Acciones de ${t.title}`} className="h-btn h-btn-0 h-btn-s h-btn-i" items={() => [
+                          { label: 'Ver preguntas', hint: 'Intro', onSelect: show },
+                          { label: 'Lectura rápida', onSelect: () => navigate(`/subject/${subjectId}/read/${t.id}`) },
+                          ...(t.pdfFilename ? [{ label: 'Ver PDF', onSelect: () => void openViewPdf(t) }, { label: 'Escuchar', onSelect: () => navigate(`/subject/${subjectId}/listen/${t.id}`) }] : []),
+                          { label: t.pdfFilename ? 'Cambiar PDF' : 'Añadir PDF', onSelect: () => pickPdf((f) => void handlePdfFile(t, f)) },
+                          ...(t.pdfFilename ? [{ label: 'Quitar PDF', onSelect: () => void removePdf(t) }] : []),
+                          { label: 'Cambiar nombre', onSelect: () => openEditTopic(t) },
+                          ...(tIdx > 0 ? [{ label: 'Subir', onSelect: () => void handleTopicReorder(tIdx, tIdx - 1) }] : []),
+                          ...(tIdx < subjectTopics.length - 1 ? [{ label: 'Bajar', onSelect: () => void handleTopicReorder(tIdx, tIdx + 1) }] : []),
+                          { label: '', separator: true },
+                          { label: 'Eliminar', danger: true, onSelect: () => { if (confirm(`¿Eliminar «${t.title}» y sus preguntas?`)) void deleteTopic(t.id); } },
+                        ]} /></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             )}
           </div>
         )}
 
         {/* PREGUNTAS */}
         {tab === 'questions' && (
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <StatsSummary seen={totalStats.seen} correct={totalStats.correct} wrong={totalStats.wrong} />
-              <div className="flex items-center gap-2">
-                <Button size="sm" variant={questionView === 'card' ? 'primary' : 'ghost'} onClick={() => setQuestionView('card')} title="Vista tarjeta">⊟</Button>
-                <Button size="sm" variant={questionView === 'list' ? 'primary' : 'ghost'} onClick={() => setQuestionView('list')} title="Vista lista densa">≡</Button>
-                {/* Import contribution pack — siempre visible (incl. asignatura vacía) */}
-                {!selectMode && (
-                  <label className="cursor-pointer" title="Importar contribution pack JSON directamente en esta asignatura">
-                    <input type="file" accept=".json" className="hidden" onChange={handleSubjectPackFile} />
-                    <span className="inline-flex items-center gap-1 text-xs px-2 py-1.5 rounded-lg font-medium font-body transition-all text-ink-300 hover:text-ink-100 hover:bg-ink-800 cursor-pointer">
-                      ↓ Pack
-                    </span>
-                  </label>
-                )}
-                <Button size="sm" variant="secondary" onClick={() => setPageModal(true)}>+ Página</Button>
-                <Button size="sm" onClick={() => { setEditingQuestion(null); setQuestionModal(true); }}>+ Nueva pregunta</Button>
+          <div className="con-ficha min-h-0 flex-1">
+            <div className="relative flex min-h-0 min-w-0 flex-col">
+              <div className="h-herr">
+                <input type="search" className="h-campo max-w-[220px]" value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Buscar" aria-label="Buscar en las preguntas" />
+                <select className="h-sel solo-ancho max-w-[180px]" aria-label="Tema" value={filterTopic} onChange={(e) => setFilterTopic(e.target.value)}>
+                  <option value="">Todos los temas</option><option value="__none__">Sin tema</option>{subjectTopics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select>
+                <select className="h-sel solo-ancho max-w-[130px]" aria-label="Tipo" value={filterType} onChange={(e) => setFilterType(e.target.value)}>
+                  <option value="">Todos los tipos</option>{Object.entries(TYPE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                <MenuButton label="Más filtros" className={`h-btn h-btn-0 ${filterOrigin || filterAuthor ? 'text-aviso' : ''}`} items={() => [
+                  ...[['', 'Todos los orígenes'], ['test', 'Test o práctica'], ['examen_anterior', 'Examen anterior'], ['clase', 'Clase'], ['alumno', 'Alumno']].map(([v, l]) => ({ label: l, hint: filterOrigin === v ? 'elegido' : '', onSelect: () => setFilterOrigin(v) })),
+                  ...(authors.length ? [{ label: '', separator: true }, { label: 'Todos los autores', hint: filterAuthor === '' ? 'elegido' : '', onSelect: () => setFilterAuthor('') }, { label: 'Mis preguntas', hint: filterAuthor === '__mine__' ? 'elegido' : '', onSelect: () => setFilterAuthor('__mine__') }, ...authors.map((x) => ({ label: x, hint: filterAuthor === x ? 'elegido' : '', onSelect: () => setFilterAuthor(x) }))] : []),
+                ]}>{filterOrigin || filterAuthor ? 'Filtrado' : 'Filtros'}</MenuButton>
+                <span className="h-crece" />
+                <MenuButton label="Más acciones" items={() => [
+                  { label: 'Nueva página de estudio', onSelect: () => setPageModal(true) },
+                  { label: selectMode ? 'Dejar de elegir' : 'Elegir varias', onSelect: () => { setSelectMode(!selectMode); setSelectedIds(new Set()); setBulkTopicId(''); setBulkTag(''); } },
+                  { label: '', separator: true },
+                  { label: 'Importar pack', onSelect: () => packInput.current?.click() },
+                  { label: `Exportar pack (${contribItems.length})`, disabled: !filteredQuestions.length, onSelect: () => setContribExportOpen(true) },
+                  { label: 'Exportar solo las mías', hint: contribOnlyMine ? 'sí' : 'no', onSelect: () => setContribOnlyMine(!contribOnlyMine) },
+                  { label: 'Exportar PDF', disabled: !filteredQuestions.length, onSelect: () => setPdfExportOpen(true) },
+                  { label: 'Exportar a Anki', disabled: !filteredQuestions.length, onSelect: () => setAnkiExportOpen(true) },
+                ]} />
+                <input ref={packInput} type="file" accept=".json" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={handleSubjectPackFile} />
+                <button type="button" className="h-btn" onClick={() => { setEditingQuestion(null); setQuestionModal(true); }}><Icon n="plus" /><span className="solo-ancho">Nueva pregunta</span></button>
               </div>
-            </div>
-            {subjectQuestions.length > 0 && (
-              <div className="flex flex-col gap-3">
-                <input
-                  type="search"
-                  value={searchText}
-                  onChange={e => setSearchText(e.target.value)}
-                  placeholder="Buscar en preguntas..."
-                  className="w-full bg-ink-900 border border-ink-700 rounded-xl px-4 py-2.5 text-sm text-ink-100 placeholder:text-ink-600 focus:outline-none focus:border-amber-500"
-                />
-                <div className="flex gap-3 flex-wrap">
-                  <Select value={filterTopic} onChange={(e) => setFilterTopic(e.target.value)} className="text-xs py-1.5">
-                  <option value="">Todos los temas</option>
-                  <option value="__none__">Sin tema asignado</option>
-                  {subjectTopics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-                </Select>
-                <Select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="text-xs py-1.5">
-                  <option value="">Todos los tipos</option>
-                  <option value="TEST">Test</option>
-                  <option value="DESARROLLO">Desarrollo</option>
-                  <option value="COMPLETAR">Completar</option>
-                  <option value="PRACTICO">Práctico</option>
-                </Select>
-                <Select value={filterOrigin} onChange={(e) => setFilterOrigin(e.target.value)} className="text-xs py-1.5">
-                  <option value="">Todos los orígenes</option>
-                  <option value="test">Test / Práctica</option>
-                  <option value="examen_anterior">Examen anterior</option>
-                  <option value="clase">Clase</option>
-                  <option value="alumno">Alumno</option>
-                </Select>
-                {/* D3: Author filter */}
-                {(() => {
-                  const authors = [...new Set(subjectQuestions.map((q) => q.createdBy).filter(Boolean))] as string[];
-                  return authors.length > 0 ? (
-                    <Select value={filterAuthor} onChange={(e) => setFilterAuthor(e.target.value)} className="text-xs py-1.5">
-                      <option value="">Todos los autores</option>
-                      <option value="__mine__">Mis preguntas</option>
-                      {authors.map((a) => <option key={a} value={a}>{a}</option>)}
-                    </Select>
-                  ) : null;
-                })()}
-                <input
-                  value={filterText}
-                  onChange={(e) => setFilterText(e.target.value)}
-                  placeholder="Buscar..."
-                  className="bg-ink-800 border border-ink-600 text-ink-100 rounded-lg px-3 py-1.5 text-sm font-body placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                />
-                {(searchText || filterTopic || filterType || filterOrigin || filterText || filterAuthor) && (
-                  <Button size="sm" variant="ghost" onClick={() => { setSearchText(''); setFilterTopic(''); setFilterType(''); setFilterOrigin(''); setFilterText(''); setFilterAuthor(''); }}>
-                    × Limpiar
-                  </Button>
+              <div className="h-rueda">
+                {subjectQuestions.length === 0 && proposed.added.length === 0 ? (
+                  <EmptyState title="No hay preguntas" action={<Button onClick={() => { setEditingQuestion(null); setQuestionModal(true); }}>Nueva pregunta</Button>} />
+                ) : filteredQuestions.length === 0 && proposed.added.length === 0 ? (
+                  <EmptyState title="Ninguna pregunta con esos filtros" action={<button type="button" className="h-btn" onClick={() => { setSearchText(''); setFilterTopic(''); setFilterType(''); setFilterOrigin(''); setFilterText(''); setFilterAuthor(''); }}>Quitar los filtros</button>} />
+                ) : (
+                  <table className="h-tabla tabla-fija preguntas">
+                    <colgroup>{selectMode && <col style={{ width: 34 }} />}<col /><col className="solo-ancho" style={{ width: 190 }} /><col style={{ width: 104 }} /><col className="solo-ancho" style={{ width: 82 }} /><col className="solo-ancho" style={{ width: 96 }} /></colgroup>
+                    <thead><tr>{selectMode && <th><input type="checkbox" className="h-cas" aria-label="Elegir todas" checked={selectedIds.size > 0 && selectedIds.size === filteredQuestions.length} onChange={(e) => setSelectedIds(e.target.checked ? new Set(filteredQuestions.map((q) => q.id)) : new Set())} /></th>}
+                      <th>Pregunta</th><th className="solo-ancho">Tema</th><th>Tipo</th><th className="h-num solo-ancho">Acierto</th><th className="solo-ancho">Repaso</th></tr></thead>
+                    <tbody>
+                      {proposed.added.map((c) => {
+                        const q = c.after as Question;
+                        return (
+                          <tr key={c.id} tabIndex={0} aria-selected={chosenId === c.id} data-estado="nueva" onClick={() => { setChosenId(c.id); proposed.select(c); }}>
+                            {selectMode && <td />}<td><ins>{q.prompt}</ins></td><td className="solo-ancho text-ink-300">{topicNames[q.topicId] ?? ''}</td><td className="text-ink-300">{TYPE_LABEL[q.type]}</td><td className="solo-ancho" /><td className="solo-ancho"><span className="h-ins h-ins-on">Nueva</span></td>
+                          </tr>
+                        );
+                      })}
+                      {filteredQuestions.map((q) => {
+                        const change = proposed.at('questions', q.id);
+                        const gone = change.some((c) => c.op === 'delete' && c.path.split('/').length === 2);
+                        const next = q.stats.nextReviewAt;
+                        const pick = () => { if (selectMode) { setSelectedIds((prev) => { const all = new Set(prev); if (!all.delete(q.id)) all.add(q.id); return all; }); return; } setChosenId(q.id); if (change[0]) proposed.select(change[0]); if (matchMedia('(max-width:760px)').matches) setPreviewQuestion(q); };
+                        return (
+                          <tr key={q.id} tabIndex={0} aria-selected={selectMode ? selectedIds.has(q.id) : chosen?.id === q.id} data-estado={gone ? 'fuera' : change.length ? 'cambia' : undefined} data-thing={`question/${q.id}`}
+                            onClick={pick} onDoubleClick={() => { setEditingQuestion(q); setQuestionModal(true); }}
+                            onKeyDown={(e) => {
+                              const row = e.currentTarget;
+                              if (e.key === 'Enter') { setEditingQuestion(q); setQuestionModal(true); }
+                              const to = (e.key === 'ArrowDown' ? row.nextElementSibling : e.key === 'ArrowUp' ? row.previousElementSibling : null) as HTMLElement | null;
+                              if (to) { e.preventDefault(); to.focus(); if (!selectMode) to.click(); }
+                            }}>
+                            {selectMode && <td><input type="checkbox" className="h-cas" checked={selectedIds.has(q.id)} readOnly tabIndex={-1} aria-label="Elegida" /></td>}
+                            <td>{gone ? <del>{q.prompt}</del> : <Marked text={q.prompt} changes={change.filter((c) => c.path.endsWith('/prompt'))} />}{q.starred && <Icon n="star" fill size={12} className="ml-1.5 inline text-aviso" />}{q.notes && <Icon n="note" size={12} className="ml-1.5 inline text-ink-500" />}</td>
+                            <td className="solo-ancho text-ink-300">{topicNames[q.topicId] ?? <span className="text-aviso">Sin tema</span>}</td>
+                            <td className="text-ink-300">{TYPE_LABEL[q.type]}</td>
+                            <td className="h-num solo-ancho">{q.stats.seen ? `${Math.round((100 * q.stats.correct) / q.stats.seen)} %` : <span className="text-ink-500">sin ver</span>}</td>
+                            <td className="solo-ancho">{gone ? <span className="h-ins h-ins-on">Se quita</span> : change.length ? <span className="h-ins h-ins-on">Cambia</span> : next ? <span className={next.slice(0, 10) <= localDay() ? '' : 'text-ink-500'}>{next.slice(0, 10) <= localDay() ? 'hoy' : dayText(next)}</span> : ''}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 )}
-                {/* PDF Export */}
-                {filteredQuestions.length > 0 && !selectMode && (
-                  <Button size="sm" variant="ghost" onClick={() => setPdfExportOpen(true)} title="Exportar preguntas como PDF">
-                    PDF
-                  </Button>
-                )}
-                {/* Contribution Pack export */}
-                {filteredQuestions.length > 0 && !selectMode && (
-                  <>
-                    <label className="flex items-center gap-1 cursor-pointer" title="Solo exportar mis preguntas (por alias)">
-                      <input
-                        type="checkbox"
-                        checked={contribOnlyMine}
-                        onChange={(e) => setContribOnlyMine(e.target.checked)}
-                        className="accent-amber-500 w-3 h-3"
-                      />
-                      <span className="text-xs text-ink-500">Mías</span>
-                    </label>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setContribExportOpen(true)}
-                      title="Exportar como Contribution Pack JSON para compartir"
-                    >
-                      ↑ Pack ({contribItems.length})
-                    </Button>
-                  </>
-                )}
-                {/* Anki export */}
-                {filteredQuestions.length > 0 && !selectMode && (
-                  <Button size="sm" variant="ghost" onClick={() => setAnkiExportOpen(true)} title="Exportar preguntas para importar en Anki">
-                    Anki
-                  </Button>
-                )}
-                {/* C2: Selection mode toggle */}
-                <Button
-                  size="sm"
-                  variant={selectMode ? 'primary' : 'ghost'}
-                  onClick={() => { setSelectMode(!selectMode); setSelectedIds(new Set()); setBulkTopicId(''); setBulkTag(''); }}
-                >
-                  {selectMode ? '✕ Cancelar selección' : '☐ Seleccionar'}
-                </Button>
-                </div>
               </div>
-            )}
-            {subjectQuestions.length === 0 ? (
-              <EmptyState icon={<span>❓</span>} title="Sin preguntas" description="Añade preguntas para empezar a practicar" />
-            ) : filteredQuestions.length === 0 ? (
-              <EmptyState icon={<span>🔍</span>} title="Sin resultados" description="Prueba otros filtros" />
-            ) : questionView === 'list' ? (
-              <div className="flex flex-col gap-0.5">
-                {filteredQuestions.map((q) => {
-                  const topic = subjectTopics.find((t) => t.id === q.topicId);
-                  return (
-                    <div
-                      key={q.id}
-                      {...proposalPlace('questions', q.id)}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-lg border border-transparent hover:border-ink-700 hover:bg-ink-800/40 cursor-pointer transition-all text-sm group ${selectMode && selectedIds.has(q.id) ? 'bg-amber-500/10 border-amber-500/30' : ''}`}
-                      onClick={() => selectMode ? setSelectedIds((prev) => { const next = new Set(prev); next.has(q.id) ? next.delete(q.id) : next.add(q.id); return next; }) : setPreviewQuestion(q)}
-                    >
-                      {selectMode && (
-                        <input type="checkbox" checked={selectedIds.has(q.id)} onChange={() => {}} className="accent-amber-500 flex-shrink-0" onClick={(e) => e.stopPropagation()} />
-                      )}
-                      <TypeBadge type={q.type} />
-                      {topic && <span className="text-xs text-ink-500 flex-shrink-0 hidden sm:inline">{topic.title}</span>}
-                      <p className="flex-1 truncate text-ink-200">{q.prompt}</p>
-                      {q.starred && <span className="text-amber-400 text-xs flex-shrink-0">★</span>}
-                      {q.notes && <span className="text-xs text-ink-600 flex-shrink-0">📝</span>}
-                      <span className="text-xs text-ink-600 flex-shrink-0 hidden sm:inline">
-                        {q.stats.seen > 0 ? `${Math.round(q.stats.correct / q.stats.seen * 100)}%` : '–'}
-                      </span>
-                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 flex-shrink-0">
-                        <button onClick={(e) => { e.stopPropagation(); setEditingQuestion(q); setQuestionModal(true); }} className="text-xs text-ink-600 hover:text-amber-400 px-1">✎</button>
-                        <button onClick={(e) => { e.stopPropagation(); if (confirm('¿Eliminar?')) deleteQuestion(q.id); }} className="text-xs text-rose-600 hover:text-rose-400 px-1">✕</button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {filteredQuestions.map((q) => {
-                  const topic = subjectTopics.find((t) => t.id === q.topicId);
-                  const extraTopics = q.topicIds?.length
-                    ? q.topicIds.filter((id) => id !== q.topicId).map((id) => subjectTopics.find((t) => t.id === id)).filter(Boolean)
-                    : [];
-                  return (
-                    <Card key={q.id} {...proposalPlace('questions', q.id)} className="group cursor-pointer" onClick={() => selectMode ? setSelectedIds((prev) => { const next = new Set(prev); next.has(q.id) ? next.delete(q.id) : next.add(q.id); return next; }) : setPreviewQuestion(q)}>
-                       <div className="flex items-start gap-3">
-                        {/* C2: Selection checkbox */}
-                        {selectMode && (
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.has(q.id)}
-                            onChange={() => {}}
-                            className="mt-1 accent-amber-500 flex-shrink-0"
-                            onClick={(e) => e.stopPropagation()}
-                          />
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap mb-1.5">
-                            <TypeBadge type={q.type} />
-                            {q.origin && <Badge color={ORIGIN_COLORS[q.origin]}>{ORIGIN_LABELS[q.origin]}</Badge>}
-                            {topic && <span className="text-xs text-ink-500">{topic.title}</span>}
-                            {!topic && filterTopic === '__none__' && (
-                              <select
-                                onClick={(e) => e.stopPropagation()}
-                                onChange={async (e) => {
-                                  e.stopPropagation();
-                                  if (e.target.value) {
-                                    await updateQuestion(q.id, { topicId: e.target.value });
-                                  }
-                                }}
-                                className="text-[10px] bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded px-1 py-0.5 cursor-pointer"
-                                defaultValue=""
-                              >
-                                <option value="" disabled>Asignar tema</option>
-                                {subjectTopics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-                              </select>
-                            )}
-                            {extraTopics.map((et) => (
-                              <span key={et!.id} className="text-xs text-ink-600">+{et!.title}</span>
-                            ))}
-                            <Difficulty level={q.difficulty} />
-                            {(q.tags ?? []).map((tag) => <Badge key={tag}>{tag}</Badge>)}
-                            {/* A5: indicador ★ siempre visible para preguntas marcadas */}
-                            {q.starred && <span className="text-amber-400 text-xs">★</span>}
-                            {/* A4: indicador de nota personal */}
-                            {q.notes && <span className="text-xs text-ink-600" title="Tiene notas personales">📝</span>}
-                          </div>
-                          <p className="text-sm text-ink-200 line-clamp-2">{q.prompt}</p>
-                          <div className="mt-2">
-                            <StatsSummary seen={q.stats.seen} correct={q.stats.correct} wrong={q.stats.wrong} />
-                          </div>
-                        </div>
-                        <div className="flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
-                          {/* A5: Botón ★ para marcar como difícil */}
-                          <button
-                            onClick={(e) => { e.stopPropagation(); updateQuestion(q.id, { starred: !q.starred }); }}
-                            className={`text-base px-1.5 py-0.5 rounded transition-colors ${q.starred ? 'text-amber-400' : 'text-ink-600 hover:text-amber-400'}`}
-                            title={q.starred ? 'Quitar de difíciles' : 'Marcar como difícil'}
-                          >
-                            {q.starred ? '★' : '☆'}
-                          </button>
-                          <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setEditingQuestion(q); setQuestionModal(true); }} title="Editar">✎</Button>
-                          <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); duplicateQuestion(q.id); }} title="Duplicar">⧉</Button>
-                          <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); if (confirm('¿Eliminar pregunta?')) deleteQuestion(q.id); }} title="Eliminar">
-                            <span className="text-rose-400">✕</span>
-                          </Button>
-                        </div>
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* C2: Selection action bar (extended) */}
-            {selectMode && selectedIds.size > 0 && (
-              <div className="sticky bottom-0 bg-ink-900/95 border border-amber-500/30 rounded-xl p-3 mt-4 backdrop-blur-sm flex flex-col gap-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-ink-300">
-                    {selectedIds.size} pregunta{selectedIds.size !== 1 ? 's' : ''} seleccionada{selectedIds.size !== 1 ? 's' : ''}
-                  </span>
-                  <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set(filteredQuestions.map((q) => q.id)))}>
-                    Seleccionar todas
-                  </Button>
-                </div>
-                <div className="flex gap-2 flex-wrap items-center">
+              {selectMode && selectedIds.size > 0 && (
+                <div className="flotante"><div className="h-flot h-suelto" role="toolbar" aria-label="Elegidas"><b>{selectedIds.size} {selectedIds.size === 1 ? 'pregunta' : 'preguntas'}</b>
+                <div className="flex flex-wrap items-center gap-1">
                   {/* Export pack */}
                   <Button
                     size="sm"
@@ -1309,7 +1032,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                       }
                     }}
                   >
-                    ↑ Exportar pack
+                    Exportar pack
                   </Button>
                   {/* Bulk delete */}
                   <Button
@@ -1324,13 +1047,13 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                       setSelectedIds(new Set());
                     }}
                   >
-                    <span className="text-rose-400">✕ Borrar ({selectedIds.size})</span>
+                    <span className="text-rose-400">Borrar ({selectedIds.size})</span>
                   </Button>
                   {/* Bulk assign topic */}
                   <select
                     value={bulkTopicId}
                     onChange={(e) => setBulkTopicId(e.target.value)}
-                    className="bg-ink-800 border border-ink-600 text-ink-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-amber-500 cursor-pointer"
+                    className="h-sel w-36"
                   >
                     <option value="">Asignar tema…</option>
                     {subjectTopics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
@@ -1347,7 +1070,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                         setSelectedIds(new Set());
                       }}
                     >
-                      ✓ Asignar
+                      Asignar
                     </Button>
                   )}
                   {/* Bulk add tag */}
@@ -1355,8 +1078,8 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                     type="text"
                     value={bulkTag}
                     onChange={(e) => setBulkTag(e.target.value)}
-                    placeholder="Añadir tag…"
-                    className="bg-ink-800 border border-ink-600 text-ink-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-amber-500 w-28"
+                    placeholder="Añadir etiqueta"
+                    className="h-campo w-32"
                     onKeyDown={async (e) => {
                       if (e.key === 'Enter' && bulkTag.trim()) {
                         const tag = bulkTag.trim();
@@ -1384,12 +1107,43 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                         setSelectedIds(new Set());
                       }}
                     >
-                      + Tag
+                      Tag
                     </Button>
                   )}
                 </div>
-              </div>
-            )}
+                </div></div>
+              )}
+            </div>
+            <aside className="ficha h-panel">
+              {newChosen ? (
+                <><div className="h-panel-cab"><span className="h-crece">Pregunta nueva</span><span className="h-ins h-ins-on">Propuesta</span></div>
+                  <Decide list={[newChosen]} changes={proposed} />
+                  <div className="ficha-cuerpo"><QuestionPreviewContent question={newChosen.after as Question} /></div></>
+              ) : chosen && (
+                <>
+                  <div className="h-panel-cab"><span className="h-crece">{TYPE_LABEL[chosen.type]}</span><Difficulty level={chosen.difficulty} />
+                    <button type="button" className="h-btn h-btn-0 h-btn-s h-btn-i" aria-pressed={!!chosen.starred} aria-label="Marcar como difícil" title="Marcar como difícil" onClick={() => void updateQuestion(chosen.id, { starred: !chosen.starred })}><Icon n="star" fill={!!chosen.starred} /></button>
+                    <MenuButton label="Acciones de la pregunta" className="h-btn h-btn-0 h-btn-s h-btn-i" items={() => [
+                      { label: 'Duplicar', onSelect: () => void duplicateQuestion(chosen.id) },
+                      ...(hoard ? [{ label: 'Copiar dirección de familia', onSelect: () => void navigator.clipboard.writeText(familyAddress('question', serverIdFor('question', chosen.id))) }] : []),
+                      { label: 'Eliminar', danger: true, onSelect: () => { if (confirm('¿Eliminar la pregunta?')) void deleteQuestion(chosen.id); } }]} />
+                    <button type="button" className="h-btn h-btn-s" onClick={() => { setEditingQuestion(chosen); setQuestionModal(true); }}>Editar</button></div>
+                  {chosenChanges.length > 0 && <><Decide list={chosenChanges} changes={proposed} /><div className="px-3"><QuestionChanges question={chosen} list={chosenChanges} topics={topicNames} /></div></>}
+                  <div className="ficha-cuerpo">
+                    <div className="mb-2 text-xs text-ink-500">{[topicNames[chosen.topicId], ...(chosen.topicIds ?? []).filter((id) => id !== chosen.topicId).map((id) => topicNames[id])].filter(Boolean).join(', ') || (
+                      <select className="h-sel" aria-label="Asignar tema" defaultValue="" onChange={(e) => { if (e.target.value) void updateQuestion(chosen.id, { topicId: e.target.value }); }}><option value="" disabled>Asignar tema</option>{subjectTopics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select>)}</div>
+                    <QuestionPreviewContent key={chosen.id} question={chosen} skip={chosenChanges.map((c) => c.path.split('/')[2]).filter(Boolean)} onExplanationGenerated={() => { if (subjectId) void loadQuestions(subjectId); }} />
+                    <dl className="datos">
+                      <div><dt>Resultado</dt><dd><StatsSummary seen={chosen.stats.seen} correct={chosen.stats.correct} wrong={chosen.stats.wrong} /></dd></div>
+                      {chosen.origin && <div><dt>Origen</dt><dd>{ORIGIN_LABELS[chosen.origin]}</dd></div>}
+                      {chosen.createdBy && <div><dt>Autor</dt><dd>{chosen.createdBy}</dd></div>}
+                      {(chosen.tags ?? []).length > 0 && <div><dt>Etiquetas</dt><dd>{chosen.tags!.join(', ')}</dd></div>}
+                      {chosen.notes && <div><dt>Nota</dt><dd>{chosen.notes}</dd></div>}
+                    </dl>
+                  </div>
+                </>
+              )}
+            </aside>
           </div>
         )}
 
@@ -1404,7 +1158,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
           groupOrder={['Test', 'Desarrollo', 'Completar', 'Práctico']}
           renderFilters={() => (
             <div>
-              <p className="text-xs font-medium text-ink-400 uppercase tracking-widest mb-1.5">Filtrar por origen</p>
+              <p className="text-xs font-medium text-ink-400 mb-1.5">Filtrar por origen</p>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   { value: '', label: 'Todos' },
@@ -1423,7 +1177,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                       onClick={() => setPdfOriginFilter(value)}
                       className={`px-2.5 py-1 rounded-lg text-xs border transition-all ${
                         active
-                          ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                          ? 'bg-ink-600 border-amber-500/40 text-amber-300'
                           : 'bg-ink-800 border-ink-700 text-ink-400 hover:border-ink-500'
                       }`}
                     >
@@ -1441,7 +1195,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                 <div className="flex items-center gap-2">
                   <TypeBadge type={q.type} />
                   {topic && <span className="text-xs text-ink-500">{topic.title}</span>}
-                  {q.origin && <span className="text-[10px] text-ink-500 bg-ink-800 px-1.5 py-0.5 rounded">{ORIGIN_LABELS[q.origin]}</span>}
+                  {q.origin && <span className="text-dato text-ink-500 bg-ink-800 px-1.5 py-0.5 rounded">{ORIGIN_LABELS[q.origin]}</span>}
                 </div>
                 <p className="text-xs text-ink-200 mt-0.5 line-clamp-2">{q.prompt}</p>
               </div>
@@ -1529,11 +1283,11 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-3">
                   <div className="flex-1">
-                    <p className="text-sm text-ink-500 uppercase tracking-widest">Autor</p>
+                    <p className="text-sm text-ink-500">Autor</p>
                     <p className="text-base text-ink-100 font-medium">{subjectPackPreview.createdBy}</p>
                   </div>
                   <div className="flex-1">
-                    <p className="text-sm text-ink-500 uppercase tracking-widest">Exportado</p>
+                    <p className="text-sm text-ink-500">Exportado</p>
                     <p className="text-base text-ink-100 font-medium">
                       {new Date(subjectPackPreview.exportedAt).toLocaleDateString('es-ES')}
                     </p>
@@ -1556,9 +1310,9 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                 </div>
 
                 {subjectPackPreview.alreadyImported && (
-                  <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3">
+                  <div className="bg-ink-600 border border-amber-500/20 rounded-lg p-3">
                     <p className="text-sm text-amber-400">
-                      ⚠ Este pack ya fue importado previamente.
+                      Este pack ya fue importado previamente.
                     </p>
                   </div>
                 )}
@@ -1566,7 +1320,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                 {/* Detailed per-topic breakdown table */}
                 {subjectPackPreview.rows && subjectPackPreview.rows.length > 0 && (
                   <div>
-                    <p className="text-sm text-ink-500 uppercase tracking-widest mb-2">Desglose por tema</p>
+                    <p className="text-sm text-ink-500 mb-2">Desglose por tema</p>
                     <div className="overflow-x-auto max-h-48 overflow-y-auto">
                       <table className="w-full text-xs">
                         <thead>
@@ -1595,7 +1349,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                 {/* Clickable question list with preview */}
                 {subjectPackPreview.questionsSampleFull.length > 0 && (
                   <div>
-                    <p className="text-sm text-ink-500 uppercase tracking-widest mb-2">
+                    <p className="text-sm text-ink-500 mb-2">
                       Preguntas nuevas ({subjectPackPreview.questionsSampleFull.length})
                     </p>
                     <div className="flex flex-col gap-2 max-h-72 overflow-y-auto pr-1">
@@ -1638,7 +1392,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                       } else if (result.errors.length > 0) {
                         setSubjectImportMsg('Error: ' + result.errors[0]);
                       } else {
-                        setSubjectImportMsg(`✓ ${result.newQuestions} preguntas importadas`);
+                        setSubjectImportMsg(`${result.newQuestions} preguntas importadas`);
                         if (subjectId) await loadQuestions(subjectId);
                         setTimeout(() => { setSubjectPackPreview(null); setSubjectImportMsg(''); }, 1800);
                       }
@@ -1670,7 +1424,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
               <div className="flex items-center gap-2 flex-wrap">
                 <TypeBadge type={subjectPreviewSampleQuestion.type} />
                 {subjectPreviewSampleQuestion.difficulty && (
-                  <span className="text-xs text-ink-500">{'★'.repeat(subjectPreviewSampleQuestion.difficulty)}</span>
+                  <span className="text-xs text-ink-500">{`${subjectPreviewSampleQuestion.difficulty}/5`}</span>
                 )}
               </div>
               <QuestionPreviewContent question={subjectPreviewSampleQuestion} />
@@ -1740,40 +1494,20 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
         )}
 
         {tab === 'chatbots' && (
-          <div className="flex flex-col gap-6">
-            <p className="text-ink-400 text-sm">
-              Chatbots personalizados con el contenido de esta asignatura. Se abren en ChatGPT en una nueva pestaña.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {gptLinks.map((link, i) => (
-                <button
-                  key={i}
-                  onClick={() => window.open(link.url, '_blank')}
-                  className="group flex items-start gap-4 p-5 rounded-xl border border-ink-800 bg-ink-900/50 hover:border-amber-500/40 hover:bg-ink-800/60 transition-all text-left"
-                >
-                  <span className="text-3xl flex-shrink-0 mt-0.5">🤖</span>
-                  <div className="flex flex-col gap-1 min-w-0">
-                    <span className="font-semibold text-ink-100 group-hover:text-amber-400 transition-colors">
-                      {link.name}
-                    </span>
-                    {link.description && (
-                      <span className="text-sm text-ink-400">{link.description}</span>
-                    )}
-                    <span className="text-xs text-ink-500 mt-1 truncate">{link.url}</span>
-                  </div>
-                  <span className="ml-auto text-ink-600 group-hover:text-amber-500 transition-colors flex-shrink-0 self-center">
-                    ↗
-                  </span>
-                </button>
-              ))}
-            </div>
+          <div className="tramo">
+            {gptLinks.map((link, i) => (
+              <a key={i} className="linea pulsable" href={link.url} target="_blank" rel="noopener noreferrer">
+                <span className="h-crece"><b>{link.name}</b>{link.description && <span className="text-ink-400">{'  '}{link.description}</span>}</span>
+                <Icon n="out" />
+              </a>
+            ))}
           </div>
         )}
 
         {tab === 'ia' && subject && (
           <AIExtractionTab subject={subject} topics={subjectTopics} />
         )}
-      </main>
+      </div></div>
 
       {/* Modal ver PDF */}
       <Modal
@@ -1852,7 +1586,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                 </Badge>
               )}
               {previewQuestion.difficulty && (
-                <span className="text-xs text-ink-500">{'★'.repeat(previewQuestion.difficulty)}</span>
+                <span className="text-xs text-ink-500">{`${previewQuestion.difficulty}/5`}</span>
               )}
             </div>
             <QuestionPreviewContent
@@ -1874,7 +1608,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                   setQuestionModal(true);
                 }}
               >
-                ✎ Editar
+                Editar
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setPreviewQuestion(null)}>
                 Cerrar
@@ -1888,7 +1622,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
       {/* Modal crear pregunta desde texto seleccionado en PDF */}
       {createFromPdf && pdfSelectedText && (
         <Modal open onClose={() => { setCreateFromPdf(false); setPdfSelectedText(''); }} title="Crear pregunta desde texto seleccionado">
-          <div className="mb-3 p-3 bg-amber-500/5 border border-amber-500/20 rounded-lg">
+          <div className="mb-3 p-3 bg-ink-600 border border-amber-500/20 rounded-lg">
             <p className="text-xs text-amber-600 mb-1">Texto seleccionado:</p>
             <p className="text-sm text-ink-300 line-clamp-3">{pdfSelectedText}</p>
           </div>
@@ -1916,15 +1650,15 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
       <Modal
         open={!!storageAlert}
         onClose={() => setStorageAlert(null)}
-        title={storageAlert?.suggestFsa ? '⚠ Almacenamiento casi lleno' : '⚠ Sin espacio disponible'}
+        title={storageAlert?.suggestFsa ? 'Almacenamiento casi lleno' : 'Sin espacio disponible'}
         size="sm"
       >
         {storageAlert && (
           <div className="flex flex-col gap-4">
             <p className="text-sm text-ink-300">{storageAlert.msg}</p>
             {storageAlert.suggestFsa && (
-              <div className="flex flex-col gap-2 p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg">
-                <p className="text-sm text-amber-300 font-medium">💡 Solución recomendada</p>
+              <div className="flex flex-col gap-2 p-3 bg-ink-600 border border-amber-500/20 rounded-lg">
+                <p className="text-sm text-amber-300 font-medium">Solución recomendada</p>
                 <p className="text-xs text-ink-400">
                   Configura una <strong>carpeta de disco</strong> en Ajustes → Almacenamiento para guardar
                   archivos directamente en tu ordenador, sin límite de quota del navegador.
@@ -1963,10 +1697,10 @@ interface ResourcesTabProps {
 }
 
 const CATEGORY_ICONS: Record<string, string> = {
-  'Temas': '📚',
-  'Exámenes': '📝',
-  'Resúmenes': '📋',
-  'Práctica': '💻',
+  'Temas': 'folder',
+  'Exámenes': 'folder',
+  'Resúmenes': 'folder',
+  'Práctica': 'folder',
 };
 
 // Extensiones que el navegador puede renderizar en una pestaña; el resto se descarga.
@@ -2108,185 +1842,64 @@ function ResourcesTab({ subject, subjectId, resources, loading, dbFiles, onUploa
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16">
-        <p className="text-ink-400 text-sm animate-pulse">Cargando recursos…</p>
+        <p className="text-ink-500">Cargando…</p>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Global drop hint */}
-      <p className="text-xs text-ink-500">
-        Arrastra cualquier archivo (PDF, DOCX, imágenes…) sobre una categoría para guardarlo localmente en tu navegador.
-      </p>
-
+    <div className="recursos">
       {resources.map((cat) => {
-        const totalFiles = cat.files.length + (cat.subcategories?.reduce((acc, sc) => acc + sc.files.length, 0) ?? 0);
-        const isDragOver = dragOverCat === cat.slug;
-        const isUploading = uploadingCat === cat.slug;
-        const isCollapsed = collapsedCats.has(cat.slug);
-        const isTemas = cat.slug === 'Temas';
-
+        const own = cat.slug !== 'Temas';
+        const row = (f: ResourceFile, sub?: string) => {
+          const path = sub ? `${cat.slug}/${sub}/${f.name}` : `${cat.slug}/${f.name}`;
+          const pdf = f.name.toLowerCase().endsWith('.pdf');
+          return (
+            <li key={f.path || path} className="linea">
+              <Icon n={getFileIcon(f.name)} className="text-ink-500" />
+              <button type="button" className="enlace h-crece" title={f.name} onClick={() => void handleFileClick(f, cat.slug, sub)}>{f.name}</button>
+              {pdf && (
+                <Button size="sm" variant="ghost" title="Escuchar" aria-label={`Escuchar ${f.name}`}
+                  onClick={() => navigate(!own && f.topicId ? `/subject/${subject.id}/listen/${f.topicId}` : `/subject/${subject.id}/listen-resource?file=${encodeURIComponent(path)}`)}>
+                  <Icon n="headphones" />{own && <ResourceWavStatusIcon resourceFile={path} synthesisJobs={synthesisJobs} />}
+                </Button>
+              )}
+              {own && isDbFile(cat.slug, f.name, sub) && (
+                <Button size="sm" variant="ghost" title="Eliminar" aria-label={`Eliminar ${f.name}`} onClick={() => void handleDelete(cat.slug, f.name, sub)}><Icon n="x" /></Button>
+              )}
+            </li>
+          );
+        };
+        const open = !collapsedCats.has(cat.slug);
+        const total = cat.files.length + (cat.subcategories?.reduce((n, sc) => n + sc.files.length, 0) ?? 0);
         return (
-          <div
-            key={cat.slug}
-            onDragOver={isTemas ? undefined : (e) => { e.preventDefault(); setDragOverCat(cat.slug); }}
-            onDragLeave={isTemas ? undefined : (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOverCat(null); }}
-            onDrop={isTemas ? undefined : (e) => handleDrop(cat.slug, e)}
-            className={`rounded-xl transition-all ${isDragOver ? 'ring-2 ring-amber-500/40 bg-amber-500/5' : ''}`}
-          >
-            {/* Category header — clickable to collapse */}
-            <div className="flex items-center gap-2 mb-3">
-              <button
-                onClick={() => toggleCat(cat.slug)}
-                className="font-display text-lg text-ink-200 flex items-center gap-2 flex-1 text-left hover:text-ink-100 transition-colors"
-              >
-                <span className={`text-xs text-ink-500 transition-transform ${isCollapsed ? '' : 'rotate-90'}`}>▶</span>
-                {CATEGORY_ICONS[cat.name] ?? '📁'}
-                {cat.name}
-                {totalFiles > 0 && (
-                  <span className="text-xs text-ink-500 font-body">({totalFiles} archivo{totalFiles !== 1 ? 's' : ''})</span>
-                )}
+          <section key={cat.slug} data-suelta={dragOverCat === cat.slug || undefined}
+            onDragOver={own ? (e) => { e.preventDefault(); setDragOverCat(cat.slug); } : undefined}
+            onDragLeave={own ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOverCat(null); } : undefined}
+            onDrop={own ? (e) => void handleDrop(cat.slug, e) : undefined}>
+            <header>
+              <button type="button" className="h-crece" aria-expanded={open} onClick={() => toggleCat(cat.slug)} disabled={!total}>
+                {total > 0 && <Icon n={open ? 'down' : 'next'} />}<b>{cat.name}</b>{total > 0 && <span className="text-ink-500">{total}</span>}
               </button>
-              {/* Upload button (no upload for Temas — those come from topics) */}
-              {!isTemas && (
-                <label
-                  className={`cursor-pointer text-xs font-medium px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all ${
-                    isUploading
-                      ? 'bg-amber-500/20 text-amber-400 animate-pulse'
-                      : 'bg-ink-700 hover:bg-ink-600 text-ink-300 hover:text-ink-100'
-                  }`}
-                  title={`Subir archivos a ${cat.name}`}
-                >
-                  {isUploading ? '⏳ Subiendo…' : '↑ Subir archivos'}
-                  <input
-                    type="file"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => handleFileInput(cat.slug, e.target.files)}
-                  />
+              {own && (
+                <label className="h-btn h-btn-s h-btn-0">
+                  {uploadingCat === cat.slug ? 'Subiendo…' : <><Icon n="plus" />Subir</>}
+                  <input type="file" multiple className="sr-only" aria-label={`Subir a ${cat.name}`} onChange={(e) => void handleFileInput(cat.slug, e.target.files)} />
                 </label>
               )}
-            </div>
-
-            {/* Collapsible content */}
-            {!isCollapsed && (<>
-            {/* Drag overlay */}
-            {isDragOver && (
-              <div className="border-2 border-dashed border-amber-500/60 rounded-xl p-8 text-center text-amber-400 text-sm mb-3 pointer-events-none">
-                📂 Suelta los archivos aquí para añadirlos a <strong>{cat.name}</strong>
-              </div>
-            )}
-
-            {/* Empty state with upload zone */}
-            {totalFiles === 0 && !isDragOver && !isTemas && (
-              <label className="flex flex-col items-center gap-2 border-2 border-dashed border-ink-700 hover:border-amber-500/40 hover:bg-amber-500/5 rounded-xl p-8 text-center text-ink-500 hover:text-ink-300 cursor-pointer transition-all">
-                <span className="text-2xl">📁</span>
-                <span className="text-sm font-medium">Arrastra archivos o haz clic para subir</span>
-                <span className="text-xs">PDF, DOCX, imágenes… se guardan en tu navegador</span>
-                <input
-                  type="file"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => handleFileInput(cat.slug, e.target.files)}
-                />
-              </label>
-            )}
-
-            {/* Direct files */}
-            {cat.files.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mb-3">
-                {cat.files.map((f) => (
-                  <div
-                    key={f.path || f.name}
-                    className="flex items-center gap-2 bg-ink-800 border border-ink-700 rounded-lg px-3 py-2.5 hover:border-ink-500 transition-all group"
-                  >
-                    <button
-                      onClick={() => handleFileClick(f, cat.slug)}
-                      className="flex items-center gap-2 text-left flex-1 min-w-0"
-                    >
-                      <span className="text-base flex-shrink-0">{getFileIcon(f.name)}</span>
-                      <span className="text-sm text-ink-200 truncate group-hover:text-amber-300 transition-colors">{f.name}</span>
-                    </button>
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      {f.name.toLowerCase().endsWith('.pdf') && (
-                        <button
-                          onClick={() => {
-                            if (isTemas && f.topicId) {
-                              navigate(`/subject/${subject.id}/listen/${f.topicId}`);
-                            } else {
-                              navigate(`/subject/${subject.id}/listen-resource?file=${encodeURIComponent(`${cat.slug}/${f.name}`)}`);
-                            }
-                          }}
-                          className="text-xs bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 hover:text-blue-300 transition-all font-medium px-1.5 py-0.5 rounded flex items-center gap-1"
-                          title="Escuchar PDF"
-                        >
-                          🎧
-                          {!isTemas && <ResourceWavStatusIcon resourceFile={`${cat.slug}/${f.name}`} synthesisJobs={synthesisJobs} />}
-                        </button>
-                      )}
-                      {!isTemas && isDbFile(cat.slug, f.name) && (
-                        <button
-                          onClick={() => handleDelete(cat.slug, f.name)}
-                          className="text-xs text-rose-500/50 hover:text-rose-400 hover:bg-ink-700 px-1.5 py-0.5 rounded transition-all opacity-0 group-hover:opacity-100"
-                          title="Eliminar archivo"
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
-                  </div>
+            </header>
+            {open && total > 0 && (
+              <ul>
+                {cat.files.map((f) => row(f))}
+                {cat.subcategories?.filter((sc) => sc.files.length > 0).map((sc) => (
+                  <li key={sc.name}><p className="text-xs text-ink-500 pt-2 px-2">{sc.name}</p><ul>{sc.files.map((f) => row(f, sc.name))}</ul></li>
                 ))}
-              </div>
+              </ul>
             )}
-
-            {/* Subcategories */}
-            {cat.subcategories && cat.subcategories.filter((sc) => sc.files.length > 0).map((sc) => (
-              <div key={sc.name} className="ml-4 mb-3">
-                <p className="text-sm text-ink-400 font-medium mb-2">{sc.name}</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                  {sc.files.map((f) => (
-                    <div
-                      key={f.path || f.name}
-                      className="flex items-center gap-2 bg-ink-800 border border-ink-700 rounded-lg px-3 py-2.5 hover:border-ink-500 transition-all group"
-                    >
-                      <button
-                        onClick={() => handleFileClick(f, cat.slug, sc.name)}
-                        className="flex items-center gap-2 text-left flex-1 min-w-0"
-                      >
-                        <span className="text-base flex-shrink-0">{getFileIcon(f.name)}</span>
-                        <span className="text-sm text-ink-200 truncate group-hover:text-amber-300 transition-colors">{f.name}</span>
-                      </button>
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        {f.name.toLowerCase().endsWith('.pdf') && (
-                          <button
-                            onClick={() => navigate(`/subject/${subject.id}/listen-resource?file=${encodeURIComponent(`${cat.slug}/${sc.name}/${f.name}`)}`)}
-                            className="text-xs bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 hover:text-blue-300 transition-all font-medium px-1.5 py-0.5 rounded flex items-center gap-1"
-                            title="Escuchar PDF"
-                          >
-                            🎧
-                            <ResourceWavStatusIcon resourceFile={`${cat.slug}/${sc.name}/${f.name}`} synthesisJobs={synthesisJobs} />
-                          </button>
-                        )}
-                        {isDbFile(cat.slug, f.name, sc.name) && (
-                          <button
-                            onClick={() => handleDelete(cat.slug, f.name, sc.name)}
-                            className="text-xs text-rose-500/50 hover:text-rose-400 hover:bg-ink-700 px-1.5 py-0.5 rounded transition-all opacity-0 group-hover:opacity-100"
-                            title="Eliminar archivo"
-                          >
-                            ✕
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-            </>)}
-          </div>
+          </section>
         );
       })}
+      <p className="p-3 text-ink-500">Suelta archivos sobre un apartado para guardarlos en él.</p>
     </div>
   );
 }
@@ -2294,11 +1907,9 @@ function ResourcesTab({ subject, subjectId, resources, loading, dbFiles, onUploa
 function getFileIcon(filename: string): string {
   const ext = filename.split('.').pop()?.toLowerCase() ?? '';
   const icons: Record<string, string> = {
-    pdf: '📄', docx: '📝', doc: '📝', xlsx: '📊', xls: '📊',
-    ipynb: '🔬', py: '🐍', txt: '📃', md: '📃', zip: '📦',
-    png: '🖼', jpg: '🖼', jpeg: '🖼',
+    ipynb: 'note', md: 'note', txt: 'note', zip: 'folder', png: 'image', jpg: 'image', jpeg: 'image',
   };
-  return icons[ext] ?? '📁';
+  return icons[ext] ?? 'file';
 }
 
 // ─── Practice config ──────────────────────────────────────────────────────────
@@ -2321,7 +1932,7 @@ interface PracticeConfigProps {
 function PracticeConfig({ subjectId, topics, questions, defaultTopicId, autostart }: PracticeConfigProps) {
   const navigate = useNavigate();
   const [mode, setMode] = useState<'random' | 'all' | 'failed' | 'topic' | 'smart' | 'starred' | 'exam'>(
-    autostart === 'smart' ? 'smart' : 'random'
+    autostart === 'smart' ? 'smart' : defaultTopicId ? 'topic' : 'random'
   );
   const [count, setCount] = useState('20');
   const [topicId, setTopicId] = useState(defaultTopicId ?? '');
@@ -2461,119 +2072,30 @@ function PracticeConfig({ subjectId, topics, questions, defaultTopicId, autostar
   };
 
   return (
-    <Card className="max-w-md">
-      <div className="flex flex-col gap-4">
-        <h3 className="font-display text-ink-200">Configurar sesión</h3>
-
-        {/* Type filter checklist */}
-        <div>
-          <p className="text-xs font-medium text-ink-400 uppercase tracking-widest mb-2">Tipos de pregunta</p>
-          <div className="flex flex-wrap gap-2">
-            {ALL_TYPES.map(({ type, label }) => {
-              const c = countByType(type);
-              const active = enabledTypes.has(type);
-              return (
-                <label
-                  key={type}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm cursor-pointer transition-all ${
-                    active
-                      ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-                      : 'bg-ink-800 border-ink-700 text-ink-500'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={active}
-                    onChange={() => toggleType(type)}
-                    className="accent-amber-500 w-3.5 h-3.5"
-                  />
-                  {label} <span className="text-xs opacity-60">({c})</span>
-                </label>
-              );
-            })}
-          </div>
-        </div>
-
-        <Select label="Modo" value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
-          <option value="random">Aleatorio</option>
-          <option value="all">Todas las preguntas</option>
-          <option value="failed">Sólo falladas ({failedCount})</option>
-          <option value="smart">Repaso inteligente ({smartReviewCount} pendientes)</option>
-          <option value="starred">★ Solo difíciles ({starredCount})</option>
-          <option value="topic">Por tema</option>
-          <option value="exam">🎓 Simulacro de examen</option>
-        </Select>
-        {(mode === 'random' || mode === 'exam') && <Input label="Número de preguntas" type="number" min="1" max={typeFilteredQuestions.length} value={count} onChange={(e) => setCount(e.target.value)} />}
-        {mode === 'exam' && <Input label="Duración (minutos)" type="number" min="5" max="300" value={examDuration} onChange={(e) => setExamDuration(e.target.value)} />}
-        {mode === 'topic' && (
-          <Select label="Tema" value={topicId} onChange={(e) => setTopicId(e.target.value)}>
-            <option value="">Selecciona un tema…</option>
-            {topics.map((t) => { const n = typeFilteredQuestions.filter((q) => questionBelongsToTopic(q, t.id)).length; return <option key={t.id} value={t.id}>{t.title} ({n})</option>; })}
-          </Select>
-        )}
-
-        {/* Feature 4: Additional filters */}
-        <div className="border-t border-ink-700 pt-3">
-          <p className="text-xs font-medium text-ink-400 uppercase tracking-widest mb-2">Filtros adicionales</p>
-
-          {/* Only unseen filter */}
-          <label className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-ink-700 text-sm cursor-pointer hover:border-ink-600 transition-all mb-2">
-            <input
-              type="checkbox"
-              checked={onlyUnseen}
-              onChange={(e) => setOnlyUnseen(e.target.checked)}
-              className="accent-amber-500 w-3.5 h-3.5"
-            />
-            <span className="text-ink-300">Solo no vistas ({typeFilteredQuestions.filter(q => q.stats.seen === 0).length})</span>
-          </label>
-
-          {/* Difficulty filter */}
-          <div className="flex flex-wrap gap-1.5">
-            {[1, 2, 3, 4, 5].map((difficulty) => {
-              const count = countByDifficulty(difficulty);
-              const isSelected = selectedDifficulties.has(difficulty);
-              return (
-                <button
-                  key={difficulty}
-                  onClick={() => {
-                    setSelectedDifficulties((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(difficulty)) {
-                        if (next.size > 1) next.delete(difficulty);
-                      } else {
-                        next.add(difficulty);
-                      }
-                      return next;
-                    });
-                  }}
-                  className={`px-2 py-1 rounded text-xs font-medium transition-all ${
-                    isSelected
-                      ? 'bg-amber-500/20 border border-amber-500/40 text-amber-300'
-                      : 'bg-ink-800 border border-ink-700 text-ink-500'
-                  }`}
-                  title={`${count} pregunta${count !== 1 ? 's' : ''}`}
-                >
-                  {'★'.repeat(difficulty)} ({count})
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Divider */}
-        <div className="flex flex-col gap-2">
-          <Button onClick={handleStart} disabled={available === 0 || (mode === 'topic' && !topicId)}>
-            Empezar ({available} preguntas)
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={handleFlashcard}
-            disabled={available === 0 || (mode === 'topic' && !topicId)}
-          >
-            🃏 Flashcards ({available})
-          </Button>
-        </div>
+    <form className="practicar" onSubmit={(e) => { e.preventDefault(); void handleStart(); }}>
+      <div role="radiogroup" aria-label="Qué practicar" className="modos">
+        {([['smart', 'Repaso de hoy', smartReviewCount], ['random', 'Al azar', typeFilteredQuestions.length], ['failed', 'Las que he fallado', failedCount], ['starred', 'Marcadas como difíciles', starredCount],
+          ['topic', 'Un tema', topics.length], ['all', 'Todas', typeFilteredQuestions.length], ['exam', 'Simulacro con reloj', typeFilteredQuestions.length]] as const).map(([id, label, n]) => (
+          <button key={id} type="button" role="radio" aria-checked={mode === id} aria-pressed={mode === id} className="h-fila" onClick={() => setMode(id as typeof mode)}><span className="h-crece">{label}</span><small>{n}</small></button>
+        ))}
       </div>
-    </Card>
+      <div>
+        {mode === 'topic' && <label className="h-dato"><span>Tema</span><select className="h-sel" value={topicId} onChange={(e) => setTopicId(e.target.value)}><option value="">Elige un tema</option>
+          {topics.map((t) => <option key={t.id} value={t.id}>{t.title} ({typeFilteredQuestions.filter((q) => questionBelongsToTopic(q, t.id)).length})</option>)}</select></label>}
+        {(mode === 'random' || mode === 'exam') && <label className="h-dato"><span>Preguntas</span><input type="number" className="h-campo" min="1" max={typeFilteredQuestions.length} value={count} onChange={(e) => setCount(e.target.value)} /></label>}
+        {mode === 'exam' && <label className="h-dato"><span>Minutos</span><input type="number" className="h-campo" min="5" max="300" value={examDuration} onChange={(e) => setExamDuration(e.target.value)} /></label>}
+        <div className="h-dato items-start"><span className="pt-1">Tipos</span><div className="py-1">{ALL_TYPES.map(({ type, label }) => (
+          <label key={type} className="casilla"><input type="checkbox" className="h-cas" checked={enabledTypes.has(type)} onChange={() => toggleType(type)} /><span className="h-crece">{label}</span><small>{countByType(type)}</small></label>))}</div></div>
+        <div className="h-dato"><span>Dificultad</span><div className="flex gap-1" role="group" aria-label="Dificultad">{[1, 2, 3, 4, 5].map((level) => (
+          <button key={level} type="button" className="h-btn h-btn-s" aria-pressed={selectedDifficulties.has(level)} title={`${countByDifficulty(level)} preguntas`} onClick={() => setSelectedDifficulties((prev) => {
+            const next = new Set(prev);
+            if (next.has(level)) { if (next.size > 1) next.delete(level); } else next.add(level);
+            return next;
+          })}>{level}</button>))}</div></div>
+        <label className="casilla mt-1 pl-[112px]"><input type="checkbox" className="h-cas" checked={onlyUnseen} onChange={(e) => setOnlyUnseen(e.target.checked)} /><span className="h-crece">Solo las que no he visto</span><small>{typeFilteredQuestions.filter((q) => q.stats.seen === 0).length}</small></label>
+        <div className="pie"><Button type="submit" disabled={available === 0 || (mode === 'topic' && !topicId)}>Empezar, {available} {available === 1 ? 'pregunta' : 'preguntas'}</Button>
+          <button type="button" className="h-btn" onClick={handleFlashcard} disabled={available === 0 || (mode === 'topic' && !topicId)}>Como tarjetas</button></div>
+      </div>
+    </form>
   );
 }

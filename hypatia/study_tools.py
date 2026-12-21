@@ -43,7 +43,7 @@ class DeliverableAddArgs(BaseModel):
     name: str = Field(..., min_length=1, max_length=300)
     due_date: date
     due_time: str | None = Field(None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="HH:MM, local time.")
-    type: Literal["activity", "test", "practice", "exam"] = "activity"
+    type: Literal["activity", "test", "exam", "otro"] = "activity"
 
 
 def subject_create(services: Any, args: SubjectCreateArgs) -> dict:

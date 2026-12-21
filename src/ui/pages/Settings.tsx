@@ -1,3 +1,5 @@
+import { PageHead } from '@/ui/components/PageHead';
+import { Icon } from '@/ui/components/Icon';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '@/ui/store';
@@ -172,7 +174,7 @@ export function SettingsPage() {
   setUndoMsg('');
   try {
     const result = await undoContributionImport(packId);
-    setUndoMsg(`✓ ${result.deletedQuestions} preguntas eliminadas`);
+    setUndoMsg(`${result.deletedQuestions} preguntas eliminadas`);
     setImportHistory(h => h.filter(e => e.packId !== packId));
     setImportedPacks(p => p.filter(id => id !== packId));
     await loadSubjects();
@@ -252,7 +254,7 @@ export function SettingsPage() {
         });
         setAllTopicsForMapping(topicsWithSubject);
         setTopicMappings({});
-        const msg = `⚠ ${result.newQuestions} preguntas importadas, pero ${result.skippedUnmatched} preguntas no se pudieron asignar porque sus temas no coinciden con los existentes. Asigna los temas manualmente abajo.`;
+        const msg = `${result.newQuestions} preguntas importadas, pero ${result.skippedUnmatched} preguntas no se pudieron asignar porque sus temas no coinciden con los existentes. Asigna los temas manualmente abajo.`;
         setImportMsg(msg);
         if (result.newQuestions > 0) {
           setImportedPacks((p) => [...p, result.packId]);
@@ -262,7 +264,7 @@ export function SettingsPage() {
         return; // Don't close preview yet
       } else {
         setImportMsg(
-          `✓ Importado de ${result.createdBy}: ${result.newQuestions} preguntas nuevas, ${result.duplicates} duplicadas`
+          `Importado de ${result.createdBy}: ${result.newQuestions} preguntas nuevas, ${result.duplicates} duplicadas`
         );
         setImportedPacks((p) => [...p, result.packId]);
         await loadSubjects();
@@ -310,7 +312,7 @@ export function SettingsPage() {
       const compact = await exportCompactSubject(compactExportSubjectId);
       const filename = `compact-${compact.slug}-${new Date().toISOString().split('T')[0]}.json`;
       downloadJSON(compact, filename);
-      setImportMsg(`✓ Exportado banco compacto: ${compact.total} preguntas`);
+      setImportMsg(`Exportado banco compacto: ${compact.total} preguntas`);
     } catch (err) {
       setImportMsg('Error al exportar: ' + String(err));
     }
@@ -322,7 +324,7 @@ export function SettingsPage() {
       const totalQuestions = allCompact.reduce((sum, s) => sum + s.total, 0);
       const filename = `compact-all-subjects-${new Date().toISOString().split('T')[0]}.json`;
       downloadJSON(allCompact, filename);
-      setImportMsg(`✓ Exportado ${allCompact.length} asignaturas, ${totalQuestions} preguntas en total`);
+      setImportMsg(`Exportado ${allCompact.length} asignaturas, ${totalQuestions} preguntas en total`);
     } catch (err) {
       setImportMsg('Error al exportar: ' + String(err));
     }
@@ -337,7 +339,7 @@ export function SettingsPage() {
       const blob = await exportPackage(pkgExportSubjectId);
       const slug = subject ? slugify(subject.name) : pkgExportSubjectId;
       downloadBlob(blob, `${slug}.examcoach.zip`);
-      setImportMsg(`✓ Paquete exportado: ${subject?.name ?? slug}`);
+      setImportMsg(`Paquete exportado: ${subject?.name ?? slug}`);
     } catch (err) {
       setImportMsg('Error al exportar paquete: ' + String(err));
     } finally {
@@ -359,7 +361,7 @@ export function SettingsPage() {
           console.error(`Error exportando ${subject.name}:`, err);
         }
       }
-      setImportMsg(`✓ Exportados ${ok}/${subjects.length} paquetes del marketplace`);
+      setImportMsg(`Exportados ${ok}/${subjects.length} paquetes del marketplace`);
     } catch (err) {
       setImportMsg('Error al exportar paquetes: ' + String(err));
     } finally {
@@ -395,7 +397,7 @@ export function SettingsPage() {
   // ── Handler: guardar token de GitHub ─────────────────────────────────────────
   const handleSaveGithubToken = async () => {
     if (!githubToken.trim()) {
-      setGistExportMsg('⚠ El token está vacío');
+      setGistExportMsg('El token está vacío');
       setTimeout(() => setGistExportMsg(''), 4000);
       return;
     }
@@ -404,11 +406,11 @@ export function SettingsPage() {
       // Verificar que se guardó leyendo de vuelta de IndexedDB
       const check = await getSettings();
       if (check.githubToken !== githubToken.trim()) {
-        setGistExportMsg('⚠ El token no se persistió en IndexedDB — revisa permisos del navegador');
+        setGistExportMsg('El token no se persistió en IndexedDB — revisa permisos del navegador');
         setTimeout(() => setGistExportMsg(''), 8000);
         return;
       }
-      setGistExportMsg('✓ Token guardado');
+      setGistExportMsg('Token guardado');
       setTimeout(() => setGistExportMsg(''), 3000);
     } catch (err) {
       setGistExportMsg('Error al guardar: ' + String(err));
@@ -460,7 +462,7 @@ export function SettingsPage() {
       // URL raw directa (válida para importar desde URL en esta misma pantalla)
       const rawUrl = Object.values(gist.files)[0]?.raw_url ?? gist.html_url;
       setLastGistUrl(rawUrl);
-      setGistExportMsg(`✓ Gist creado`);
+      setGistExportMsg(`Gist creado`);
 
       // También descarga el JSON localmente como respaldo
       downloadJSON(pack, filename);
@@ -492,7 +494,7 @@ export function SettingsPage() {
       if (handle) {
         setFsaFolderName(handle.name);
         setActiveFolderType('fsa');
-        setFsaMsg('✓ Carpeta configurada. Los nuevos PDFs se guardarán aquí.');
+        setFsaMsg('Carpeta configurada. Los nuevos PDFs se guardarán aquí.');
         await refreshStorageStatus();
       }
     } finally {
@@ -508,7 +510,7 @@ export function SettingsPage() {
       if (handle) {
         setFsaFolderName('Almacenamiento interno (OPFS)');
         setActiveFolderType('opfs');
-        setFsaMsg('✓ Almacenamiento interno activado. Los nuevos PDFs se guardarán aquí sin límite de quota.');
+        setFsaMsg('Almacenamiento interno activado. Los nuevos PDFs se guardarán aquí sin límite de quota.');
         await refreshStorageStatus();
       }
     } catch {
@@ -535,9 +537,9 @@ export function SettingsPage() {
       const result = await migrateAllPdfsToFolder();
       setMigrationResult(result);
       if (result.failed === 0) {
-        setFsaMsg(`✓ Migración completa: ${result.migrated} PDFs movidos, ${formatBytes(result.freedBytes)} liberados de IndexedDB.`);
+        setFsaMsg(`Migración completa: ${result.migrated} PDFs movidos, ${formatBytes(result.freedBytes)} liberados de IndexedDB.`);
       } else {
-        setFsaMsg(`⚠ ${result.migrated} PDFs migrados, ${result.failed} fallaron (se mantienen en IndexedDB).`);
+        setFsaMsg(`${result.migrated} PDFs migrados, ${result.failed} fallaron (se mantienen en IndexedDB).`);
       }
       await refreshStorageStatus();
     } catch (err) {
@@ -562,17 +564,10 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-ink-950 text-ink-100">
-      <header className="border-b border-ink-800 bg-ink-900/50">
-        <div className="max-w-2xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center gap-4">
-          <button onClick={() => navigate('/')} className="text-ink-400 hover:text-ink-200 text-sm transition-colors">
-            ← Inicio
-          </button>
-          <h1 className="font-display text-xl text-ink-100">Ajustes</h1>
-        </div>
-      </header>
+    <div className="text-ink-100">
+      <PageHead title="Ajustes" />
 
-      <main className="max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
+      <main className="max-w-2xl px-3 py-3 flex flex-col gap-6">
         {/* Rol */}
         <Card>
           <h2 className="font-display text-base text-ink-200 mb-1">Rol</h2>
@@ -636,7 +631,7 @@ export function SettingsPage() {
                     const pendingGistId = syncGistId.trim();
                     if (pendingGistId && pendingGistId !== settings.syncGistId) {
                       if (pendingGistId.startsWith('ghp_') || pendingGistId.startsWith('github_pat_')) {
-                        addLog('✗ El Gist ID parece ser el Token — déjalo vacío y sube primero', false);
+                        addLog('El Gist ID parece ser el Token — déjalo vacío y sube primero', false);
                         setSyncing(false);
                         return;
                       }
@@ -655,12 +650,12 @@ export function SettingsPage() {
                     addLog('Subiendo datos al Gist…');
                     const result = await pushToGist(githubToken);
                     if (result.success) {
-                      addLog('✓ Datos subidos correctamente');
-                      setSyncMsg('✓ Datos subidos al Gist');
+                      addLog('Datos subidos correctamente');
+                      setSyncMsg('Datos subidos al Gist');
                       await loadSettings();
                       await loadSubjects();
                     } else {
-                      addLog(`✗ Error al subir: ${result.error ?? 'desconocido'}`, false);
+                      addLog(`Error al subir: ${result.error ?? 'desconocido'}`, false);
                       setSyncMsg('Error: ' + (result.error ?? 'desconocido'));
                     }
                     setSyncing(false);
@@ -669,7 +664,7 @@ export function SettingsPage() {
                   disabled={syncing}
                   loading={syncing}
                 >
-                  ↑ Subir cambios
+                  Subir cambios
                 </Button>
                 <Button
                   size="sm"
@@ -681,7 +676,7 @@ export function SettingsPage() {
                     const pendingGistId = syncGistId.trim();
                     if (pendingGistId && pendingGistId !== settings.syncGistId) {
                       if (pendingGistId.startsWith('ghp_') || pendingGistId.startsWith('github_pat_')) {
-                        addLog('✗ El Gist ID parece ser el Token — no es lo mismo', false);
+                        addLog('El Gist ID parece ser el Token — no es lo mismo', false);
                         setSyncing(false);
                         return;
                       }
@@ -692,16 +687,16 @@ export function SettingsPage() {
                     const result = await pullFromGist(githubToken);
                     if (result.success) {
                       if (result.direction === 'skip') {
-                        addLog('✓ Ya estás al día, sin cambios remotos');
-                        setSyncMsg('✓ Ya estás al día, sin cambios remotos');
+                        addLog('Ya estás al día, sin cambios remotos');
+                        setSyncMsg('Ya estás al día, sin cambios remotos');
                       } else {
-                        addLog(`✓ Merge completo: +${result.added ?? 0} nuevos, ~${result.updated ?? 0} actualizados, ${result.skipped ?? 0} sin cambios`);
-                        setSyncMsg(`✓ Sincronizado: ${result.added ?? 0} nuevos, ${result.updated ?? 0} actualizados`);
+                        addLog(`Merge completo: +${result.added ?? 0} nuevos, ~${result.updated ?? 0} actualizados, ${result.skipped ?? 0} sin cambios`);
+                        setSyncMsg(`Sincronizado: ${result.added ?? 0} nuevos, ${result.updated ?? 0} actualizados`);
                         await loadSettings();
                         await loadSubjects();
                       }
                     } else {
-                      addLog(`✗ Error: ${result.error ?? 'desconocido'}`, false);
+                      addLog(`Error: ${result.error ?? 'desconocido'}`, false);
                       setSyncMsg('Error: ' + (result.error ?? 'desconocido'));
                     }
                     setSyncing(false);
@@ -710,7 +705,7 @@ export function SettingsPage() {
                   disabled={syncing || !settings.syncGistId}
                   loading={syncing}
                 >
-                  ↓ Descargar cambios
+                  Descargar cambios
                 </Button>
                 <Button
                   size="sm"
@@ -721,12 +716,12 @@ export function SettingsPage() {
                     addLog('Forzando re-descarga completa…');
                     const result = await pullFromGist(githubToken, true);
                     if (result.success) {
-                      addLog(`✓ Merge completo: +${result.added ?? 0} nuevos, ~${result.updated ?? 0} actualizados, ${result.skipped ?? 0} sin cambios`);
-                      setSyncMsg(`✓ Re-descarga: ${result.added ?? 0} nuevos, ${result.updated ?? 0} actualizados`);
+                      addLog(`Merge completo: +${result.added ?? 0} nuevos, ~${result.updated ?? 0} actualizados, ${result.skipped ?? 0} sin cambios`);
+                      setSyncMsg(`Re-descarga: ${result.added ?? 0} nuevos, ${result.updated ?? 0} actualizados`);
                       await loadSettings();
                       await loadSubjects();
                     } else {
-                      addLog(`✗ Error: ${result.error ?? 'desconocido'}`, false);
+                      addLog(`Error: ${result.error ?? 'desconocido'}`, false);
                       setSyncMsg('Error: ' + (result.error ?? 'desconocido'));
                     }
                     setSyncing(false);
@@ -748,9 +743,9 @@ export function SettingsPage() {
 
               {/* Log de sync */}
               {syncLog.length > 0 && (
-                <div className="bg-ink-900 border border-ink-700 rounded-lg p-2 max-h-32 overflow-y-auto font-mono">
+                <div className="border-t border-ink-700 py-3 max-h-32 overflow-y-auto font-mono">
                   {syncLog.map((entry, i) => (
-                    <div key={i} className="flex gap-2 text-[11px] leading-5">
+                    <div key={i} className="flex gap-2 text-dato leading-5">
                       <span className="text-ink-600 flex-shrink-0">{entry.ts}</span>
                       <span className={entry.ok ? 'text-ink-300' : 'text-rose-400'}>{entry.msg}</span>
                     </div>
@@ -792,7 +787,7 @@ export function SettingsPage() {
                     onClick={async () => {
                       const val = syncGistId.trim();
                       if (val.startsWith('ghp_') || val.startsWith('github_pat_')) {
-                        setSyncMsg('⚠ Eso es el Token, no el Gist ID. El Gist ID se genera solo al subir por primera vez.');
+                        setSyncMsg('Eso es el Token, no el Gist ID. El Gist ID se genera solo al subir por primera vez.');
                         setTimeout(() => setSyncMsg(''), 6000);
                         return;
                       }
@@ -801,11 +796,11 @@ export function SettingsPage() {
                         // Verificar persistencia
                         const check = await getSettings();
                         if (check.syncGistId !== val) {
-                          setSyncMsg('⚠ El Gist ID no se persistió — revisa permisos del navegador');
+                          setSyncMsg('El Gist ID no se persistió — revisa permisos del navegador');
                           setTimeout(() => setSyncMsg(''), 8000);
                           return;
                         }
-                        setSyncMsg('✓ Gist ID guardado.');
+                        setSyncMsg('Gist ID guardado.');
                         setTimeout(() => setSyncMsg(''), 4000);
                       } catch (err) {
                         setSyncMsg('Error al guardar Gist ID: ' + String(err));
@@ -834,7 +829,7 @@ export function SettingsPage() {
             Puedes descargarlo como JSON o publicarlo directamente como GitHub Gist para compartir por URL.
           </p>
           {!alias && (
-            <p className="text-xs text-amber-400 mb-3">⚠ Define tu alias antes de exportar</p>
+            <p className="text-xs text-amber-400 mb-3">Define tu alias antes de exportar</p>
           )}
           <div className="flex flex-col gap-3">
             <Select
@@ -857,7 +852,7 @@ export function SettingsPage() {
                 disabled={!exportSubjectId}
                 title="Descarga el pack como archivo JSON"
               >
-                ↓ Descargar JSON
+                Descargar JSON
               </Button>
               <Button
                 size="sm"
@@ -866,7 +861,7 @@ export function SettingsPage() {
                 loading={exportingGist}
                 title="Publica el pack como Gist privado en GitHub y obtén una URL para importar"
               >
-                ⬡ Publicar en Gist
+                Publicar en Gist
               </Button>
             </div>
 
@@ -880,7 +875,7 @@ export function SettingsPage() {
             {/* URL raw generada — lista para copiar o pegar en "Importar por URL" */}
             {lastGistUrl && (
               <div className="flex flex-col gap-2 p-3 bg-sage-600/10 border border-sage-600/20 rounded-lg">
-                <p className="text-xs text-sage-400 font-medium">✓ Gist creado — URL para importar:</p>
+                <p className="text-xs text-sage-400 font-medium">Gist creado — URL para importar:</p>
                 <div className="flex items-center gap-2">
                   <code className="flex-1 text-xs text-ink-300 bg-ink-800 px-2 py-1 rounded font-mono break-all">
                     {lastGistUrl}
@@ -912,7 +907,7 @@ export function SettingsPage() {
                       className="text-xs text-amber-400 hover:text-amber-300 text-left transition-colors mt-0.5 underline underline-offset-2"
                       title="Usar esta URL para importar directamente aquí"
                     >
-                      Usar para importar aquí →
+                      Usar para importar aquí
                     </button>
                   </div>
                 </div>
@@ -951,7 +946,7 @@ export function SettingsPage() {
                 loading={exportingPkg && !pkgExportSubjectId}
                 title="Descarga un .examcoach.zip por cada asignatura"
               >
-                ↓ Descargar todas ({subjects.length})
+                Descargar todas ({subjects.length})
               </Button>
               <Button
                 size="sm"
@@ -960,7 +955,7 @@ export function SettingsPage() {
                 loading={exportingPkg && !!pkgExportSubjectId}
                 title="Descarga el paquete .examcoach.zip de la asignatura seleccionada"
               >
-                ↓ Descargar paquete
+                Descargar paquete
               </Button>
             </div>
           </div>
@@ -995,7 +990,7 @@ export function SettingsPage() {
                   onClick={handleExportCompactSubject}
                   disabled={!compactExportSubjectId}
                 >
-                  ⚡ Exportar una asignatura
+                  Exportar una asignatura
                 </Button>
               </div>
 
@@ -1005,12 +1000,12 @@ export function SettingsPage() {
                   onClick={handleExportAllCompact}
                   disabled={subjects.length === 0}
                 >
-                  📦 Exportar todas
+                  Exportar todas
                 </Button>
               </div>
             </div>
 
-            <div className="bg-ink-800 border border-ink-700 rounded-lg p-3">
+            <div className="border-t border-ink-700 py-3">
               <p className="text-xs text-ink-400 mb-2 font-medium">Formato de salida:</p>
               <pre className="text-xs text-ink-300 font-mono overflow-x-auto">
 {`{
@@ -1029,9 +1024,9 @@ export function SettingsPage() {
               </pre>
             </div>
 
-            <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3">
+            <div className="bg-ink-600 border border-amber-500/20 rounded-lg p-3">
               <p className="text-xs text-amber-400">
-                <strong>💡 Uso recomendado:</strong> Exporta la asignatura, copia el JSON y pégaselo a ChatGPT
+                <strong>Uso recomendado:</strong> Exporta la asignatura, copia el JSON y pégaselo a ChatGPT
                 junto con tu prompt de "crea 20 preguntas nuevas para el tema X". ChatGPT verá las preguntas
                 existentes y evitará duplicarlas. El formato compacto usa ~90% menos caracteres que el global-bank.json.
               </p>
@@ -1047,7 +1042,7 @@ export function SettingsPage() {
             Comparte esta guía con tus compañeros o con ChatGPT para que genere packs compatibles con tu banco.
           </p>
           <Button size="sm" variant="secondary" onClick={downloadContributionGuide}>
-            📋 Descargar guía personalizada
+            Descargar guía personalizada
           </Button>
         </Card>
 
@@ -1074,13 +1069,13 @@ export function SettingsPage() {
             <label className="cursor-pointer">
               <input type="file" accept=".json" multiple className="hidden" onChange={handleImportContribution} />
               <span className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-ink-600 bg-ink-800 text-ink-300 hover:text-ink-100 hover:border-ink-500 text-sm font-medium font-body transition-all cursor-pointer">
-                ↓ Seleccionar contribution pack(s) · JSON
+                Seleccionar contribution pack(s) · JSON
               </span>
             </label>
 
             {/* Opción B: URL (Gist u otra) */}
             <div className="flex flex-col gap-2">
-              <p className="text-xs text-ink-500 font-medium uppercase tracking-widest">O importar desde URL</p>
+              <p className="text-xs text-ink-500 font-medium">O importar desde URL</p>
               <div className="flex gap-2">
                 <input
                   type="url"
@@ -1106,7 +1101,7 @@ export function SettingsPage() {
           </div>
 
           {unmatchedTopics.length > 0 && (
-            <div className="mt-4 p-4 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+            <div className="mt-4 p-4 bg-ink-600 border border-amber-500/20 rounded-lg">
               <p className="text-sm text-amber-400 font-medium mb-3">
                 Temas no encontrados — asigna cada uno a un tema existente:
               </p>
@@ -1114,7 +1109,7 @@ export function SettingsPage() {
                 {unmatchedTopics.map((ut) => (
                   <div key={`${ut.subjectKey}::${ut.topicKey}`} className="flex flex-col gap-1">
                     <p className="text-xs text-ink-300">
-                      <span className="text-ink-500">{ut.subjectKey} →</span> {ut.topicTitle} <span className="text-ink-500">({ut.questionCount} preguntas)</span>
+                      <span className="text-ink-500">{ut.subjectKey}</span> {ut.topicTitle} <span className="text-ink-500">({ut.questionCount} preguntas)</span>
                     </p>
                     <select
                       className="w-full bg-ink-800 border border-ink-600 rounded px-2 py-1.5 text-sm text-ink-200"
@@ -1153,7 +1148,7 @@ export function SettingsPage() {
 
           {importedPacks.length > 0 && (
             <div className="mt-4">
-              <p className="text-xs text-ink-500 uppercase tracking-widest mb-2">Packs ya importados</p>
+              <p className="text-xs text-ink-500 mb-2">Packs ya importados</p>
               <div className="flex flex-col gap-1 max-h-32 overflow-y-auto">
                 {importedPacks.map((id) => (
                   <code key={id} className="text-xs text-ink-600 font-mono">{id}</code>
@@ -1177,7 +1172,7 @@ export function SettingsPage() {
               <option value="">Selecciona una asignatura...</option>
               {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
-            <label className={`cursor-pointer inline-flex items-center gap-2 text-sm px-3 py-2 rounded-lg border transition-colors ${exportSubjectId ? 'border-amber-500/40 text-amber-400 hover:bg-amber-500/10' : 'border-ink-700 text-ink-600 cursor-not-allowed'}`}>
+            <label className={`cursor-pointer inline-flex items-center gap-2 text-sm px-3 py-2 rounded-lg border transition-colors ${exportSubjectId ? 'border-amber-500/40 text-amber-400 hover:bg-ink-600' : 'border-ink-700 text-ink-600 cursor-not-allowed'}`}>
               <input
                 type="file"
                 accept=".tsv,.txt"
@@ -1214,13 +1209,13 @@ export function SettingsPage() {
                       });
                       count++;
                     }
-                    setAnkiImportMsg(`✓ ${count} tarjetas importadas como preguntas de Desarrollo.`);
+                    setAnkiImportMsg(`${count} tarjetas importadas como preguntas de Desarrollo.`);
                   } catch (err) {
                     setAnkiImportMsg('Error: ' + String(err));
                   }
                 }}
               />
-              📥 Seleccionar archivo .tsv de Anki
+              Seleccionar archivo .tsv de Anki
             </label>
             {ankiImportMsg && (
               <p className={`text-xs ${ankiImportMsg.startsWith('✓') ? 'text-sage-400' : 'text-rose-400'}`}>
@@ -1310,8 +1305,7 @@ export function SettingsPage() {
                 )}
               </div>
               {storageInfo.quota > 0 && storageInfo.used / storageInfo.quota > 0.8 && (
-                <div className="flex items-start gap-2 px-3 py-2.5 bg-amber-500/10 border border-amber-500/20 rounded-lg">
-                  <span className="text-amber-400 text-base leading-none mt-0.5">⚠</span>
+                <div className="flex items-start gap-2 px-3 py-2.5 bg-ink-600 border border-amber-500/20 rounded-lg">
                   <p className="text-xs text-amber-300">
                     Más del 80% de la quota ocupada. Considera activar la carpeta de disco (abajo)
                     para guardar los PDFs fuera de IndexedDB y liberar espacio.
@@ -1371,7 +1365,7 @@ export function SettingsPage() {
               /* ── Carpeta / OPFS activo ──────────────────────────────────── */
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-3 px-3 py-2.5 bg-sage-600/10 border border-sage-600/20 rounded-lg">
-                  <span className="text-sage-400 text-base">{activeFolderType === 'opfs' ? '📱' : '📁'}</span>
+                  <Icon n="folder" />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm text-sage-300 font-medium truncate">{fsaFolderName}</p>
                     <p className="text-xs text-ink-500">
@@ -1401,7 +1395,7 @@ export function SettingsPage() {
                     loading={migrating}
                     disabled={migrating}
                   >
-                    📦 Migrar archivos de IndexedDB
+                    Migrar archivos de IndexedDB
                   </Button>
                   {migrationResult && (
                     <p className="text-xs text-ink-400">
@@ -1422,7 +1416,7 @@ export function SettingsPage() {
                   loading={selectingFolder}
                   disabled={selectingFolder}
                 >
-                  📂 Elegir carpeta de disco
+                  Elegir carpeta de disco
                 </Button>
                 <p className="text-xs text-ink-600">
                   Se pedirá permiso de lectura/escritura. El permiso se renueva automáticamente
@@ -1432,8 +1426,8 @@ export function SettingsPage() {
             ) : opfsSupported ? (
               /* ── Solo OPFS disponible (Android / Firefox / Safari) ─────── */
               <div className="flex flex-col gap-3">
-                <div className="px-3 py-2.5 bg-sky-500/10 border border-sky-500/20 rounded-lg">
-                  <p className="text-xs text-sky-300 font-medium mb-1">📱 Almacenamiento interno disponible</p>
+                <div className="px-3 py-2.5 bg-ink-600 border border-sky-500/20 rounded-lg">
+                  <p className="text-xs text-sky-300 font-medium mb-1">Almacenamiento interno disponible</p>
                   <p className="text-xs text-ink-400">
                     En Android Chrome no es posible elegir una carpeta del sistema, pero puedes activar
                     el <strong className="text-sky-300">almacenamiento interno de la app</strong> (OPFS).
@@ -1448,12 +1442,12 @@ export function SettingsPage() {
                   loading={activatingOpfs}
                   disabled={activatingOpfs}
                 >
-                  📱 Activar almacenamiento interno
+                  Activar almacenamiento interno
                 </Button>
               </div>
             ) : (
               /* ── Ninguna API disponible ──────────────────────────────────── */
-              <div className="px-3 py-2 bg-ink-800 border border-ink-700 rounded-lg flex flex-col gap-1.5">
+              <div className="border-t border-ink-700 py-2 flex flex-col gap-1.5">
                 <p className="text-xs text-ink-400 font-medium">
                   Almacenamiento externo no disponible en este navegador
                 </p>
@@ -1489,7 +1483,7 @@ export function SettingsPage() {
           {/* Developer tools: writes public/question-images/ through the Vite dev server. Under Hypatia's
               Hoard the images already reach the local server with every sync, so there is nothing to do. */}
         {!hoard && <Card>
-          <h2 className="font-display text-base text-ink-200 mb-1">🛠 Herramientas de mantenedor</h2>
+          <h2 className="font-display text-base text-ink-200 mb-1">Herramientas de mantenedor</h2>
           <p className="text-sm text-ink-500 mb-4">
             Sincroniza las imágenes guardadas en IndexedDB con <code className="text-amber-400 bg-ink-900 px-1 py-0.5 rounded text-xs">public/question-images/</code> para poder commitearlas al repositorio.
             Solo funciona en modo desarrollo (<code className="text-amber-400 bg-ink-900 px-1 py-0.5 rounded text-xs">npm run dev</code>).
@@ -1500,17 +1494,17 @@ export function SettingsPage() {
             loading={syncingImages}
             onClick={handleSyncImages}
           >
-            🖼 Sincronizar imágenes a disco
+            Sincronizar imágenes a disco
           </Button>
           {imageSyncResult && (
             <div className="mt-3 text-sm text-ink-400">
               {imageSyncResult.errors.length > 0 ? (
                 <span className="text-rose-400">
-                  ✗ {imageSyncResult.errors.length} error(es): {imageSyncResult.errors[0]}
+                  {imageSyncResult.errors.length} error(es): {imageSyncResult.errors[0]}
                 </span>
               ) : (
                 <span className="text-sage-400">
-                  ✓ {imageSyncResult.total} imágenes — {imageSyncResult.synced} nuevas, {imageSyncResult.skipped} ya existían
+                  {imageSyncResult.total} imágenes — {imageSyncResult.synced} nuevas, {imageSyncResult.skipped} ya existían
                 </span>
               )}
             </div>
@@ -1535,11 +1529,11 @@ export function SettingsPage() {
             <div className="flex flex-col gap-3">
               <div className="flex items-center gap-3">
                 <div className="flex-1">
-                  <p className="text-sm text-ink-500 uppercase tracking-widest">Autor</p>
+                  <p className="text-sm text-ink-500">Autor</p>
                   <p className="text-base text-ink-100 font-medium">{packPreview.createdBy}</p>
                 </div>
                 <div className="flex-1">
-                  <p className="text-sm text-ink-500 uppercase tracking-widest">Exportado</p>
+                  <p className="text-sm text-ink-500">Exportado</p>
                   <p className="text-base text-ink-100 font-medium">
                     {new Date(packPreview.exportedAt).toLocaleDateString('es-ES')}
                   </p>
@@ -1562,9 +1556,9 @@ export function SettingsPage() {
               </div>
 
               {packPreview.alreadyImported && (
-                <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3">
+                <div className="bg-ink-600 border border-amber-500/20 rounded-lg p-3">
                   <p className="text-sm text-amber-400">
-                    ⚠ Este pack ya fue importado previamente.
+                    Este pack ya fue importado previamente.
                   </p>
                 </div>
               )}
@@ -1572,7 +1566,7 @@ export function SettingsPage() {
               {/* C1: Detailed per-topic breakdown table */}
               {'rows' in packPreview && (packPreview as any).rows.length > 0 && (
                 <div>
-                  <p className="text-sm text-ink-500 uppercase tracking-widest mb-2">Desglose por tema</p>
+                  <p className="text-sm text-ink-500 mb-2">Desglose por tema</p>
                   <div className="overflow-x-auto max-h-48 overflow-y-auto">
                     <table className="w-full text-xs">
                       <thead>
@@ -1600,7 +1594,7 @@ export function SettingsPage() {
 
               {packPreview.questionsSampleFull.length > 0 && (
                 <div>
-                  <p className="text-sm text-ink-500 uppercase tracking-widest mb-2">
+                  <p className="text-sm text-ink-500 mb-2">
                     Preguntas nuevas ({packPreview.questionsSampleFull.length})
                   </p>
                   <div className="flex flex-col gap-2 max-h-72 overflow-y-auto pr-1">
@@ -1627,7 +1621,7 @@ export function SettingsPage() {
                 {fileQueue.length > 0 ? 'Saltar' : 'Cancelar'}
               </Button>
               <Button onClick={() => handleConfirmImport()} disabled={importing || ('newQuestionsCount' in packPreview && (packPreview as any).newQuestionsCount === 0)}>
-                {importing ? '⏳ Importando…' : 'newQuestionsCount' in packPreview && (packPreview as any).newQuestionsCount > 0
+                {importing ? 'Importando…' : 'newQuestionsCount' in packPreview && (packPreview as any).newQuestionsCount > 0
                   ? `Importar ${(packPreview as any).newQuestionsCount} preguntas nuevas`
                   : 'Sin preguntas nuevas'}
               </Button>
@@ -1648,7 +1642,7 @@ export function SettingsPage() {
             <div className="flex items-center gap-2 flex-wrap">
               <TypeBadge type={previewSampleQuestion.type} />
               {previewSampleQuestion.difficulty && (
-                <span className="text-xs text-ink-500">{'★'.repeat(previewSampleQuestion.difficulty)}</span>
+                <span className="text-xs text-ink-500">{`${previewSampleQuestion.difficulty}/5`}</span>
               )}
             </div>
             <QuestionPreviewContent question={previewSampleQuestion} />

@@ -1,10 +1,12 @@
 import { Suspense, lazy } from 'react';
-import { HashRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { FaustusCopilot } from './components/FaustusCopilot';
 
 // ── Rutas críticas: carga inmediata ────────────────────────────────────────
 // Estas páginas se usan desde el primer segundo, no se difieren.
-import { Dashboard } from './pages/Dashboard';
+import { HomePage } from './pages/Home';
+import { SearchPage } from './pages/Search';
+import { Shell } from './shell/Shell';
 import { SubjectView } from './pages/SubjectView';
 import { PracticeSessionPage } from './pages/PracticeSession';
 import { ResultsPage } from './pages/Results';
@@ -36,6 +38,9 @@ const NotebookPage         = import.meta.env.VITE_HOARD === '1'
 const OpenItemPage         = import.meta.env.VITE_HOARD === '1'
   ? lazy(() => import('./pages/OpenItem').then(m => ({ default: m.OpenItemPage })))
   : null;
+const CalculatorsPage      = import.meta.env.VITE_HOARD === '1'
+  ? lazy(() => import('./pages/Calculators').then(m => ({ default: m.CalculatorsPage })))
+  : null;
 // Repaso oral (pregunta leída, respuesta de viva voz): necesita el servidor local.
 const OralReviewPage       = import.meta.env.VITE_HOARD === '1'
   ? lazy(() => import('./pages/OralReview').then(m => ({ default: m.OralReviewPage })))
@@ -43,17 +48,24 @@ const OralReviewPage       = import.meta.env.VITE_HOARD === '1'
 
 // ── Spinner de carga para rutas diferidas ──────────────────────────────────
 function PageLoader() {
-  return (
-    <div className="flex items-center justify-center min-h-screen bg-ink-950">
-      <div className="flex flex-col items-center gap-3">
-        <svg className="animate-spin w-8 h-8 text-amber-500" viewBox="0 0 24 24" fill="none">
-          <circle className="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
-          <path className="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-        </svg>
-        <p className="text-xs text-ink-500 font-body">Cargando…</p>
-      </div>
-    </div>
-  );
+  return <p className="p-4 text-ink-500" role="status">Cargando</p>;
+}
+
+/** The front page, or the search when its address asks for one (`/?in=evidence&report=...`). */
+function StartPage() {
+  const [params] = useSearchParams();
+  return params.has('in') || params.has('q') ? <SearchPage /> : <HomePage />;
+}
+
+/** Each address of a subject starts from its own tab, filters and selection. */
+function SubjectPage() {
+  const { pathname, search } = useLocation();
+  return <SubjectView key={pathname + search} />;
+}
+
+function NotebookRoute() {
+  const { pathname, search } = useLocation();
+  return NotebookPage ? <NotebookPage key={pathname + search} /> : null;
 }
 
 function FamilyOpenPage() {
@@ -71,16 +83,17 @@ function FamilyOpenPage() {
 export function AppRouter() {
   return (
     <HashRouter>
-      <Suspense fallback={<PageLoader />}>
+      <Shell><Suspense fallback={<PageLoader />}>
         <Routes>
-          <Route path="/"                                      element={<Dashboard />} />
+          <Route path="/"                                      element={<StartPage />} />
+          {CalculatorsPage && <Route path="/math"              element={<CalculatorsPage />} />}
           <Route path="/marketplace"                              element={<MarketplacePage />} />
           <Route path="/pdf-tools"                             element={<PdfToolsPage />} />
           <Route path="/global-practice"                       element={<GlobalPracticePage />} />
-          <Route path="/subject/:subjectId"                    element={<SubjectView />} />
+          <Route path="/subject/:subjectId"                    element={<SubjectPage />} />
           <Route path="/subject/:subjectId/stats"              element={<StatsPage />} />
           {NotebookPage && (
-            <Route path="/subject/:subjectId/notebook"         element={<NotebookPage />} />
+            <Route path="/subject/:subjectId/notebook"         element={<NotebookRoute />} />
           )}
           {OpenItemPage && (
             <Route path="/open/:kind/:id"                      element={<FamilyOpenPage />} />
@@ -106,7 +119,7 @@ export function AppRouter() {
           <Route path="/teacher/batch/:batchId"                element={<GradingBatchPage />} />
           <Route path="*"                                      element={<Navigate to="/" replace />} />
         </Routes>
-      </Suspense>
+      </Suspense></Shell>
       <FaustusCopilot />
     </HashRouter>
   );

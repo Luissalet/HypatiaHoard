@@ -326,9 +326,9 @@ def agenda_items(services: Any, date_from: date, date_to: date) -> list[dict[str
             if what is None:
                 parts = []
                 if day["newCards"]:
-                    parts.append(f"{day['newCards']} nuevas")
+                    parts.append(f"{day['newCards']} {'nueva' if day['newCards'] == 1 else 'nuevas'}")
                 if day["reviews"]:
-                    parts.append(f"{day['reviews']} repasos")
+                    parts.append(f"{day['reviews']} {'repaso' if day['reviews'] == 1 else 'repasos'}")
                 what = ", ".join(parts)
             items.append({"id": f"hypatia:plan:{subject['id']}:{day['date']}", "all_day": True, "start": day["date"],
                           "kind": "review", "title": f"Plan de {name}: {what} (~{day['minutes']} min)",

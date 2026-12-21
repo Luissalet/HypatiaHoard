@@ -1,3 +1,5 @@
+import { PageHead } from '@/ui/components/PageHead';
+import { Icon } from '@/ui/components/Icon';
 /**
  * PdfListenMode.tsx
  *
@@ -553,7 +555,7 @@ export function PdfListenMode() {
   // Loading state
   if (loading && !extracting) {
     return (
-      <div className="min-h-screen bg-ink-950 flex items-center justify-center">
+      <div className="flex items-center justify-center">
         <p className="text-ink-400 text-sm animate-pulse">Cargando…</p>
       </div>
     );
@@ -564,9 +566,8 @@ export function PdfListenMode() {
     return (
       <div className="min-h-screen bg-ink-950">
         <Header title={displayTitle} onBack={() => navigate(-1)} />
-        <div className="max-w-3xl mx-auto p-6">
+        <div className="max-w-3xl p-3">
           <EmptyState
-            icon={<span className="text-3xl">⚠️</span>}
             title="Error"
             description={error}
           />
@@ -588,9 +589,9 @@ export function PdfListenMode() {
     return (
       <div className="min-h-screen bg-ink-950">
         <Header title={displayTitle} onBack={() => navigate(-1)} />
-        <div className="max-w-3xl mx-auto p-6">
+        <div className="max-w-3xl p-3">
           <EmptyState
-            icon={<span className="text-3xl">📄</span>}
+            icon={<span className="text-3xl"><Icon n="file" /></span>}
             title="Sin PDF asociado"
             description="Este tema no tiene un PDF vinculado. Añade un PDF desde la vista de asignatura."
           />
@@ -604,9 +605,8 @@ export function PdfListenMode() {
     return (
       <div className="min-h-screen bg-ink-950">
         <Header title={displayTitle} onBack={() => navigate(-1)} />
-        <div className="max-w-3xl mx-auto p-6">
+        <div className="max-w-3xl p-3">
           <EmptyState
-            icon={<span className="text-3xl">🔇</span>}
             title="TTS no soportado"
             description="Tu navegador no soporta Web Speech API. Usa Chrome, Edge o Safari para esta funcionalidad."
           />
@@ -616,12 +616,12 @@ export function PdfListenMode() {
   }
 
   return (
-    <div className="min-h-screen bg-ink-950 flex flex-col">
+    <div className="flex flex-col">
       <Header title={displayTitle} onBack={() => { handleStop(); navigate(-1); }} />
 
       {/* Main content */}
       <main ref={containerRef} className="flex-1 overflow-y-auto pb-20">
-        <div className="max-w-3xl mx-auto px-4 py-6">
+        <div className="max-w-3xl px-3 py-3">
           {/* Extraction progress */}
           {extracting && (
             <div className="mb-6">
@@ -642,7 +642,7 @@ export function PdfListenMode() {
 
           {/* Model download progress (first-time Piper TTS load) */}
           {modelProgress !== null && modelProgress < 1 && (
-            <div className="mb-4 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg">
+            <div className="mb-4 p-3 bg-ink-600 border border-blue-500/20 rounded-lg">
               <div className="flex items-center gap-3 mb-2">
                 <span className="text-sm text-blue-300 animate-pulse">Descargando modelo de voz…</span>
                 <span className="text-xs text-blue-400 font-mono">
@@ -655,20 +655,20 @@ export function PdfListenMode() {
                   style={{ width: `${modelProgress * 100}%` }}
                 />
               </div>
-              <p className="text-[10px] text-blue-400/60 mt-1">Primera vez: ~27MB. Se cachea para siguiente uso.</p>
+              <p className="text-dato text-blue-400/60 mt-1">Primera vez: ~27MB. Se cachea para siguiente uso.</p>
             </div>
           )}
 
           {/* Synthesis progress (pre-generating concatenated audio) */}
           {synthProgress && synthProgress.current < synthProgress.total && (
-            <div className="mb-4 p-3 bg-purple-500/10 border border-purple-500/20 rounded-lg">
+            <div className="mb-4 p-3 bg-ink-600 border border-purple-500/20 rounded-lg">
               <div className="flex items-center gap-3 mb-2">
                 <span className="text-sm text-purple-300 animate-pulse">Preparando audio…</span>
                 <span className="text-xs text-purple-400 font-mono">
                   Bloque {synthProgress.current} de {synthProgress.total}
                 </span>
                 {synthProgress.bytes > 0 && (
-                  <span className="text-[10px] text-purple-400/70 font-mono ml-auto">
+                  <span className="text-dato text-purple-400/70 font-mono ml-auto">
                     {synthProgress.bytes < 1024 * 1024
                       ? `${(synthProgress.bytes / 1024).toFixed(0)} KB`
                       : `${(synthProgress.bytes / (1024 * 1024)).toFixed(1)} MB`}
@@ -684,7 +684,7 @@ export function PdfListenMode() {
                   style={{ width: `${(synthProgress.current / synthProgress.total) * 100}%` }}
                 />
               </div>
-              <p className="text-[10px] text-purple-400/60 mt-1">
+              <p className="text-dato text-purple-400/60 mt-1">
                 Generando audio continuo para reproducción en segundo plano.
                 {wavCacheKeyRef.current ? ' Se cacheará para uso futuro.' : ''}
               </p>
@@ -695,13 +695,13 @@ export function PdfListenMode() {
           {piperError && (
             <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg">
               <p className="text-xs text-red-400 font-medium mb-1">Piper TTS falló → usando voz del sistema</p>
-              <p className="text-[10px] text-red-400/70 font-mono break-all">{piperError}</p>
+              <p className="text-dato text-red-400/70 font-mono break-all">{piperError}</p>
             </div>
           )}
 
           {/* No voices warning */}
           {!extracting && voices.length === 0 && blocks.length > 0 && (
-            <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+            <div className="mb-4 p-3 bg-ink-600 border border-amber-500/20 rounded-lg">
               <p className="text-xs text-amber-400">
                 No se encontraron voces en español. La lectura usará la voz por defecto del sistema.
               </p>
@@ -749,17 +749,17 @@ export function PdfListenMode() {
                   }
                 }}
                 disabled={ttsState !== 'idle'}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-dato font-medium transition-colors ${
                   ttsMode === 'audio'
-                    ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                    : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                    ? 'bg-ink-600 text-emerald-400 border border-emerald-500/20'
+                    : 'bg-ink-600 text-amber-400 border border-amber-500/20'
                 } ${ttsState !== 'idle' ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-80 cursor-pointer'}`}
                 title={ttsState !== 'idle' ? 'Detén la reproducción para cambiar de modo' : 'Cambiar modo de reproducción'}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-current" />
                 {ttsMode === 'audio' ? 'Audio continuo · 2º plano' : 'Por bloques · 1er plano'}
               </button>
-              <span className="text-[9px] text-ink-600">
+              <span className="text-dato text-ink-600">
                 {ttsState === 'idle' ? 'Toca para cambiar' : ''}
               </span>
             </div>
@@ -781,27 +781,27 @@ export function PdfListenMode() {
                     ? 'border-amber-500/50 bg-ink-800/80 ring-1 ring-amber-500/20 shadow-lg shadow-amber-500/5'
                     : 'border-transparent hover:border-ink-700 hover:bg-ink-900/50'
                   }
-                  ${block.type === 'math' ? 'bg-blue-500/5' : ''}
-                  ${block.type === 'table' ? 'bg-emerald-500/5' : ''}
+                  ${block.type === 'math' ? 'bg-ink-600' : ''}
+                  ${block.type === 'table' ? 'bg-ink-600' : ''}
                   ${block.type === 'callout' ? 'bg-red-500/8 border-red-500/20' : ''}
                 `}
               >
                 {/* Block type indicator */}
                 <div className="flex items-start gap-2">
                   {block.type === 'math' && (
-                    <span className="text-xs text-blue-400 mt-0.5 shrink-0" title="Fórmula">🔢</span>
+                    <span className="text-xs text-blue-400 mt-0.5 shrink-0" title="Fórmula">ƒ</span>
                   )}
                   {block.type === 'heading' && (
                     <span className="text-xs text-amber-500 mt-0.5 shrink-0" title="Título">§</span>
                   )}
                   {block.type === 'list' && (
-                    <span className="text-xs text-sage-400 mt-0.5 shrink-0" title="Lista">☰</span>
+                    <span className="text-xs text-sage-400 mt-0.5 shrink-0" title="Lista"><Icon n="grip" /></span>
                   )}
                   {block.type === 'table' && (
                     <span className="text-xs text-emerald-400 mt-0.5 shrink-0" title="Tabla">⊞</span>
                   )}
                   {block.type === 'callout' && (
-                    <span className="text-xs text-red-400 mt-0.5 shrink-0" title="Importante">⚠</span>
+                    <span className="text-xs text-red-400 mt-0.5 shrink-0" title="Importante">!</span>
                   )}
 
                   <p
@@ -823,7 +823,7 @@ export function PdfListenMode() {
                   </p>
 
                   {/* Page indicator */}
-                  <span className="text-[10px] text-ink-600 shrink-0 mt-1">
+                  <span className="text-dato text-ink-600 shrink-0 mt-1">
                     p.{block.pageIndex + 1}
                   </span>
                 </div>
@@ -834,7 +834,7 @@ export function PdfListenMode() {
           {/* Empty state after extraction */}
           {!extracting && !loading && blocks.length === 0 && !error && (
             <EmptyState
-              icon={<span className="text-3xl">📝</span>}
+              icon={<span className="text-3xl"><Icon n="note" /></span>}
               title="Sin texto extraíble"
               description="No se pudo extraer texto de este PDF. Puede que sea un PDF escaneado (imagen)."
             />
@@ -871,24 +871,6 @@ export function PdfListenMode() {
 
 function Header({ title, onBack }: { title: string; onBack: () => void }) {
   return (
-    <header className="sticky top-0 z-20 bg-ink-950/95 backdrop-blur border-b border-ink-800 px-4 py-3">
-      <div className="max-w-3xl mx-auto flex items-center gap-3">
-        <button
-          onClick={onBack}
-          className="text-ink-400 hover:text-ink-200 transition-colors"
-          title="Volver (Esc)"
-        >
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M13 4L7 10L13 16" />
-          </svg>
-        </button>
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-lg">🎧</span>
-          <h1 className="font-display text-ink-100 text-lg truncate">
-            Escucha — {title}
-          </h1>
-        </div>
-      </div>
-    </header>
+    <PageHead title={title} onBack={onBack} />
   );
 }

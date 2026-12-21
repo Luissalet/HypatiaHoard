@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
 from .. import agent_tools as tools
-from .. import oral
+from .. import agenda, oral, plan
 from ..notebook import tools as notebook_tools
 from .deps import services
 
@@ -26,6 +28,21 @@ def _run(fn, request: Request, args):
 @router.post("/calendar/export")
 def calendar_export(request: Request, body: tools.StudyCalendarArgs):
     return _run(tools.run_study_calendar_export, request, body)
+
+
+@router.get("/today")
+def today(request: Request, days: int = Query(14, ge=1, le=60)):
+    """What is coming in the next days (exams, deliverables, days of the plans) and the exam date of each subject."""
+    svc = services(request)
+    start = svc.now().astimezone().date()
+    exams = {}
+    for subject in svc.store.list("subject"):
+        known = [d.isoformat() for d in plan.exam_deliverable_dates(svc, subject["id"]) if d >= start]
+        found = plan.settings_of(svc, subject["id"]).get("examDate") or subject.get("examDate") or (min(known) if known else None)
+        if found:
+            exams[subject["id"]] = str(found)[:10]
+    items = [i for i in agenda.agenda_items(svc, start, start + timedelta(days=days)) if i.get("kind") != "cards"]
+    return {"today": start.isoformat(), "exams": exams, "items": items}
 
 
 @router.post("/plan")

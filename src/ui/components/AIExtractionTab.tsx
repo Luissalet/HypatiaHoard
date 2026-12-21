@@ -6,7 +6,7 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Button, Progress } from './index';
+import { Button, Progress, Select } from './index';
 import { AISettingsPanel } from './AISettingsPanel';
 import { AIReviewModal, type AcceptedQuestion } from './AIReviewModal';
 import {
@@ -43,7 +43,7 @@ const PROMPT_GENERATE = `[Adjunta aquí tus apuntes/resúmenes/PDFs del tema com
 
 Usando ese contexto, crea [N] preguntas para la asignatura "[NOMBRE ASIGNATURA]", tema "[NOMBRE TEMA]", siguiendo estrictamente las normas del documento adjunto GUIA_CONTRIBUTION_PACKS.md.
 
-🚨 Slugs obligatorios (del Anexo de la guía — no inventar):
+Slugs obligatorios (del Anexo de la guía — no inventar):
   subjectKey: "[SLUG ASIGNATURA]"
   topicKey:   "[SLUG TEMA]"
 
@@ -57,7 +57,7 @@ Extrae todas las preguntas de ese documento y genera un contribution pack según
 - Si el documento no incluye respuestas, resuélvelas basándote en el contexto del temario
 - Asigna dificultad (1–5) y origin: "examen_anterior" | "test" | "clase" | "alumno"
 
-🚨 Slugs obligatorios (del Anexo de la guía — no inventar):
+Slugs obligatorios (del Anexo de la guía — no inventar):
   subjectKey: "[SLUG ASIGNATURA]"
 
 Devuelve únicamente el JSON válido del contribution pack, sin texto adicional.`.trim();
@@ -395,332 +395,79 @@ export function AIExtractionTab({ subject, topics }: AIExtractionTabProps) {
   const subjectKey = slugify(subject.name);
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* ── API key banner ── */}
+    <div className="flex flex-col">
+      <div className="h-herr">
+        <div className="h-seg" role="group" aria-label="Qué hacer">
+          <button type="button" aria-pressed={mode === 'extract'} onClick={() => setMode('extract')} title="Saca las preguntas que ya trae un examen o un test">Extraer preguntas</button>
+          <button type="button" aria-pressed={mode === 'generate'} onClick={() => setMode('generate')} title="Escribe preguntas nuevas a partir de apuntes">Crear nuevas</button>
+        </div>
+        <div className="h-seg" role="group" aria-label="De dónde">
+          <button type="button" aria-pressed={inputMode === 'file'} onClick={() => setInputMode('file')}>De un archivo</button>
+          <button type="button" aria-pressed={inputMode === 'text'} onClick={() => setInputMode('text')}>De un texto</button>
+        </div>
+        <span className="h-crece" />
+        {hasApiKey && <Button variant="ghost" onClick={() => setShowSettings(true)}>Modelo</Button>}
+      </div>
       {hasApiKey === false && (
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg px-4 py-3 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm text-amber-300 font-medium">Configuración necesaria</p>
-            <p className="text-xs text-ink-400 mt-0.5">
-              Configura un proveedor de IA: OpenAI/Anthropic (con API key) o WebLLM (gratuito, local en tu navegador).
-            </p>
+        <div className="h-aviso"><span className="h-crece">Falta elegir el modelo que lee los archivos.</span><Button size="sm" variant="secondary" onClick={() => setShowSettings(true)}>Elegir modelo</Button></div>
+      )}
+      {error && <p className="h-aviso" role="alert">{error}</p>}
+      {!extracting && !error && progressLabel && <p className="h-aviso" role="status">{progressLabel}</p>}
+
+      <div className="extraer">
+        {inputMode === 'file' ? (
+          <button type="button" className="soltar" data-suelta={dragging || undefined} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop} onClick={() => fileInputRef.current?.click()}>
+            {file ? <><b>{file.name}</b><span>{(file.size / 1024).toFixed(0)} KB, pulsa para cambiarlo</span></> : <><b>Suelta aquí un archivo</b><span>o pulsa para elegirlo. PDF, DOCX, TXT, MD, JPG o PNG</span></>}
+          </button>
+        ) : (
+          <textarea className="h-campo w-full" value={freeText} onChange={(e) => setFreeText(e.target.value)} rows={10} aria-label="Texto" placeholder="Pega aquí los apuntes o el examen" />
+        )}
+        <input ref={fileInputRef} type="file" accept={ACCEPT} className="hidden"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFileSelect(f); e.target.value = ''; }} />
+        {mode === 'generate' && (
+          <div className="flex flex-wrap gap-3">
+            <Select label="Tema" value={selectedTopicId} onChange={(e) => setSelectedTopicId(e.target.value)}>
+              {topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+            </Select>
+            <Select label="Preguntas" value={maxQuestions} onChange={(e) => setMaxQuestions(Number(e.target.value))}>
+              {[5, 10, 20, 30, 50].map((n) => <option key={n} value={n}>{n}</option>)}
+            </Select>
           </div>
-          <Button size="sm" onClick={() => setShowSettings(true)}>
-            Configurar
+        )}
+        {availablePdfs.length > 0 && (
+          <Select label="PDF que ayuda a reconocer los temas" value={contextPdf} onChange={(e) => setContextPdf(e.target.value)}>
+            <option value="">Ninguno</option>
+            {availablePdfs.map((pdf) => <option key={pdf.filename} value={pdf.filename}>{pdf.label}</option>)}
+          </Select>
+        )}
+        {extracting && <div className="flex flex-col gap-1"><Progress value={progress} max={1} /><p className="text-ink-400">{progressLabel}</p></div>}
+        <div>
+          <Button onClick={handleExtract} loading={extracting}
+            disabled={(inputMode === 'file' && !file) || (inputMode === 'text' && !freeText.trim()) || hasApiKey === false || extracting}>
+            {extracting ? 'Leyendo…' : mode === 'generate' ? `Crear ${maxQuestions} preguntas` : 'Extraer preguntas'}
           </Button>
         </div>
-      )}
-
-      {/* ── Section: Hazlo tu mismo ── */}
-      <div className="flex items-center gap-3">
-        <span className="text-sm font-semibold text-ink-200">✨ Hazlo tu mismo</span>
-        <div className="flex-1 border-t border-ink-700" />
       </div>
 
-      {/* ── Mode selector ── */}
-      <div className="flex gap-2">
-        <button
-          onClick={() => setMode('extract')}
-          className={`flex-1 rounded-lg px-4 py-3 text-sm text-left border transition-colors ${
-            mode === 'extract'
-              ? 'border-amber-500/50 bg-amber-500/10 text-amber-300'
-              : 'border-ink-700 bg-ink-900 text-ink-400 hover:border-ink-600'
-          }`}
-        >
-          <span className="text-base block mb-1">Extraer preguntas</span>
-          <span className="text-xs opacity-70">
-            Sube un examen o test y extrae las preguntas que ya contiene
-          </span>
-        </button>
-        <button
-          onClick={() => setMode('generate')}
-          className={`flex-1 rounded-lg px-4 py-3 text-sm text-left border transition-colors ${
-            mode === 'generate'
-              ? 'border-amber-500/50 bg-amber-500/10 text-amber-300'
-              : 'border-ink-700 bg-ink-900 text-ink-400 hover:border-ink-600'
-          }`}
-        >
-          <span className="text-base block mb-1">Generar nuevas</span>
-          <span className="text-xs opacity-70">
-            Sube apuntes o un tema y genera preguntas de estudio automáticamente
-          </span>
-        </button>
-      </div>
-
-      {/* ── Input mode selector (file vs text) ── */}
-      <div className="flex gap-2 mb-4">
-        <button
-          onClick={() => setInputMode('file')}
-          className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${inputMode === 'file' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'text-ink-400 hover:text-ink-200 border border-ink-700'}`}
-        >
-          📄 Subir archivo
-        </button>
-        <button
-          onClick={() => setInputMode('text')}
-          className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${inputMode === 'text' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'text-ink-400 hover:text-ink-200 border border-ink-700'}`}
-        >
-          ✏️ Texto directo
-        </button>
-      </div>
-
-      {/* ── File upload zone ── */}
-      {inputMode === 'file' && (
-      <div
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        onClick={() => fileInputRef.current?.click()}
-        className={`flex flex-col items-center gap-3 border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${
-          dragging
-            ? 'border-amber-500 bg-amber-500/10'
-            : file
-              ? 'border-sage-600/50 bg-sage-900/10'
-              : 'border-ink-700 hover:border-ink-500 bg-ink-900/50'
-        }`}
-      >
-        <span className="text-3xl">{file ? '✓' : '📄'}</span>
-        {file ? (
-          <>
-            <span className="text-sm text-sage-300 font-medium">{file.name}</span>
-            <span className="text-xs text-ink-500">
-              {(file.size / 1024).toFixed(0)} KB — Click para cambiar
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="text-sm text-ink-300">
-              Arrastra un archivo aquí o haz click para seleccionar
-            </span>
-            <span className="text-xs text-ink-500">
-              PDF, DOCX, TXT, MD, JPG, PNG
-            </span>
-          </>
-        )}
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept={ACCEPT}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) handleFileSelect(f);
-            e.target.value = '';
-          }}
-          className="hidden"
-        />
-      </div>
-      )}
-
-      {/* ── Text input zone ── */}
-      {inputMode === 'text' && (
-        <div className="flex flex-col gap-3">
-          <textarea
-            value={freeText}
-            onChange={(e) => setFreeText(e.target.value)}
-            placeholder="Pega aquí el texto del que quieres generar preguntas (apuntes, resúmenes, fragmentos de libro...)"
-            rows={10}
-            className="w-full bg-ink-800 border border-ink-700 text-ink-100 rounded-xl px-4 py-3 text-sm font-body placeholder:text-ink-600 focus:outline-none focus:ring-2 focus:ring-amber-500 resize-vertical"
-          />
-          <p className="text-xs text-ink-500">El texto se enviará directamente al modelo de IA para extraer o generar preguntas.</p>
-        </div>
-      )}
-
-      {/* ── Options row ── */}
-      <div className="grid grid-cols-2 gap-4">
-        {/* Topic selector — solo visible en modo generar (en extraer se detecta por pregunta) */}
-        {mode === 'generate' && (
-          <div>
-            <label className="text-xs text-ink-400 uppercase tracking-widest block mb-1">
-              Tema principal
-            </label>
-            <select
-              value={selectedTopicId}
-              onChange={(e) => setSelectedTopicId(e.target.value)}
-              className="w-full bg-ink-800 border border-ink-700 rounded-lg px-3 py-2 text-sm text-ink-100 focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-            >
-              {topics.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.title}
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-ink-500 mt-1">
-              Puedes reasignar temas individualmente en el modal de revisión
-            </p>
-          </div>
-        )}
-
-        {mode === 'extract' && (
-          <div>
-            <p className="text-xs text-ink-500 mt-1 col-span-1">
-              La IA detectará automáticamente el tema de cada pregunta. Podrás revisarlos y reasignar en el modal.
-            </p>
-          </div>
-        )}
-
-        {/* Max questions (only for generate mode) */}
-        {mode === 'generate' && (
-          <div>
-            <label className="text-xs text-ink-400 uppercase tracking-widest block mb-1">
-              Cantidad de preguntas
-            </label>
-            <select
-              value={maxQuestions}
-              onChange={(e) => setMaxQuestions(Number(e.target.value))}
-              className="w-full bg-ink-800 border border-ink-700 rounded-lg px-3 py-2 text-sm text-ink-100 focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-            >
-              <option value={5}>5 preguntas</option>
-              <option value={10}>10 preguntas</option>
-              <option value={20}>20 preguntas</option>
-              <option value={30}>30 preguntas</option>
-              <option value={50}>50 preguntas</option>
-            </select>
-          </div>
-        )}
-      </div>
-
-      {/* ── Context PDF selector ── */}
-      {availablePdfs.length > 0 && (
-        <div>
-          <label className="text-xs text-ink-400 uppercase tracking-widest block mb-1">
-            PDF de contexto (opcional)
-          </label>
-          <select
-            value={contextPdf}
-            onChange={(e) => setContextPdf(e.target.value)}
-            className="w-full bg-ink-800 border border-ink-700 rounded-lg px-3 py-2 text-sm text-ink-100 focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-          >
-            <option value="">Sin contexto adicional</option>
-            {availablePdfs.map((pdf) => (
-              <option key={pdf.filename} value={pdf.filename}>
-                {pdf.label}
-              </option>
-            ))}
-          </select>
-          <p className="text-xs text-ink-500 mt-1">
-            Selecciona un PDF del temario o resumen para que la IA pueda detectar mejor los temas de cada pregunta.
-          </p>
-        </div>
-      )}
-
-      {/* ── Progress ── */}
-      {extracting && (
-        <div className="flex flex-col gap-2">
-          <Progress value={progress} max={1} />
-          <p className="text-xs text-ink-400 text-center">{progressLabel}</p>
-        </div>
-      )}
-
-      {/* ── Error ── */}
-      {error && (
-        <div className="bg-rose-500/10 border border-rose-500/30 rounded-lg px-4 py-3 text-sm text-rose-300">
-          {error}
-        </div>
-      )}
-
-      {/* ── Success message ── */}
-      {!extracting && !error && progressLabel && (
-        <div className="bg-sage-500/10 border border-sage-500/30 rounded-lg px-4 py-3 text-sm text-sage-300">
-          {progressLabel}
-        </div>
-      )}
-
-      {/* ── Extract button ── */}
-      <Button
-        onClick={handleExtract}
-        disabled={
-          (inputMode === 'file' && !file) ||
-          (inputMode === 'text' && !freeText.trim()) ||
-          hasApiKey === false ||
-          extracting
-        }
-        loading={extracting}
-      >
-        {extracting
-          ? 'Procesando...'
-          : mode === 'generate'
-            ? `Generar ${maxQuestions} preguntas`
-            : 'Extraer preguntas del documento'}
-      </Button>
-
-      {/* ── Settings gear ── */}
-      {hasApiKey && (
-        <button
-          onClick={() => setShowSettings(true)}
-          className="text-xs text-ink-500 hover:text-ink-300 self-end"
-        >
-          Cambiar configuración de IA
-        </button>
-      )}
-
-      {/* ── Divider: or use external LLM ── */}
-      <div className="relative my-1">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-ink-700" />
-        </div>
-        <div className="relative flex justify-center">
-          <span className="bg-ink-950 px-3 text-xs text-ink-500 uppercase tracking-widest">
-            o con un LLM externo
-          </span>
-        </div>
-      </div>
-
-      {/* ── Section: Crea con ChatGPT / Claude ── */}
-      <div className="flex flex-col gap-4 p-4 border border-ink-700/60 rounded-xl bg-ink-900/30">
-        {/* Header */}
-        <div>
-          <p className="text-sm font-semibold text-ink-200">🤖 Crea con ChatGPT / Claude</p>
-          <p className="text-xs text-ink-400 mt-1">
-            Descarga la guía personalizada con tus asignaturas y temas exactos, y úsala con cualquier
-            LLM para generar preguntas en el formato correcto.
-          </p>
-        </div>
-
-        {/* Download button */}
-        <Button
-          variant="secondary"
-          onClick={handleDownloadGuide}
-          loading={downloadingGuide}
-          disabled={downloadingGuide}
-        >
-          📥 Descargar guía de contribution pack
-        </Button>
-
-        {/* Instructions */}
-        <div className="flex flex-col gap-2">
-          <p className="text-xs text-ink-400 font-medium uppercase tracking-widest">Cómo usarla</p>
-          <ol className="flex flex-col gap-1.5 text-xs text-ink-400 list-decimal list-inside">
-            <li>Descarga la guía — contiene tus asignaturas, temas y slugs exactos.</li>
-            <li>
-              Abre ChatGPT, Claude o cualquier LLM y adjunta (o pega) el archivo.
-            </li>
-            <li>Usa el prompt de abajo como punto de partida, rellenando los corchetes.</li>
-            <li>
-              Importa el JSON resultante en{' '}
-              <span className="text-ink-300">Ajustes → Importar contribuciones</span>.
-            </li>
-          </ol>
-        </div>
-
+      <div className="extraer">
+        <h2>Con otro asistente</h2>
+        <p className="text-ink-400">Dale la guía, que lleva tus asignaturas y temas exactos, y uno de estos textos. Lo que devuelva se importa en Ajustes, Importar contribuciones.</p>
+        <div><Button variant="secondary" onClick={handleDownloadGuide} loading={downloadingGuide} disabled={downloadingGuide}>Descargar la guía</Button></div>
         {/* Prompt templates */}
         <div className="flex flex-col gap-3">
-          <p className="text-xs text-ink-400 font-medium uppercase tracking-widest">Prompts de ejemplo</p>
 
           {/* Generate prompt */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-300">✏️ Generar preguntas desde apuntes</span>
+              <span className="text-xs text-ink-300">Generar preguntas desde apuntes</span>
               <button
                 onClick={handleCopyGenerate}
-                className={`text-xs px-2 py-0.5 rounded border transition-colors ${
-                  copiedGenerate
-                    ? 'border-sage-500/50 text-sage-400 bg-sage-500/10'
-                    : 'border-ink-600 text-ink-400 hover:border-ink-400 hover:text-ink-200'
-                }`}
+                className="h-btn h-btn-0 h-btn-s"
               >
-                {copiedGenerate ? '✓ Copiado' : 'Copiar'}
+                {copiedGenerate ? 'Copiado' : 'Copiar'}
               </button>
             </div>
-            <pre className="text-xs text-ink-500 bg-ink-800/60 border border-ink-700 rounded-lg p-3 whitespace-pre-wrap font-mono leading-relaxed overflow-x-auto">
+            <pre className="guion">
               {PROMPT_GENERATE}
             </pre>
           </div>
@@ -728,19 +475,15 @@ export function AIExtractionTab({ subject, topics }: AIExtractionTabProps) {
           {/* Extract prompt */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-300">📄 Extraer desde examen o test</span>
+              <span className="text-xs text-ink-300">Extraer desde examen o test</span>
               <button
                 onClick={handleCopyExtract}
-                className={`text-xs px-2 py-0.5 rounded border transition-colors ${
-                  copiedExtract
-                    ? 'border-sage-500/50 text-sage-400 bg-sage-500/10'
-                    : 'border-ink-600 text-ink-400 hover:border-ink-400 hover:text-ink-200'
-                }`}
+                className="h-btn h-btn-0 h-btn-s"
               >
-                {copiedExtract ? '✓ Copiado' : 'Copiar'}
+                {copiedExtract ? 'Copiado' : 'Copiar'}
               </button>
             </div>
-            <pre className="text-xs text-ink-500 bg-ink-800/60 border border-ink-700 rounded-lg p-3 whitespace-pre-wrap font-mono leading-relaxed overflow-x-auto">
+            <pre className="guion">
               {PROMPT_EXTRACT}
             </pre>
           </div>

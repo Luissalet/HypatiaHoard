@@ -51,7 +51,7 @@ export function SchedulerSettings() {
         </Select>
         {scheduler === 'fsrs' && (
           <div className="flex flex-col gap-2">
-            <label htmlFor="desired-retention" className="text-xs font-medium text-ink-400 uppercase tracking-widest">
+            <label htmlFor="desired-retention" className="text-xs font-medium text-ink-400">
               Retención deseada: {Math.round(retention * 100)} %
             </label>
             <input

@@ -1,10 +1,12 @@
 """HTTP surface: health, status, OpenAI-compatible proxy, bank, agent call, SPA and resources."""
 
 import json
+from datetime import timedelta
 
 from fakes import FakeLink
 
 from hypatia import ai
+from hypatia.agent_tools import call_tool
 from hypatia.notebook import sources
 from hypatia.notebook import worker as nb_worker
 
@@ -195,12 +197,13 @@ def test_resource_index_built_from_the_folder(client):
     (base / "Temas" / "index.json").write_text('[{"topicTitle": "Uno", "pdf": "Tema2.pdf"}]')
     assert client.get("/resources/vision-artificial/Temas/index.json").json() == [{"topicTitle": "Uno", "pdf": "Tema2.pdf"}]
     assert client.get("/resources/vision-artificial/Resumenes/index.json").status_code == 404
-    assert client.get("/resources/vision-artificial/extra_info.json").status_code == 404
+    # Optional for a subject: nothing to add, and no 404 in the app.
+    assert client.get("/resources/vision-artificial/extra_info.json").json() is None
     assert client.get("/resources/Temas/index.json").status_code == 404
     # A subject with no folder at all lists nothing instead of logging a 404 in the app.
     assert client.get("/resources/faros-de-velmora/Temas/index.json").json() == []
     assert client.get("/resources/faros-de-velmora/Practica/index.json").json() == {"files": []}
-    assert client.get("/resources/faros-de-velmora/extra_info.json").status_code == 404
+    assert client.get("/resources/faros-de-velmora/extra_info.json").json() is None
 
 
 def test_resource_upload_keeps_topic_pdfs_on_the_server(client):
@@ -258,3 +261,15 @@ def test_source_disappearing_during_indexing_reports_error(client, monkeypatch):
     found = client.get("/api/notebook/sources", params={"subject": "test-subject"}).json()["sources"]
     assert found[0]["status"] == "error"
     assert found[0]["error"]
+
+
+def test_today_joins_exam_dates_and_what_is_coming(client):
+    svc = client.services
+    start = svc.now().astimezone().date()
+    exam, due = (start + timedelta(days=9)).isoformat(), (start + timedelta(days=3)).isoformat()
+    subject = call_tool(svc, "subject_create", {"name": "Botánica de Velmora", "exam_date": exam})["subject"]["id"]
+    call_tool(svc, "deliverable_add", {"subject": subject, "name": "Herbario", "due_date": due})
+    found = client.get("/api/study/today").json()
+    assert found["today"] == start.isoformat() and found["exams"] == {subject: exam}
+    assert any("Herbario" in item["title"] and item["start"][:10] == due for item in found["items"])
+    assert not any(due in item["start"] for item in client.get("/api/study/today?days=1").json()["items"])

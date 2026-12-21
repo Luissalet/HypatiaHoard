@@ -1,3 +1,6 @@
+import { findSynced } from '@/data/findSynced';
+import { PageHead } from '@/ui/components/PageHead';
+import { Icon } from '@/ui/components/Icon';
 import { familyCopy, useFamilyArrival } from '@/ui/components/FamilyAddress';
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -5,7 +8,7 @@ import { db } from '@/data/db';
 import { questionEvidence, type QuestionEvidence } from '@/data/hoardClient';
 import { questionRepo, sessionRepo, keyConceptRepo } from '@/data/repos';
 import { scoreAnswer } from '@/domain/scoring';
-import { Button, Progress, TypeBadge, Modal } from '@/ui/components';
+import { Button, Difficulty, Modal, Progress, TYPE_LABEL, TypeBadge } from '@/ui/components';
 import type { Question, PracticeSession, UserAnswer, Topic, KeyConcept } from '@/domain/models';
 import { v4 as uuidv4 } from 'uuid';
 import { renderMd } from '@/utils/renderMd';
@@ -128,7 +131,7 @@ export function PracticeSessionPage() {
   useEffect(() => {
     if (!sessionId) return;
     (async () => {
-      const s = await sessionRepo.getById(sessionId);
+      const s = await findSynced(() => sessionRepo.getById(sessionId));
       if (!s) { navigate('/'); return; }
       const qs = await questionRepo.getManyByIds(s.questionIds);
       // Keep original order
@@ -357,7 +360,7 @@ export function PracticeSessionPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-ink-950 flex items-center justify-center">
+      <div className="flex items-center justify-center">
         <div className="text-ink-400 text-sm animate-pulse-soft">Cargando sesión...</div>
       </div>
     );
@@ -365,7 +368,7 @@ export function PracticeSessionPage() {
 
   if (!session || questions.length === 0) {
     return (
-      <div className="min-h-screen bg-ink-950 flex items-center justify-center text-ink-400">
+      <div className="flex items-center justify-center text-ink-400">
         Sesión no encontrada
       </div>
     );
@@ -377,39 +380,15 @@ export function PracticeSessionPage() {
     const wrong = answers.filter((a) => a.result === 'WRONG').length;
     const pending = answers.filter((a) => a.result === null).length;
     return (
-      <div className="min-h-screen bg-ink-950 text-ink-100 flex items-center justify-center p-6">
-        <div className="max-w-md w-full text-center flex flex-col gap-6">
-          <div>
-            <div className="text-5xl mb-4">
-              {correct / questions.length >= 0.7 ? '🎉' : correct / questions.length >= 0.4 ? '💪' : '📚'}
-            </div>
-            <h1 className="font-display text-3xl text-ink-100 mb-2">Sesión completada</h1>
-            <p className="text-ink-400">{questions.length} preguntas respondidas</p>
+      <div className="flex h-full flex-col">
+        <PageHead title="Sesión terminada" />
+        <div className="estudio">
+          <div className="hoja">
+            <p className="enunciado">{correct} de {questions.length} bien</p>
+            <dl className="datos"><div><dt>Bien</dt><dd>{correct}</dd></div><div><dt>Mal</dt><dd>{wrong}</dd></div>{pending > 0 && <div><dt>Sin corregir</dt><dd>{pending}</dd></div>}</dl>
           </div>
-
-          <div className="grid grid-cols-3 gap-4">
-            <div className="bg-sage-600/10 border border-sage-600/20 rounded-xl p-4">
-              <p className="text-2xl font-display text-sage-400">{correct}</p>
-              <p className="text-xs text-ink-500 mt-1">Correctas</p>
-            </div>
-            <div className="bg-rose-500/10 border border-rose-500/20 rounded-xl p-4">
-              <p className="text-2xl font-display text-rose-400">{wrong}</p>
-              <p className="text-xs text-ink-500 mt-1">Incorrectas</p>
-            </div>
-            <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4">
-              <p className="text-2xl font-display text-amber-400">{pending}</p>
-              <p className="text-xs text-ink-500 mt-1">Pendientes</p>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            <Button onClick={handleFinish} size="lg">
-              Ver resultados detallados →
-            </Button>
-            <Button variant="ghost" onClick={() => navigate(`/subject/${session.subjectId}`)}>
-              Volver a la asignatura
-            </Button>
-          </div>
+          <div className="pie"><Button onClick={handleFinish}>Ver una a una</Button>
+            <button type="button" className="h-btn" onClick={() => navigate(`/subject/${session.subjectId}`)}>Volver a la asignatura</button></div>
         </div>
       </div>
     );
@@ -419,96 +398,28 @@ export function PracticeSessionPage() {
   const autoResult = currentAnswer?.result;
 
   return (
-    <div className="min-h-screen bg-ink-950 text-ink-100 flex flex-col">
-      {/* Progress header */}
-      <header ref={arrived ? setTarget : undefined} tabIndex={arrived ? -1 : undefined}
-        className="border-b border-ink-800 bg-ink-900/50 sticky top-0 z-10">
-        {arrived && <span className="sr-only" role="status">{announcement}</span>}
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-3">
-          <div className="flex items-center justify-between mb-2">
-            <button
-              onClick={() => { if (confirm('¿Abandonar la sesión?')) navigate(`/subject/${session.subjectId}`); }}
-              className="text-ink-500 hover:text-ink-300 text-sm transition-colors"
-            >
-              ✕ Salir
-            </button>
-            <div className="flex items-center gap-3">
-              {/* D1: Exam timer */}
-              {isExamMode && (
-                <span className={`text-sm font-mono font-bold ${examTimeLeft < 60 ? 'text-rose-400 animate-pulse' : examTimeLeft < 300 ? 'text-amber-400' : 'text-sage-400'}`}>
-                  ⏱ {formatTime(examTimeLeft)}
-                </span>
-              )}
-              <span className="text-sm text-ink-400 font-body">
-                {currentIndex + 1} / {questions.length}
-              </span>
-              {/* Conceptos clave toggle */}
-              {keyConcepts.length > 0 && (
-                <button
-                  onClick={() => setSidebarOpen((v) => !v)}
-                  className={`text-sm px-2.5 py-1 rounded-lg transition-colors ${
-                    sidebarOpen
-                      ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                      : 'text-ink-500 hover:text-ink-300 hover:bg-ink-800'
-                  }`}
-                  title="Conceptos clave"
-                >
-                  Conceptos clave ({keyConcepts.length})
-                </button>
-              )}
-            </div>
-          </div>
-          <Progress value={currentIndex} max={questions.length} color="amber" />
-          <div className="flex gap-3 mt-1.5 text-[10px] text-ink-600">
-            <span>⏎ {submitted ? 'siguiente' : 'enviar'}</span>
-            {currentQuestion?.type === 'TEST' && !submitted && <span>↑↓ navegar · espacio marcar · 1-4 opciones</span>}
-            <span>← → preguntas</span>
-          </div>
-        </div>
-      </header>
+    <div className="flex h-full flex-col">
+      <PageHead headRef={arrived ? setTarget : undefined} tabIndex={arrived ? -1 : undefined}
+        title={<>{arrived && <span className="sr-only" role="status">{announcement}</span>}{currentIndex + 1} de {questions.length}</>}>
+        {isExamMode && <span className={`text-lg font-semibold ${examTimeLeft < 60 ? 'text-rose-400' : ''}`} role="timer">{formatTime(examTimeLeft)}</span>}
+        {keyConcepts.length > 0 && <button type="button" className="h-btn" aria-pressed={sidebarOpen} onClick={() => setSidebarOpen((v) => !v)}>Conceptos ({keyConcepts.length})</button>}
+        <button type="button" className="h-btn" onClick={() => { if (confirm('¿Salir de la sesión? Se queda guardada para seguir después.')) navigate(`/subject/${session.subjectId}`); }}>Salir</button>
+      </PageHead>
+      <Progress value={currentIndex} max={questions.length} color="amber" />
 
-      {/* Question content */}
-      <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-10 flex flex-col gap-4 sm:gap-6">
-        {/* Question header */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <TypeBadge type={currentQuestion.type} />
-          {currentQuestion.difficulty && (
-            <span className="text-xs text-ink-500">
-              {'★'.repeat(currentQuestion.difficulty)}{'☆'.repeat(5 - currentQuestion.difficulty)}
-            </span>
-          )}
-          {(currentQuestion.tags ?? []).slice(0, 3).map((tag) => (
-            <span key={tag} className="text-xs bg-ink-800 text-ink-400 px-2 py-0.5 rounded">{tag}</span>
-          ))}
-          {/* A5: Botón ★ difícil durante sesión */}
-          <button
+      <main className="estudio">
+        <div className="datos-linea">
+          <span className="h-crece truncate">{[TYPE_LABEL[currentQuestion.type], topics.find((t) => t.id === currentQuestion.topicId)?.title, ...(currentQuestion.tags ?? []).slice(0, 3)].filter(Boolean).join(', ')}</span>
+          <Difficulty level={currentQuestion.difficulty} />
+          <button type="button" className="h-btn h-btn-0 h-btn-s h-btn-i" aria-pressed={!!currentQuestion.starred} aria-label="Marcar como difícil" title="Marcar como difícil"
             onClick={async () => {
               const newStarred = !currentQuestion.starred;
               await questionRepo.update(currentQuestion.id, { starred: newStarred });
               setQuestions((prev) => prev.map((q) => q.id === currentQuestion.id ? { ...q, starred: newStarred } : q));
-            }}
-            className={`text-sm transition-colors ${currentQuestion.starred ? 'text-amber-400' : 'text-ink-600 hover:text-amber-400'}`}
-            title={currentQuestion.starred ? 'Quitar de difíciles' : 'Marcar como difícil'}
-          >
-            {currentQuestion.starred ? '★' : '☆'}
-          </button>
-          <button
-            onClick={() => setEditingQuestion(currentQuestion)}
-            className="ml-auto text-xs text-ink-600 hover:text-amber-400 transition-colors flex items-center gap-1"
-            title="Editar esta pregunta"
-          >
-            ✎ Editar
-          </button>
+            }}><Icon n="star" fill={!!currentQuestion.starred} /></button>
+          <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={() => setEditingQuestion(currentQuestion)}>Editar</button>
         </div>
-
-        {/* Prompt (supports MD) */}
-        <div className="bg-ink-800/60 border border-ink-700 rounded-xl p-6">
-          <MdContent
-            content={currentQuestion.prompt}
-            className="text-ink-100 text-base leading-relaxed prose prose-invert max-w-none"
-          />
-        </div>
-
+        <div className="hoja" data-look="content"><MdContent content={currentQuestion.prompt} className="prose enunciado" />
         {/* Imágenes del enunciado */} 
         {currentQuestion.imageDataUrls && currentQuestion.imageDataUrls.length > 0 && (
           <div className="flex flex-wrap gap-3">
@@ -517,12 +428,13 @@ export function PracticeSessionPage() {
                 key={idx}
                 src={url}
                 alt={`imagen ${idx + 1}`}
-                className="max-h-72 rounded-xl border border-ink-700 object-contain cursor-pointer"
+                className="max-h-72 object-contain cursor-pointer"
                 onClick={() => window.open(url, '_blank')}
               />
             ))}
           </div>
         )}
+        </div>
 
         {/* Answer area */}
         {!submitted ? (
@@ -538,9 +450,7 @@ export function PracticeSessionPage() {
           />
         ) : isExamMode ? (
           /* D1: In exam mode, don't show feedback — just a minimal confirmation */
-          <div className="text-center py-6">
-            <span className="text-ink-500 text-sm">Respuesta registrada</span>
-          </div>
+          <p className="py-3 text-ink-500">Respuesta guardada</p>
         ) : (
           <AnswerResult
             question={currentQuestion}
@@ -580,53 +490,22 @@ export function PracticeSessionPage() {
             }} />
         )}
 
-        {/* Action buttons */}
-        <div className="flex items-center gap-2 pt-4 border-t border-ink-800">
-          {/* ← Anterior — visible en móvil para navegar sin teclas de flecha */}
-          <button
-            onClick={handlePrev}
-            disabled={!canGoPrev}
-            title="Pregunta anterior (←)"
-            className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-lg border border-ink-700 bg-ink-900 text-ink-400 hover:text-ink-100 hover:border-ink-500 transition-colors disabled:opacity-25 disabled:cursor-not-allowed text-base"
-          >
-            ‹
-          </button>
-
-          <div className="flex-1 flex items-center justify-between gap-2">
-            {!submitted ? (
-              <Button
-                onClick={handleSubmitAnswer}
-                disabled={
-                  (currentQuestion.type === 'TEST' && selectedOptions.length === 0) ||
-                  (currentQuestion.type === 'COMPLETAR' && Object.keys(blankAnswers).length === 0)
-                }
-              >
-                Comprobar respuesta
-              </Button>
-            ) : (
-              <Button onClick={handleNext}>
-                {currentIndex < questions.length - 1 ? 'Siguiente →' : 'Finalizar sesión'}
-              </Button>
-            )}
-            {!submitted && (
-              <button
-                onClick={() => {
-                  // Skip (empty answer)
-                  const answer: UserAnswer = {
-                    questionId: currentQuestion.id,
-                    answeredAt: new Date().toISOString(),
-                    result: 'WRONG',
-                  };
-                  sessionRepo.addAnswer(session.id, answer);
-                  setAnswers((prev) => [...prev, answer]);
-                  setSubmitted(true);
-                }}
-                className="text-xs text-ink-600 hover:text-ink-400 transition-colors"
-              >
-                Saltar
-              </button>
-            )}
-          </div>
+        <div className="pie">
+          <button type="button" className="h-btn h-btn-i" aria-label="Pregunta anterior" title="Pregunta anterior" onClick={handlePrev} disabled={!canGoPrev}><Icon n="back" /></button>
+          {!submitted ? (
+            <Button onClick={handleSubmitAnswer} disabled={(currentQuestion.type === 'TEST' && selectedOptions.length === 0) || (currentQuestion.type === 'COMPLETAR' && Object.keys(blankAnswers).length === 0)}>
+              Comprobar <kbd className="h-tecl">Intro</kbd></Button>
+          ) : (
+            <Button onClick={handleNext}>{currentIndex < questions.length - 1 ? 'Siguiente' : 'Terminar'} <kbd className="h-tecl">Intro</kbd></Button>
+          )}
+          {!submitted && (
+            <button type="button" className="h-btn h-btn-0" onClick={() => {
+              const answer: UserAnswer = { questionId: currentQuestion.id, answeredAt: new Date().toISOString(), result: 'WRONG' };
+              void sessionRepo.addAnswer(session.id, answer);
+              setAnswers((prev) => [...prev, answer]);
+              setSubmitted(true);
+            }}>No lo sé</button>
+          )}
         </div>
       </main>
 
@@ -674,29 +553,12 @@ function AnswerInput({
   if (question.type === 'TEST') {
     const isMulti = (question.correctOptionIds ?? []).length > 1;
     return (
-      <div className="flex flex-col gap-2">
-        {isMulti && (
-          <p className="text-xs text-ink-500">Selecciona todas las respuestas correctas</p>
-        )}
+      <div className="respuestas" role="group" aria-label="Opciones">
+        {isMulti && <p className="mb-1 text-xs text-ink-500">Hay varias correctas</p>}
         {(question.options ?? []).map((opt, optIdx) => (
-          <button
-            key={opt.id}
-            onClick={() => onToggleOption(opt.id)}
-            className={`text-left px-4 py-3 rounded-xl border text-sm font-body transition-all ${
-              selectedOptions.includes(opt.id)
-                ? 'border-amber-500 bg-amber-500/10 text-ink-100'
-                : 'border-ink-700 bg-ink-800/50 text-ink-300 hover:border-ink-500 hover:text-ink-100'
-            } ${focusedOptionIdx === optIdx ? 'ring-2 ring-amber-500/60 ring-offset-1 ring-offset-ink-950' : ''}`}
-          >
-            <span className={`inline-flex items-center justify-center w-5 h-5 rounded mr-3 border text-xs flex-shrink-0 transition-colors ${
-              selectedOptions.includes(opt.id) ? 'bg-amber-500 border-amber-500 text-ink-900' : 'border-ink-600 text-ink-500'
-            }`}>
-              {String.fromCharCode(65 + (question.options ?? []).indexOf(opt))}
-            </span>
-            <span
-              className="prose prose-invert prose-sm max-w-none"
-              dangerouslySetInnerHTML={{ __html: renderMd(opt.text) }}
-            />
+          <button key={opt.id} type="button" className="respuesta" aria-pressed={selectedOptions.includes(opt.id)} data-foco={focusedOptionIdx === optIdx || undefined} onClick={() => onToggleOption(opt.id)}>
+            <kbd className="h-tecl">{optIdx + 1}</kbd>
+            <span className="prose max-w-none" dangerouslySetInnerHTML={{ __html: renderMd(opt.text) }} />
           </button>
         ))}
       </div>
@@ -711,7 +573,7 @@ function AnswerInput({
 
     return (
       <div className="flex flex-col gap-4">
-        <div className="text-sm text-ink-300 leading-loose bg-ink-800/50 border border-ink-700 rounded-xl p-5">
+        <div className="completar">
           {parts.map((part, i) => (
             <span key={i}>
               {part}
@@ -719,8 +581,9 @@ function AnswerInput({
                 <input
                   value={blankAnswers[blankMatches[i][1]] ?? ''}
                   onChange={(e) => onBlankChange(blankMatches[i][1], e.target.value)}
-                  className="inline-block mx-1 bg-ink-700 border-b-2 border-amber-500 text-amber-200 text-sm px-2 py-0.5 rounded focus:outline-none focus:bg-ink-600 min-w-24 text-center"
-                  placeholder="..."
+                  className="h-campo hueco-campo"
+                  aria-label={`Hueco ${i + 1}`}
+                  autoFocus={i === 0}
                 />
               )}
             </span>
@@ -735,8 +598,7 @@ function AnswerInput({
                 <input
                   value={blankAnswers[blank.id] ?? ''}
                   onChange={(e) => onBlankChange(blank.id, e.target.value)}
-                  className="flex-1 bg-ink-800 border border-ink-600 text-ink-100 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  placeholder="Tu respuesta..."
+                  className="h-campo"
                 />
               </div>
             ))}
@@ -753,11 +615,12 @@ function AnswerInput({
         value={freeText}
         onChange={(e) => onFreeTextChange(e.target.value)}
         rows={6}
-        placeholder={question.type === 'PRACTICO' ? 'Desarrolla tu solución y/o indica el resultado numérico...' : 'Escribe tu respuesta aquí...'}
-        className="w-full bg-ink-800 border border-ink-700 text-ink-100 rounded-xl px-4 py-3 text-sm font-body placeholder:text-ink-600 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent resize-none leading-relaxed"
+        aria-label="Tu respuesta"
+        placeholder={question.type === 'PRACTICO' ? 'Desarrollo y resultado' : 'Tu respuesta'}
+        className="h-campo"
       />
       {question.type === 'PRACTICO' && question.numericAnswer && (
-        <p className="text-xs text-ink-500">Esta pregunta tiene un resultado numérico esperado.</p>
+        <p className="text-xs text-ink-500">Pide un resultado numérico</p>
       )}
     </div>
   );
@@ -783,156 +646,44 @@ function AnswerResult({ question, answer, result, onManualResult, onNoteChange }
   const isPending = result === null || result === undefined;
 
   return (
-    <div className="flex flex-col gap-4 animate-fade-in">
-      {/* Result banner */}
-      {!isPending && (
-        <div className={`flex items-center gap-3 px-4 py-3 rounded-xl border ${
-          isCorrect
-            ? 'bg-sage-600/10 border-sage-600/30 text-sage-400'
-            : 'bg-rose-500/10 border-rose-500/30 text-rose-400'
-        }`}>
-          <span className="text-xl">{isCorrect ? '✓' : '✗'}</span>
-          <span className="font-medium text-sm">{isCorrect ? 'Correcto' : 'Incorrecto'}</span>
-        </div>
-      )}
-
-      {/* Comparison */}
+    <div className="resultado">
+      {!isPending && <p className={`veredicto ${isCorrect ? 'text-sage-400' : 'text-rose-400'}`} role="status"><Icon n={isCorrect ? 'check' : 'x'} />{isCorrect ? 'Bien' : isWrong ? 'Mal' : ''}</p>}
       {question.type === 'TEST' && question.options && question.options.length > 0 ? (
-        <div className="flex flex-col gap-2">
+        <div className="respuestas">
           {question.options.map((opt, i) => {
-            const isCorrectOpt = (question.correctOptionIds ?? []).includes(opt.id);
-            const isSelected = (answer.selectedOptionIds ?? []).includes(opt.id);
+            const right = (question.correctOptionIds ?? []).includes(opt.id);
+            const mine = (answer.selectedOptionIds ?? []).includes(opt.id);
             return (
-              <div
-                key={opt.id}
-                className={`flex items-start gap-3 rounded-xl px-4 py-3 border text-sm transition-all ${
-                  isCorrectOpt && isSelected
-                    ? 'bg-sage-600/15 border-sage-500/40 text-sage-200'
-                    : isCorrectOpt
-                    ? 'bg-sage-600/10 border-sage-500/30 text-sage-300'
-                    : isSelected
-                    ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                    : 'bg-ink-800/50 border-ink-700 text-ink-500'
-                }`}
-              >
-                <span className={`flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold mt-0.5 ${
-                  isCorrectOpt ? 'bg-sage-600/30 text-sage-300' :
-                  isSelected ? 'bg-rose-500/30 text-rose-300' :
-                  'bg-ink-800 border border-ink-600 text-ink-500'
-                }`}>
-                  {isCorrectOpt ? '✓' : isSelected ? '✗' : String.fromCharCode(65 + i)}
-                </span>
-                <span
-                  className="prose prose-invert prose-sm max-w-none flex-1"
-                  dangerouslySetInnerHTML={{ __html: renderMd(opt.text) }}
-                />
-                {isSelected && !isCorrectOpt && (
-                  <span className="text-xs text-rose-400 flex-shrink-0 mt-1">tu respuesta</span>
-                )}
+              <div key={opt.id} className="respuesta" data-es={right ? 'bien' : mine ? 'mal' : undefined}>
+                <span className="marca">{right ? <Icon n="check" size={14} /> : mine ? <Icon n="x" size={14} /> : <kbd className="h-tecl">{i + 1}</kbd>}</span>
+                <span className="prose max-w-none h-crece" dangerouslySetInnerHTML={{ __html: renderMd(opt.text) }} />
+                {mine && <span className="text-xs text-ink-500">tu respuesta</span>}
               </div>
             );
           })}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3">
-          <div className="bg-ink-800 border border-ink-700 rounded-xl p-4">
-            <p className="text-xs text-ink-500 uppercase tracking-widest mb-2">Tu respuesta</p>
-            <UserAnswerDisplay question={question} answer={answer} />
-          </div>
-          <div className={`border rounded-xl p-4 ${isCorrect ? 'bg-sage-600/5 border-sage-600/20' : 'bg-ink-800 border-ink-700'}`}>
-            <p className="text-xs text-ink-500 uppercase tracking-widest mb-2">Respuesta correcta</p>
-            <CorrectAnswerDisplay question={question} />
-          </div>
+        <div className="comparar">
+          <section><h3>Tu respuesta</h3><UserAnswerDisplay question={question} answer={answer} /></section>
+          <section><h3>Respuesta</h3><CorrectAnswerDisplay question={question} />{question.type === 'PRACTICO' && question.numericAnswer && <p className="mt-2">Resultado: <b className="font-semibold">{question.numericAnswer}</b></p>}</section>
         </div>
       )}
-
-      {/* DESARROLLO/PRACTICO manual correction */}
       {(question.type === 'DESARROLLO' || question.type === 'PRACTICO') && isPending && !manualSet && (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm text-ink-400 text-center">¿Es correcta tu respuesta?</p>
-          <div className="flex gap-3 justify-center">
-            <Button
-              variant="secondary"
-              onClick={() => { onManualResult('CORRECT'); setManualSet(true); }}
-              className="flex-1 max-w-32 border-sage-600/40 text-sage-400 hover:bg-sage-600/10"
-            >
-              ✓ Sí
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => { onManualResult('WRONG'); setManualSet(true); }}
-              className="flex-1 max-w-32 border-rose-500/40 text-rose-400 hover:bg-rose-500/10"
-            >
-              ✗ No
-            </Button>
-          </div>
-        </div>
+        <div className="juicio"><span>¿Está bien?</span>
+          <button type="button" className="h-btn" onClick={() => { onManualResult('CORRECT'); setManualSet(true); }}>Sí</button>
+          <button type="button" className="h-btn" onClick={() => { onManualResult('WRONG'); setManualSet(true); }}>No</button></div>
       )}
-
-      {/* Explanation (supports MD) */}
-      {question.explanation && (
-        <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl p-4">
-          <p className="text-xs text-amber-600 uppercase tracking-widest mb-2">Explicación</p>
-          <MdContent
-            content={question.explanation}
-            className="text-sm text-ink-300 leading-relaxed prose prose-invert prose-sm max-w-none"
-          />
-        </div>
-      )}
-
-      {/* Numeric answer for PRACTICO */}
-      {question.type === 'PRACTICO' && question.numericAnswer && (
-        <div className="bg-blue-500/5 border border-blue-500/20 rounded-xl p-4">
-          <p className="text-xs text-blue-400 uppercase tracking-widest mb-2">Resultado numérico esperado</p>
-          <p className="text-lg font-mono text-blue-300">{question.numericAnswer}</p>
-        </div>
-      )}
-
-      {/* A4: Notas personales */}
+      {question.explanation && <section><h3>Explicación</h3><MdContent content={question.explanation} className="prose" /></section>}
       {onNoteChange && (
-        <div className="border border-ink-700 rounded-xl p-4 bg-ink-800/40">
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-xs text-ink-500 uppercase tracking-widest">Mis notas (privadas)</p>
-            {!editingNote && (
-              <button
-                onClick={() => setEditingNote(true)}
-                className="text-xs text-ink-600 hover:text-amber-400 transition-colors"
-              >
-                {question.notes ? '✎ Editar nota' : '+ Añadir nota'}
-              </button>
-            )}
-          </div>
+        <section><h3>Nota</h3>
           {editingNote ? (
             <div className="flex flex-col gap-2">
-              <textarea
-                value={noteText}
-                onChange={(e) => setNoteText(e.target.value)}
-                rows={3}
-                placeholder="Apunta algo que quieras recordar sobre esta pregunta..."
-                className="w-full bg-ink-900 border border-ink-600 text-ink-100 rounded-lg px-3 py-2 text-sm font-body placeholder:text-ink-600 focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none"
-                autoFocus
-              />
-              <div className="flex gap-2 justify-end">
-                <button
-                  onClick={() => { setEditingNote(false); setNoteText(question.notes ?? ''); }}
-                  className="text-xs text-ink-500 hover:text-ink-300 transition-colors px-2 py-1"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={() => { onNoteChange(noteText); setEditingNote(false); }}
-                  className="text-xs bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 border border-amber-500/30 rounded px-3 py-1 transition-colors"
-                >
-                  Guardar nota
-                </button>
-              </div>
+              <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} rows={3} aria-label="Nota" className="h-campo" autoFocus />
+              <div className="flex gap-2"><button type="button" className="h-btn h-btn-s" onClick={() => { onNoteChange(noteText); setEditingNote(false); }}>Guardar nota</button>
+                <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={() => { setEditingNote(false); setNoteText(question.notes ?? ''); }}>Cancelar</button></div>
             </div>
-          ) : question.notes ? (
-            <p className="text-sm text-ink-300 whitespace-pre-wrap">{question.notes}</p>
-          ) : (
-            <p className="text-xs text-ink-600 italic">Sin notas</p>
-          )}
-        </div>
+          ) : <button type="button" className="enlace whitespace-pre-wrap" onClick={() => setEditingNote(true)}>{question.notes || <span className="text-ink-500">Añadir nota</span>}</button>}
+        </section>
       )}
     </div>
   );
@@ -947,7 +698,7 @@ function UserAnswerDisplay({ question, answer }: { question: Question; answer: U
         {(question.options ?? [])
           .filter((o) => selected.includes(o.id))
           .map((o) => (
-            <div key={o.id} className="text-sm text-ink-200 prose prose-invert prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: renderMd(o.text) }} />
+            <div key={o.id} className="prose prose-invert prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: renderMd(o.text) }} />
           ))}
       </div>
     );
@@ -976,7 +727,7 @@ function CorrectAnswerDisplay({ question }: { question: Question }) {
         {(question.options ?? [])
           .filter((o) => correctIds.has(o.id))
           .map((o) => (
-            <div key={o.id} className="text-sm text-sage-400 prose prose-invert prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: renderMd(o.text) }} />
+            <div key={o.id} className="prose prose-invert prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: renderMd(o.text) }} />
           ))}
       </div>
     );
@@ -985,7 +736,7 @@ function CorrectAnswerDisplay({ question }: { question: Question }) {
     return (
       <div className="flex flex-col gap-1">
         {(question.blanks ?? []).map((b) => (
-          <p key={b.id} className="text-sm text-sage-400">
+          <p key={b.id} className="">
             <span className="text-ink-500">{b.id}: </span>{b.accepted.join(' / ')}
           </p>
         ))}
@@ -996,19 +747,10 @@ function CorrectAnswerDisplay({ question }: { question: Question }) {
   return (
     <div>
       <div
-        className="text-sm text-sage-400 prose prose-invert prose-sm max-w-none"
+        className="prose prose-invert prose-sm max-w-none"
         dangerouslySetInnerHTML={{ __html: renderMd(question.modelAnswer ?? 'Sin respuesta modelo') }}
       />
-      {(question.keywords ?? []).length > 0 && (
-        <div className="mt-3 flex gap-2 flex-wrap">
-          <span className="text-xs text-ink-500">Keywords:</span>
-          {question.keywords!.map((kw) => (
-            <span key={kw} className="text-xs bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded">
-              {kw}
-            </span>
-          ))}
-        </div>
-      )}
+      {(question.keywords ?? []).length > 0 && <p className="mt-2 text-xs text-ink-300">Palabras clave: {question.keywords!.join(', ')}</p>}
     </div>
   );
 }

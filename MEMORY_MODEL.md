@@ -104,7 +104,7 @@ The rest of the version bumps (v1 → v8) add new tables / indexes; no row rewri
 
 ### 2.6 Repair / migration utilities
 
-These run from the Dashboard on mount (best-effort):
+These run from the shell on mount (best-effort):
 - `migrateOrphanSubjects` (`data/packageManager.ts`) — backfills `installedPackages` for pre-marketplace subjects.
 - `assignMissingSubjectColors` — assigns a `pickColor(idx)` to subjects without `color`.
 - `repairOrphanRecords` — re-points `deliverables` / `sessions` / `gradingConfigs` / `topics` / `questions` that reference a deleted `subjectId` (slug match → contentHash match → fallback to the only subject if there's just one).
@@ -365,7 +365,7 @@ ID-remap maps (`remoteId → localId`) flow through every step so foreign keys s
 
 - WebLLM compiled engine (re-initialized per session, model itself is cached by the library).
 - Speech-synthesis state of the Web Speech API (`window.speechSynthesis`) — it's ephemeral and re-played from the cached block list.
-- The transient `dueToday` / `incompleteSessions` / `extraInfo` / `pendingCorrectionCount` maps computed on Dashboard.
+- The transient `dueToday` / `incompleteSessions` / `extraInfo` / `pendingCorrectionCount` maps computed in `ui/shell/appData.ts`.
 - Anything inside React component state.
 - `lastPushHash` in `gistSync.ts` (lives only in the module).
 
@@ -387,7 +387,7 @@ If they have an FSA folder configured: the actual PDF blobs are safe on disk reg
 - **Answering a question** → `scoreAnswer` (sync) → `sessionRepo.addAnswer` (Dexie) → `questionRepo.updateStats` (Dexie + SM-2 recompute). `Zustand.currentSession` updates only when `setCurrentSession` is explicitly called by the page.
 - **Finishing a session** → `sessionRepo.finish` sets `finishedAt`, updates `settings.studyStreak` and `lastStudyDate`.
 - **Editing settings** → `useStore.updateSettings(partial)` → `saveSettings(partial)` (Dexie merge) → store re-set with merged value.
-- **First load of `Dashboard`** → triggers `loadSubjects` + `loadSettings` + `migrateOrphanSubjects` + `assignMissingSubjectColors` + `repairOrphanRecords` + `syncGlobalBank()` (only if never run).
+- **First load of `Shell`** → triggers `loadSubjects` + `loadSettings` + `migrateOrphanSubjects` + `assignMissingSubjectColors` + `repairOrphanRecords` + `syncGlobalBank()` (only if never run).
 - **Auto-sync tick (5 min)** → `pullFromGist` (only if remote `updated_at > lastSyncAt`) → `pushToGist` (only if local data fingerprint changed).
 
 ---

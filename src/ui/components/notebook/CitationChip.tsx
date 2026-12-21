@@ -28,7 +28,7 @@ export function CitationChip({ citation, detailed = false }: CitationChipProps) 
       type="button"
       onClick={(e) => showCitation(citation, e.currentTarget.getBoundingClientRect())}
       title={label + page}
-      className="inline-flex items-center gap-1 max-w-full px-1.5 py-0.5 rounded-md text-[11px] font-medium font-body border bg-amber-500/10 text-amber-400 border-amber-500/30 hover:bg-amber-500/20 transition-colors"
+      className="inline-flex items-center gap-1 max-w-full px-1.5 py-0.5 rounded-md text-dato font-medium font-body border bg-ink-600 text-amber-400 border-amber-500/30 hover:bg-ink-600 transition-colors"
     >
       <span className="font-mono">{citation.n}</span>
       {detailed && (
@@ -135,7 +135,7 @@ export function CitationPopover({ citation, anchor, onClose }: CitationPopoverPr
         className="fixed z-50 bg-ink-800 border border-ink-600 rounded-xl shadow-2xl p-3 animate-fade-in"
       >
         <div className="flex items-start gap-2">
-          <span className="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 flex-shrink-0">
+          <span className="font-mono text-dato px-1.5 py-0.5 rounded-md bg-ink-600 text-amber-400 border border-amber-500/30 flex-shrink-0">
             {citation.n}
           </span>
           <div className="min-w-0 flex-1">
@@ -174,7 +174,7 @@ export function CitationPopover({ citation, anchor, onClose }: CitationPopoverPr
           </button>
         </div>
         {!local && citation.filename?.toLowerCase().endsWith('.pdf') && (
-          <p className="text-[11px] text-ink-300">
+          <p className="text-dato text-ink-300">
             {english ? 'PDF unavailable on this device' : 'PDF no guardado en este dispositivo'}
           </p>
         )}

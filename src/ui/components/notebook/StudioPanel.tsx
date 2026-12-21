@@ -1,3 +1,4 @@
+import { Icon } from '@/ui/components/Icon';
 /**
  * StudioPanel.tsx
  *
@@ -31,7 +32,6 @@ export function StudioPanel({ focusItem }: StudioPanelProps = {}) {
   const [selectedId, setSelectedId] = useState<string | null>(focusItem ?? null);
   const [topicId, setTopicId] = useState('');
   const [instructions, setInstructions] = useState('');
-  const [showInstructions, setShowInstructions] = useState(false);
   const [starting, setStarting] = useState<StudioKind | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -134,106 +134,48 @@ export function StudioPanel({ focusItem }: StudioPanelProps = {}) {
   }, [needsFull, selectedId, upsert, retry]);
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Generators */}
-      <section className="bg-ink-800 border border-ink-700 rounded-xl p-4 flex flex-col gap-3">
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="w-full sm:w-64">
-            <Select className="w-full" value={topicId} onChange={(e) => setTopicId(e.target.value)} aria-label="Tema">
-              <option value="">Toda la asignatura</option>
-              {topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-            </Select>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowInstructions((v) => !v)}
-            className="text-xs text-ink-400 hover:text-amber-400 transition-colors py-2"
-          >
-            {showInstructions ? 'Ocultar indicaciones' : 'Añadir indicaciones'}
-          </button>
+    <div className="con-lista">
+      <aside className="crear">
+        <h2>Crear</h2>
+        <Select className="w-full" value={topicId} onChange={(e) => setTopicId(e.target.value)} aria-label="Tema">
+          <option value="">Toda la asignatura</option>
+          {topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+        </Select>
+        <textarea className="h-campo w-full" value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={2} aria-label="Indicaciones" placeholder="Indicaciones, si quieres" />
+        <div className="formatos">
+          {STUDIO_KINDS.map(({ kind, label, hint }) => (
+            <button key={kind} type="button" className="h-fila" onClick={() => void start(kind)} disabled={!caps.llm || !!starting}
+              title={kind === 'podcast' && caps.llm && !caps.tts ? 'Sin voz, solo el guion' : hint}>
+              <Icon n={starting === kind ? 'sync' : 'plus'} /><span className="h-crece">{label}</span>
+              {kind === 'podcast' && caps.llm && !caps.tts && <small>solo guion</small>}
+            </button>
+          ))}
         </div>
-        {showInstructions && (
-          <textarea
-            value={instructions}
-            onChange={(e) => setInstructions(e.target.value)}
-            rows={2}
-            placeholder="Ej.: céntrate en las demostraciones; nivel de examen final"
-            className="bg-ink-900 border border-ink-600 text-ink-100 rounded-lg px-3 py-2 text-sm font-body placeholder:text-ink-500 resize-none focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-          />
-        )}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {STUDIO_KINDS.map(({ kind, label, hint }) => {
-            const disabled = !caps.llm || !!starting;
-            const podcastNoVoice = kind === 'podcast' && caps.llm && !caps.tts;
-            return (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => void start(kind)}
-                disabled={disabled}
-                title={!caps.llm ? 'Necesita un modelo de texto en Hypatia (Hoard Link)' : podcastNoVoice ? `${hint}. Sin voz disponible: solo se generará el guion.` : hint}
-                className="text-left rounded-lg border border-ink-600 bg-ink-900 hover:border-amber-500/60 hover:bg-ink-700 px-3 py-2.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <span className="flex items-center gap-1.5 text-sm font-medium text-ink-100">
-                  {starting === kind && (
-                    <svg className="animate-spin h-3 w-3 text-amber-500" viewBox="0 0 24 24" fill="none">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                  )}
-                  {label}
-                </span>
-                <span className="block text-[11px] text-ink-500 mt-0.5 leading-snug">
-                  {podcastNoVoice ? 'Sin voz: solo guion' : hint}
-                </span>
-              </button>
-            );
-          })}
+        {!caps.llm && <p className="text-xs text-ink-500">Hace falta un modelo de texto. También puedes pedírselo a tu asistente.</p>}
+        {error && <p className="text-xs text-rose-400" role="alert">{error}</p>}
+        {!!items?.length && <h2>Hecho</h2>}
+        <div data-testid="studio-items">
+          {items?.map((it) => (
+            <button key={it.id} type="button" className="h-fila" data-studio-item={it.id} data-thing={`studio/${it.id}`}
+              onClick={() => setSelectedId(it.id)} aria-current={it.id === selectedId ? 'true' : undefined}>
+              <span className="h-crece">{it.title || studioKindLabel(it.kind)}</span>
+              <small className={it.status === 'error' ? 'text-rose-400' : ''}>{it.status === 'error' ? 'Error' : it.status !== 'done' ? 'Haciendo…' : studioKindLabel(it.kind)}</small>
+            </button>
+          ))}
         </div>
-        {!caps.llm && (
-          <p className="text-xs text-ink-400">
-            Hypatia no tiene un modelo de texto disponible. Configúralo en Hoard Link para generar contenido; mientras tanto puedes pedírselo a tu asistente.
-          </p>
-        )}
-        {error && <p className="text-sm text-rose-400">{error}</p>}
-      </section>
-
+      </aside>
+      <div className="min-w-0">
       {/* Items */}
       <span className="sr-only" role="status">{announcement}</span>
       {missing && <p role="status" className="text-sm text-ink-300">{familyCopy().missing}</p>}
       {items === null && <p className="text-sm text-ink-500">Cargando…</p>}
       {items && items.length === 0 && (
-        <EmptyState title="Nada generado todavía" description="Elige un formato arriba. El resultado aparecerá aquí y se guarda en tu PC." />
+        <EmptyState title="Nada hecho todavía" description="Guías, resúmenes, tarjetas o un audio a partir de tus fuentes." />
       )}
       {items && items.length > 0 && (
-        <div data-testid="studio-items" className="flex flex-col md:flex-row gap-4 scroll-mt-3">
-          <ul className="md:w-64 flex-shrink-0 flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible pb-1 md:pb-0">
-            {items.map((it) => {
-              const active = it.id === selectedId;
-              const running = it.status === 'queued' || it.status === 'running';
-              return (
-                <li key={it.id} data-studio-item={it.id} className="flex-shrink-0 md:flex-shrink">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(it.id)}
-                    aria-current={active ? 'true' : undefined}
-                    className={`w-48 md:w-full text-left rounded-lg px-3 py-2 border transition-all ${
-                      active ? 'border-amber-500/60 bg-amber-500/10' : 'border-ink-700 bg-ink-800/50 hover:border-ink-500'
-                    }`}
-                  >
-                    <span className="block text-[10px] uppercase tracking-widest text-ink-500">{studioKindLabel(it.kind)}</span>
-                    <span className="block text-sm text-ink-100 truncate">{it.title || studioKindLabel(it.kind)}</span>
-                    <span className={`block text-[11px] ${it.status === 'error' ? 'text-rose-400' : running ? 'text-amber-400' : 'text-ink-500'}`}>
-                      {it.status === 'error' ? 'Error' : running ? 'Generando…' : it.createdAt ? new Date(it.createdAt).toLocaleDateString('es-ES') : ''}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
           <section ref={selected && selected.id === focusItem ? setArrivalTarget : undefined}
             tabIndex={selected && selected.id === focusItem ? -1 : undefined}
-            className="flex-1 min-w-0 bg-ink-800/50 border border-ink-700 rounded-xl p-4 sm:p-5">
+            className="p-4">
             {selected ? (
               <>
                 <StudioItemView item={selected} onDelete={() => void remove(selected)} />
@@ -251,8 +193,8 @@ export function StudioPanel({ focusItem }: StudioPanelProps = {}) {
               <p className="text-sm text-ink-500">Selecciona un elemento.</p>
             )}
           </section>
-        </div>
       )}
+      </div>
     </div>
   );
 }

@@ -127,6 +127,8 @@ def create_app(config: Config | None = None, services: Services | None = None) -
             listing = index_for(base, target)
             if listing is not None:
                 return JSONResponse(listing, headers={"Cache-Control": "no-cache"})
+            if target.name == "extra_info.json":  # optional: a subject without it has nothing to add
+                return JSONResponse(None, headers={"Cache-Control": "no-cache"})
             return JSONResponse({"error": "Not found."}, status_code=404)
         root = dist.resolve()
         candidate = (root / path).resolve() if path else None

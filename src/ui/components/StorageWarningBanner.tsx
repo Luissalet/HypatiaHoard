@@ -1,3 +1,4 @@
+import { Icon } from '@/ui/components/Icon';
 import { useEffect, useState } from 'react';
 import { checkStorageQuota } from '@/data/fsaStorage';
 
@@ -58,11 +59,10 @@ export function StorageWarningBanner() {
         isCritical
           ? 'bg-rose-900/95 border-b border-rose-700/60 text-rose-100'
           : 'bg-amber-900/95 border-b border-amber-700/60 text-amber-100'
-      } backdrop-blur-sm`}
+      } `}
       role="alert"
     >
       <div className="flex items-center gap-2 min-w-0">
-        <span className="flex-shrink-0 text-base">{isCritical ? '🔴' : '🟡'}</span>
         <p className="text-xs leading-snug">
           <strong>Almacenamiento al {percentUsed}%.</strong>{' '}
           {isCritical
@@ -87,7 +87,7 @@ export function StorageWarningBanner() {
           className="text-xs opacity-60 hover:opacity-100 transition-opacity px-1"
           aria-label="Cerrar"
         >
-          ✕
+          <Icon n="x" />
         </button>
       </div>
     </div>

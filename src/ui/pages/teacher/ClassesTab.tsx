@@ -31,11 +31,11 @@ export function ClassesTab() {
   return (
     <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
       <div className="flex flex-col gap-2">
-        <Button size="sm" onClick={() => setCreating(true)}>+ Nueva clase</Button>
+        <Button size="sm" onClick={() => setCreating(true)}>Nueva clase</Button>
         {classes.length === 0 && <p className="text-xs text-ink-500 px-1">Aún no hay clases.</p>}
         {classes.map((c) => (
           <button key={c.id} onClick={() => setSelected(c.id)}
-            className={`text-left rounded-xl border px-3 py-2.5 transition-all ${current?.id === c.id ? 'border-amber-500/60 bg-amber-500/10' : 'border-ink-700 bg-ink-800 hover:border-ink-500'}`}>
+            className={`text-left rounded-xl border px-3 py-2.5 transition-all ${current?.id === c.id ? 'border-amber-500/60 bg-ink-600' : 'border-ink-700 bg-ink-800 hover:border-ink-500'}`}>
             <p className="text-sm text-ink-100 font-medium">{c.name}</p>
             <p className="text-xs text-ink-500">{[c.course, c.year].filter(Boolean).join(' · ') || 'Sin curso'}</p>
           </button>
@@ -63,14 +63,14 @@ export function ClassesTab() {
 function SubjectPicker({ subjects, value, onChange }: { subjects: { id: string; name: string }[]; value: string[]; onChange: (v: string[]) => void }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs font-medium text-ink-400 uppercase tracking-widest">Asignaturas</span>
+      <span className="text-xs font-medium text-ink-400">Asignaturas</span>
       <div className="flex flex-wrap gap-2">
         {subjects.length === 0 && <span className="text-xs text-ink-500">No hay asignaturas en el banco.</span>}
         {subjects.map((s) => {
           const on = value.includes(s.id);
           return (
             <button key={s.id} type="button" onClick={() => onChange(on ? value.filter((x) => x !== s.id) : [...value, s.id])}
-              className={`px-2.5 py-1 rounded-lg text-xs border ${on ? 'border-amber-500 bg-amber-500/15 text-amber-300' : 'border-ink-600 text-ink-300 hover:border-ink-400'}`}>
+              className={`px-2.5 py-1 rounded-lg text-xs border ${on ? 'border-amber-500 bg-ink-600 text-amber-300' : 'border-ink-600 text-ink-300 hover:border-ink-400'}`}>
               {s.name}
             </button>
           );

@@ -1,3 +1,4 @@
+import { MenuButton } from '@/ui/components/Menu';
 /**
  * ChatPanel.tsx
  *
@@ -9,7 +10,7 @@
 
 import { CopyFamilyAddress, familyAddress, familyCopy, useFamilyArrival } from '@/ui/components/FamilyAddress';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Select } from '@/ui/components';
+import { Button, EmptyState, Select } from '@/ui/components';
 import {
   ask, tutorTurn, listChats, getChat, deleteChat,
   type Citation, type ChatSummary,
@@ -186,74 +187,48 @@ export function ChatPanel({ mode, focusChat, focusMessage }: ChatPanelProps) {
   };
 
   return (
-    <div className="flex flex-col gap-3 min-h-[60vh] min-w-0">
+    <div className="flex flex-col flex-1 min-w-0">
       <span className="sr-only" role="status">{announcement}</span>
-      <Button onClick={continueInFaustus}>Continuar en Faustus</Button>
-      <p className="text-xs text-ink-400">Las consultas con fuentes y el tutor conservan sus citas y progreso. Puedes continuar la conversación en Faustus.</p>
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-end gap-2 rounded-lg"
-        ref={chatId && chatId === focusChat && !focusMessage ? setArrivalTarget : undefined}
+      <div className="h-herr" ref={chatId && chatId === focusChat && !focusMessage ? setArrivalTarget : undefined}
         tabIndex={chatId && chatId === focusChat && !focusMessage ? -1 : undefined}>
-        <div className="w-full sm:w-64">
-          <Select className="w-full" value={topicId} onChange={(e) => setTopicId(e.target.value)} aria-label="Tema">
-            <option value="">{mode === 'tutor' ? 'Toda la asignatura' : 'Todas las fuentes'}</option>
-            {topics.map((t) => (
-              <option key={t.id} value={t.id}>{t.title}</option>
-            ))}
-          </Select>
-        </div>
+        <Select className="w-52" value={topicId} onChange={(e) => setTopicId(e.target.value)} aria-label="Tema">
+          <option value="">{mode === 'tutor' ? 'Toda la asignatura' : 'Todas las fuentes'}</option>
+          {topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+        </Select>
         {chats.length > 0 && (
-          <div className="w-full sm:w-64">
-            <Select className="w-full" value={chatId ?? ''} onChange={(e) => void openChat(e.target.value)} aria-label="Conversaciones">
-              <option value="">Nueva conversación</option>
-              {chats.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {(c.title || 'Conversación').slice(0, 60)}
-                </option>
-              ))}
-            </Select>
-          </div>
+          <Select className="w-52" value={chatId ?? ''} onChange={(e) => void openChat(e.target.value)} aria-label="Conversaciones">
+            <option value="">Nueva conversación</option>
+            {chats.map((c) => <option key={c.id} value={c.id}>{(c.title || 'Conversación').slice(0, 60)}</option>)}
+          </Select>
         )}
-        <div className="flex gap-2 ml-auto items-center">
-          {chatId && <CopyFamilyAddress uri={familyAddress('chat', chatId)} />}
-          {chatId && (
-            <Button size="sm" variant="ghost" onClick={removeChat} title="Borrar conversación">Borrar</Button>
-          )}
-          {messages.length > 0 && (
-            <Button size="sm" variant="secondary" onClick={newChat}>Nueva</Button>
-          )}
-        </div>
+        <span className="h-crece" />
+        {messages.length > 0 && <Button variant="secondary" onClick={newChat}>Nueva</Button>}
+        {chatId && <CopyFamilyAddress uri={familyAddress('chat', chatId)} />}
+        <MenuButton label="Más acciones" items={[
+          { label: 'Continuar en Faustus', onSelect: () => void continueInFaustus() },
+          ...(chatId ? [{ label: 'Borrar la conversación', danger: true, onSelect: () => void removeChat() }] : []),
+        ]} />
       </div>
-
-      {!caps.llm && (
-        <p className="text-xs text-ink-400 bg-ink-800 border border-ink-700 rounded-lg px-3 py-2">
-          Sin modelo de texto en Hypatia: se mostrarán los pasajes relevantes de las fuentes, sin respuesta redactada.
-        </p>
-      )}
+      {!caps.llm && <p className="h-aviso">Sin modelo de texto, las respuestas son los pasajes de tus fuentes.</p>}
 
       {/* Messages */}
-      <div className="flex-1 flex flex-col gap-3">
+      <div className="charla">
         {messages.length === 0 && !sending && (
-          <div className="flex flex-col items-center text-center py-12 gap-2">
-            <p className="font-display text-lg text-ink-300">{copy.empty}</p>
-            <p className="text-sm text-ink-500 max-w-md">{copy.emptyHint}</p>
-            {copy.starter && (
-              <Button size="sm" className="mt-2" onClick={() => void send(copy.starter)}>Empezar</Button>
-            )}
-          </div>
+          <EmptyState title={copy.empty} description={copy.emptyHint}
+            action={copy.starter ? <Button variant="secondary" onClick={() => void send(copy.starter)}>Empezar</Button> : undefined} />
         )}
 
         {messages.map((m, i) =>
           m.role === 'user' ? (
             <div key={i} data-message-id={m.id} tabIndex={-1}
               ref={String(m.id) === focusMessage ? setArrivalTarget : undefined}
-              className="self-end min-w-0 max-w-[85%] bg-amber-500/10 border border-amber-500/25 rounded-2xl rounded-br-md px-4 py-2.5">
+              className="dicho">
               <p className="text-sm text-ink-100 whitespace-pre-wrap break-words">{m.content}</p>
             </div>
           ) : (
             <div key={i} data-message-id={m.id} tabIndex={-1}
               ref={String(m.id) === focusMessage ? setArrivalTarget : undefined}
-              className="self-start min-w-0 w-full sm:max-w-[92%] bg-ink-800 border border-ink-700 rounded-2xl rounded-bl-md px-4 py-3">
+              className="respondido">
               {m.content ? (
                 <>
                   <CitedMarkdown content={m.content} citations={m.citations} />
@@ -282,13 +257,13 @@ export function ChatPanel({ mode, focusChat, focusMessage }: ChatPanelProps) {
               )}
               {m.weak && m.weak.length > 0 && (
                 <div className="mt-3 pt-2 border-t border-ink-700">
-                  <p className="text-[11px] uppercase tracking-wider text-ink-500 mb-1">Preguntas que sueles fallar</p>
+                  <p className="text-dato text-ink-500 mb-1">Preguntas que sueles fallar</p>
                   <ul className="list-disc pl-5 text-xs text-ink-300 flex flex-col gap-0.5">
                     {m.weak.slice(0, 5).map((w, j) => <li key={j}>{weakLabel(w)}</li>)}
                   </ul>
                 </div>
               )}
-              {m.model && <p className="text-[10px] text-ink-600 mt-2">{m.model}</p>}
+              {m.model && <p className="text-dato text-ink-600 mt-2">{m.model}</p>}
             </div>
           ),
         )}
@@ -307,15 +282,15 @@ export function ChatPanel({ mode, focusChat, focusMessage }: ChatPanelProps) {
       </div>
 
       {/* Composer */}
-      <div className="sticky bottom-0 pt-2 pb-3">
-        <div className="flex gap-2 items-end bg-ink-800 border border-ink-700 rounded-xl p-2 shadow-lg shadow-black/20">
+      <div className="redactar">
+        <div className="flex gap-2 items-end">
           <textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
             rows={2}
             placeholder={copy.placeholder}
-            className="flex-1 bg-ink-900 border border-ink-700 text-ink-100 rounded-lg px-3 py-2 text-sm font-body placeholder:text-ink-500 resize-none focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-all"
+            className="h-campo flex-1"
           />
           <Button onClick={() => void send()} loading={sending} disabled={!input.trim()}>
             Enviar

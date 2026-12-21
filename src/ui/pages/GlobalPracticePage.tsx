@@ -1,3 +1,4 @@
+import { PageHead } from '@/ui/components/PageHead';
 /**
  * GlobalPracticePage.tsx
  *
@@ -242,7 +243,7 @@ export function GlobalPracticePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-ink-950 flex items-center justify-center">
+      <div className="flex items-center justify-center">
         <p className="text-ink-400 text-sm animate-pulse">Cargando…</p>
       </div>
     );
@@ -252,11 +253,10 @@ export function GlobalPracticePage() {
     return (
       <div className="min-h-screen bg-ink-950">
         <Header onBack={() => navigate('/')} />
-        <div className="max-w-3xl mx-auto p-6">
+        <div className="max-w-3xl p-3">
           <EmptyState
-            icon={<span className="text-3xl">📚</span>}
             title="Necesitas al menos 2 asignaturas"
-            description="Crea más asignaturas desde el Dashboard para usar la práctica mixta."
+            description="La práctica mixta junta preguntas de varias asignaturas."
           />
         </div>
       </div>
@@ -264,11 +264,11 @@ export function GlobalPracticePage() {
   }
 
   return (
-    <div className="min-h-screen bg-ink-950 flex flex-col">
+    <div className="flex flex-col">
       <Header onBack={() => navigate('/')} />
 
       <main className="flex-1 overflow-y-auto">
-        <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
+        <div className="max-w-3xl px-3 py-3 space-y-6">
 
           {/* ── Subject selection ──────────────────────────────────────────── */}
           <Card>
@@ -295,7 +295,7 @@ export function GlobalPracticePage() {
                       <label
                         className={`flex-1 flex items-center gap-3 px-3 py-2.5 rounded-lg border text-sm cursor-pointer transition-all ${
                           active
-                            ? 'bg-amber-500/10 border-amber-500/30 text-ink-100'
+                            ? 'bg-ink-600 border-amber-500/30 text-ink-100'
                             : 'bg-ink-800 border-ink-700 text-ink-500'
                         }`}
                       >
@@ -344,7 +344,7 @@ export function GlobalPracticePage() {
                               key={t.id}
                               className={`flex items-center gap-2 px-2.5 py-1.5 rounded border text-xs cursor-pointer transition-all ${
                                 topicActive
-                                  ? 'bg-amber-500/10 border-amber-500/20 text-ink-200'
+                                  ? 'bg-ink-600 border-amber-500/20 text-ink-200'
                                   : 'bg-ink-900 border-ink-700 text-ink-400 hover:border-ink-600'
                               }`}
                             >
@@ -359,7 +359,7 @@ export function GlobalPracticePage() {
                             </label>
                           );
                         })}
-                        <p className="text-[10px] text-ink-600 mt-1 ml-1">
+                        <p className="text-dato text-ink-600 mt-1 ml-1">
                           {selectedTopicIds.size === 0
                             ? 'Sin filtro de tema (todas las preguntas de la asignatura)'
                             : `${[...selectedTopicIds].filter((id) => topics.some((t) => t.id === id)).length} tema(s) seleccionado(s)`}
@@ -384,7 +384,7 @@ export function GlobalPracticePage() {
                     key={type}
                     className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm cursor-pointer transition-all ${
                       active
-                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                        ? 'bg-ink-600 border-amber-500/30 text-amber-300'
                         : 'bg-ink-800 border-ink-700 text-ink-500'
                     }`}
                   >
@@ -424,7 +424,7 @@ export function GlobalPracticePage() {
 
               {/* Additional filters */}
               <div className="border-t border-ink-700 pt-3">
-                <p className="text-xs font-medium text-ink-400 uppercase tracking-widest mb-2">Filtros adicionales</p>
+                <p className="text-xs font-medium text-ink-400 mb-2">Filtros adicionales</p>
 
                 <label className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-ink-700 text-sm cursor-pointer hover:border-ink-600 transition-all mb-2">
                   <input
@@ -455,11 +455,11 @@ export function GlobalPracticePage() {
                         }}
                         className={`px-2 py-1 rounded text-xs font-medium transition-all ${
                           isSelected
-                            ? 'bg-amber-500/20 border border-amber-500/40 text-amber-300'
+                            ? 'bg-ink-600 border border-amber-500/40 text-amber-300'
                             : 'bg-ink-800 border border-ink-700 text-ink-500'
                         }`}
                       >
-                        {'★'.repeat(difficulty)}
+                        {`${difficulty}/5`}
                       </button>
                     );
                   })}
@@ -489,24 +489,6 @@ export function GlobalPracticePage() {
 
 function Header({ onBack }: { onBack: () => void }) {
   return (
-    <header className="sticky top-0 z-20 bg-ink-950/95 backdrop-blur border-b border-ink-800 px-4 py-3">
-      <div className="max-w-3xl mx-auto flex items-center gap-3">
-        <button
-          onClick={onBack}
-          className="text-ink-400 hover:text-ink-200 transition-colors"
-          title="Volver"
-        >
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M13 4L7 10L13 16" />
-          </svg>
-        </button>
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-lg">🔀</span>
-          <h1 className="font-display text-ink-100 text-lg truncate">
-            Práctica mixta
-          </h1>
-        </div>
-      </div>
-    </header>
+    <PageHead title="Práctica mixta" onBack={onBack} />
   );
 }

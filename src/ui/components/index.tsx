@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import React, { useEffect, useId, useState } from 'react';
 import { familyLanguage, useFamilyArrival } from './FamilyAddress';
 
@@ -18,24 +19,12 @@ export function Button({
   disabled,
   ...props
 }: ButtonProps) {
-  const base = 'inline-flex items-center justify-center font-body font-medium rounded-lg transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-offset-ink-900 disabled:opacity-50 disabled:cursor-not-allowed';
-
-  const variants = {
-    primary: 'bg-amber-500 hover:bg-amber-400 text-ink-900 focus:ring-amber-500 shadow-sm',
-    secondary: 'bg-ink-700 hover:bg-ink-600 text-ink-100 border border-ink-600 focus:ring-ink-500',
-    ghost: 'bg-transparent hover:bg-ink-800 text-ink-300 hover:text-ink-100 focus:ring-ink-600',
-    danger: 'bg-rose-600 hover:bg-rose-500 text-white focus:ring-rose-500',
-  };
-
-  const sizes = {
-    sm: 'text-xs px-3 py-1.5 gap-1.5',
-    md: 'text-sm px-4 py-2 gap-2',
-    lg: 'text-base px-5 py-2.5 gap-2',
-  };
+  const base = `h-btn${size === 'sm' ? ' h-btn-s' : ''}`;
+  const variants = { primary: 'h-btn-1', secondary: '', ghost: 'h-btn-0', danger: 'h-btn-x' };
 
   return (
     <button
-      className={`${base} ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`${base} ${variants[variant]} ${className}`}
       disabled={disabled || loading}
       {...props}
     >
@@ -63,13 +52,14 @@ export function Input({ label, error, hint, className = '', id, ...props }: Inpu
   return (
     <div className="flex flex-col gap-1">
       {label && (
-        <label htmlFor={inputId} className="text-xs font-medium text-ink-400 uppercase tracking-widest">
+        <label htmlFor={inputId} className="text-xs text-ink-500">
           {label}
         </label>
       )}
       <input
         id={inputId}
-        className={`bg-ink-800 border ${error ? 'border-rose-500' : 'border-ink-600'} text-ink-100 rounded-lg px-3 py-2 text-sm font-body placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-all ${className}`}
+        aria-invalid={error ? true : undefined}
+        className={`h-campo ${className}`}
         {...props}
       />
       {hint && !error && <p className="text-xs text-ink-500">{hint}</p>}
@@ -91,13 +81,14 @@ export function Textarea({ label, error, hint, className = '', id, ...props }: T
   return (
     <div className="flex flex-col gap-1">
       {label && (
-        <label htmlFor={inputId} className="text-xs font-medium text-ink-400 uppercase tracking-widest">
+        <label htmlFor={inputId} className="text-xs text-ink-500">
           {label}
         </label>
       )}
       <textarea
         id={inputId}
-        className={`bg-ink-800 border ${error ? 'border-rose-500' : 'border-ink-600'} text-ink-100 rounded-lg px-3 py-2 text-sm font-body placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-all resize-none ${className}`}
+        aria-invalid={error ? true : undefined}
+        className={`h-campo ${className}`}
         {...props}
       />
       {hint && !error && <p className="text-xs text-ink-500">{hint}</p>}
@@ -118,13 +109,14 @@ export function Select({ label, error, className = '', id, children, ...props }:
   return (
     <div className="flex flex-col gap-1">
       {label && (
-        <label htmlFor={inputId} className="text-xs font-medium text-ink-400 uppercase tracking-widest">
+        <label htmlFor={inputId} className="text-xs text-ink-500">
           {label}
         </label>
       )}
       <select
         id={inputId}
-        className={`bg-ink-800 border ${error ? 'border-rose-500' : 'border-ink-600'} text-ink-100 rounded-lg px-3 py-2 text-sm font-body focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-all ${className}`}
+        aria-invalid={error ? true : undefined}
+        className={`h-sel ${className}`}
         {...props}
       >
         {children}
@@ -142,15 +134,9 @@ interface BadgeProps {
 }
 
 export function Badge({ children, color = 'ink' }: BadgeProps) {
-  const colors = {
-    amber: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-    sage: 'bg-sage-600/20 text-sage-400 border-sage-600/30',
-    rose: 'bg-rose-500/20 text-rose-400 border-rose-500/30',
-    ink: 'bg-ink-700 text-ink-300 border-ink-600',
-    blue: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
-  };
+  const colors = { amber: 'h-ins-on', sage: 'h-ins-ok', rose: 'h-ins-x', ink: '', blue: '' };
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border font-body ${colors[color]}`}>
+    <span className={`h-ins ${colors[color]}`}>
       {children}
     </span>
   );
@@ -170,7 +156,7 @@ export function Card({ children, className = '', onClick, hover = false, ...rest
   return (
     <div
       {...rest}
-      className={`bg-ink-800 border border-ink-700 rounded-xl p-5 ${hover ? 'cursor-pointer hover:border-ink-500 hover:bg-ink-750 transition-all duration-150' : ''} ${className}`}
+      className={`bloque ${hover ? 'bloque-pasa' : ''} ${className}`}
       onClick={onClick}
     >
       {children}
@@ -210,7 +196,7 @@ export function Modal({ open, onClose, title, arrivalTitle, children, size = 'md
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-ink-950/80 backdrop-blur-sm" onClick={onClose} />
+      <div className="h-velo" onClick={onClose} />
       <div ref={arrivalTitle ? setDialog : undefined} role="dialog" aria-modal="true" tabIndex={-1}
         aria-labelledby={title ? titleId : undefined}
         onKeyDown={(event) => {
@@ -234,23 +220,21 @@ export function Modal({ open, onClose, title, arrivalTitle, children, size = 'md
             }
           }
         }}
-        className={`relative bg-ink-800 border border-ink-600 rounded-2xl shadow-2xl w-full ${sizes[size]} max-h-[90vh] flex flex-col animate-slide-up`}>
+        className={`h-suelto relative z-10 w-full ${sizes[size]} max-h-[90vh] flex flex-col animate-slide-up`}>
         {title && (
-          <div className="flex items-center justify-between px-6 py-4 border-b border-ink-700">
-            <h2 id={titleId} className="font-display text-lg text-ink-100 break-words min-w-0">{title}</h2>
+          <div className="flex items-center justify-between px-4 h-11 flex-none">
+            <h2 id={titleId} className="text-lg font-semibold truncate min-w-0">{title}</h2>
             <button
               aria-label={familyLanguage() === 'en' ? 'Close' : 'Cerrar'}
               onClick={onClose}
-              className="text-ink-400 hover:text-ink-200 transition-colors p-1 rounded-lg hover:bg-ink-700"
+              className="h-btn h-btn-0 h-btn-i"
             >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
+              <Icon n="x" />
             </button>
           </div>
         )}
         {arrivalTitle && <span className="sr-only" role="status">{announcement}</span>}
-        <div className="overflow-y-auto flex-1 px-6 py-4">{children}</div>
+        <div className="overflow-y-auto flex-1 px-4 pb-4 pt-1">{children}</div>
       </div>
     </div>
   );
@@ -267,18 +251,9 @@ interface ProgressProps {
 
 export function Progress({ value, max, color = 'amber', className = '' }: ProgressProps) {
   const pct = max === 0 ? 0 : Math.round((value / max) * 100);
-  const colors = {
-    amber: 'bg-amber-500',
-    sage: 'bg-sage-500',
-    rose: 'bg-rose-500',
-  };
   return (
-    <div className={`h-1.5 bg-ink-700 rounded-full overflow-hidden ${className}`}>
-      <div
-        className={`h-full ${colors[color]} rounded-full transition-all duration-500`}
-        style={{ width: `${pct}%` }}
-      />
-    </div>
+    <div role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} data-tone={color}
+      className={`h-prog h-neutro ${className}`} style={{ '--v': pct / 100 } as React.CSSProperties} />
   );
 }
 
@@ -291,14 +266,11 @@ interface EmptyStateProps {
   action?: React.ReactNode;
 }
 
-export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
+export function EmptyState({ title, description, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center py-16 text-center gap-4">
-      {icon && <div className="text-ink-600 text-4xl">{icon}</div>}
-      <div>
-        <p className="font-display text-ink-300 text-lg">{title}</p>
-        {description && <p className="text-ink-500 text-sm mt-1">{description}</p>}
-      </div>
+    <div className="h-vacio">
+      <b>{title}</b>
+      {description && <span className="text-ink-300">{description}</span>}
       {action}
     </div>
   );
@@ -306,19 +278,14 @@ export function EmptyState({ icon, title, description, action }: EmptyStateProps
 
 // ─── Question type badge ───────────────────────────────────────────────────────
 
+export const TYPE_LABEL = { TEST: 'Test', DESARROLLO: 'Desarrollo', COMPLETAR: 'Completar', PRACTICO: 'Práctico' };
+
 interface TypeBadgeProps {
   type: 'TEST' | 'DESARROLLO' | 'COMPLETAR' | 'PRACTICO';
 }
 
 export function TypeBadge({ type }: TypeBadgeProps) {
-  const config = {
-    TEST: { color: 'amber' as const, label: 'Test' },
-    DESARROLLO: { color: 'blue' as const, label: 'Desarrollo' },
-    COMPLETAR: { color: 'sage' as const, label: 'Completar' },
-    PRACTICO: { color: 'rose' as const, label: 'Práctico' },
-  };
-  const { color, label } = config[type];
-  return <Badge color={color}>{label}</Badge>;
+  return <Badge>{TYPE_LABEL[type]}</Badge>;
 }
 
 // ─── Difficulty stars ──────────────────────────────────────────────────────────
@@ -330,12 +297,8 @@ interface DifficultyProps {
 export function Difficulty({ level }: DifficultyProps) {
   if (!level) return null;
   return (
-    <span className="flex gap-0.5">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <span key={i} className={`text-xs ${i < level ? 'text-amber-400' : 'text-ink-700'}`}>
-          ★
-        </span>
-      ))}
+    <span className="nivel" title={`Dificultad ${level} de 5`} aria-label={`Dificultad ${level} de 5`}>
+      {[1, 2, 3, 4, 5].map((i) => <i key={i} data-on={i <= level || undefined} />)}
     </span>
   );
 }
@@ -356,23 +319,12 @@ interface TabsProps {
 
 export function Tabs({ tabs, active, onChange }: TabsProps) {
   return (
-    <div className="overflow-x-auto scrollbar-hide -mx-1">
-      <div className="flex gap-1 bg-ink-850 border border-ink-700 p-1 rounded-xl w-max min-w-full">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => onChange(tab.id)}
-            className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium font-body transition-all duration-150 whitespace-nowrap ${
-              active === tab.id
-                ? 'bg-amber-500 text-ink-900 shadow-sm'
-                : 'text-ink-400 hover:text-ink-200 hover:bg-ink-700'
-            }`}
-          >
-            {tab.icon}
-            {tab.label}
-          </button>
-        ))}
-      </div>
+    <div className="h-tabs pestanas" role="tablist">
+      {tabs.map((tab) => (
+        <button key={tab.id} type="button" role="tab" aria-selected={active === tab.id} onClick={() => onChange(tab.id)}>
+          {tab.icon}{tab.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -390,11 +342,9 @@ export function Countdown({ examDate }: CountdownProps) {
   today.setHours(0, 0, 0, 0);
   const diff = Math.ceil((exam.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
-  if (diff < 0) return <span className="text-xs text-ink-500">Examen pasado</span>;
-  if (diff === 0) return <span className="text-xs text-rose-400 font-medium animate-pulse-soft">¡Hoy!</span>;
-  if (diff <= 7) return <span className="text-xs text-rose-400 font-medium">Faltan {diff} días</span>;
-  if (diff <= 30) return <span className="text-xs text-amber-400">Faltan {diff} días</span>;
-  return <span className="text-xs text-ink-400">Faltan {diff} días</span>;
+  if (diff < 0) return <span className="text-ink-500">Pasado</span>;
+  if (diff === 0) return <span className="text-rose-400">Hoy</span>;
+  return <span className={diff <= 7 ? 'text-rose-400' : 'text-ink-300'}>{diff === 1 ? 'mañana' : `${diff} días`}</span>;
 }
 
 // ─── Stats summary ─────────────────────────────────────────────────────────────
@@ -408,11 +358,8 @@ interface StatsProps {
 export function StatsSummary({ seen, correct, wrong }: StatsProps) {
   const pct = seen === 0 ? 0 : Math.round((correct / seen) * 100);
   return (
-    <div className="flex items-center gap-3 text-xs">
-      <span className="text-ink-500">{seen} vistas</span>
-      <span className="text-sage-400">{correct} ✓</span>
-      <span className="text-rose-400">{wrong} ✗</span>
-      {seen > 0 && <span className="font-medium text-amber-400">{pct}%</span>}
-    </div>
+    <span className="text-xs text-ink-500">
+      {seen === 0 ? 'Sin ver' : `${seen} ${seen === 1 ? 'vez' : 'veces'}, ${correct} bien, ${wrong} mal (${pct} %)`}
+    </span>
   );
 }

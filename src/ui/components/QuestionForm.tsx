@@ -1,3 +1,4 @@
+import { Icon } from '@/ui/components/Icon';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import type { Question, Topic, QuestionType, QuestionOption, ClozeBlank, QuestionOrigin } from '@/domain/models';
@@ -36,7 +37,7 @@ function SourceRefChip({ sourceRef }: { sourceRef: string }) {
   const className = 'inline-flex items-center gap-1 rounded-full border border-ink-700 bg-ink-800 px-2.5 py-0.5 text-xs text-ink-300';
   return (
     <div className="flex items-center gap-2" data-testid="source-ref">
-      <span className="text-xs font-medium text-ink-400 uppercase tracking-widest">Origen</span>
+      <span className="text-xs font-medium text-ink-400">Origen</span>
       {isWeb
         ? <a href={sourceRef} target="_blank" rel="noreferrer" className={className}>{sourceRef}</a>
         : <span className={className} title={sourceRef}>{sourceRefLabel(sourceRef)}</span>}
@@ -178,10 +179,10 @@ function ExpandableTextarea({
     >
       {/* Header */}
       <div className="flex items-center justify-between">
-        <label className="text-xs font-medium text-ink-400 uppercase tracking-widest">
+        <label className="text-xs font-medium text-ink-400">
           {label}
           {uploading && (
-            <span className="ml-2 text-amber-400 animate-pulse">↑ subiendo imagen…</span>
+            <span className="ml-2 text-amber-400 animate-pulse">subiendo imagen…</span>
           )}
         </label>
         <div className="flex items-center gap-2">
@@ -192,7 +193,7 @@ function ExpandableTextarea({
               className="text-xs text-ink-500 hover:text-ink-300 transition-colors px-1.5 py-0.5 rounded hover:bg-ink-700"
               title={showPreview ? 'Editar' : 'Vista previa MD'}
             >
-              {showPreview ? '✎ Editar' : '👁 Preview'}
+              {showPreview ? 'Editar' : 'Preview'}
             </button>
           )}
           <button
@@ -233,8 +234,8 @@ function ExpandableTextarea({
 
         {/* Drag overlay */}
         {dragging && (
-          <div className="absolute inset-0 rounded-lg bg-amber-500/10 border-2 border-dashed border-amber-400 flex items-center justify-center pointer-events-none z-10">
-            <span className="text-amber-300 text-sm font-medium">📎 Suelta la imagen para insertarla</span>
+          <div className="absolute inset-0 rounded-lg bg-ink-600 border-2 border-dashed border-amber-400 flex items-center justify-center pointer-events-none z-10">
+            <span className="text-amber-300 text-sm font-medium">Suelta la imagen para insertarla</span>
           </div>
         )}
       </div>
@@ -273,7 +274,7 @@ function MultiTopicSelector({ topics, selectedIds, onChange }: MultiTopicSelecto
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-medium text-ink-400 uppercase tracking-widest">
+        <label className="text-xs font-medium text-ink-400">
           Temas ({selectedIds.length} seleccionado{selectedIds.length !== 1 ? 's' : ''})
         </label>
         <button
@@ -293,7 +294,7 @@ function MultiTopicSelector({ topics, selectedIds, onChange }: MultiTopicSelecto
               return (
                 <span
                   key={id}
-                  className="inline-flex items-center gap-1 bg-amber-500/15 text-amber-300 border border-amber-500/25 rounded-md px-2 py-0.5 text-xs"
+                  className="inline-flex items-center gap-1 bg-ink-600 text-amber-300 border border-amber-500/25 rounded-md px-2 py-0.5 text-xs"
                 >
                   {t.title}
                   {selectedIds.length > 1 && (
@@ -302,7 +303,7 @@ function MultiTopicSelector({ topics, selectedIds, onChange }: MultiTopicSelecto
                       onClick={() => toggleTopic(id)}
                       className="text-amber-500/60 hover:text-amber-300 ml-0.5"
                     >
-                      ✕
+                      <Icon n="x" />
                     </button>
                   )}
                 </span>
@@ -314,19 +315,19 @@ function MultiTopicSelector({ topics, selectedIds, onChange }: MultiTopicSelecto
             onChange={(e) => { if (e.target.value) toggleTopic(e.target.value); }}
             className="bg-ink-800 border border-ink-600 text-ink-100 rounded-lg px-3 py-2 text-sm font-body focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-all"
           >
-            <option value="">+ Añadir tema…</option>
+            <option value="">Añadir tema…</option>
             {topics.filter((t) => !selectedIds.includes(t.id)).map((t) => (
               <option key={t.id} value={t.id}>{t.title}</option>
             ))}
           </select>
         </div>
       ) : (
-        <div className="flex flex-col gap-1 max-h-52 overflow-y-auto rounded-lg border border-ink-700 p-2 bg-ink-800/50">
+        <div className="border-t border-ink-700 flex flex-col gap-1 max-h-52 overflow-y-auto py-3">
           {topics.map((t) => (
             <label
               key={t.id}
               className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer text-sm transition-colors ${
-                selectedIds.includes(t.id) ? 'bg-amber-500/10 text-amber-300' : 'text-ink-300 hover:bg-ink-700'
+                selectedIds.includes(t.id) ? 'bg-ink-600 text-amber-300' : 'text-ink-300 hover:bg-ink-700'
               }`}
             >
               <input
@@ -496,11 +497,11 @@ export function QuestionForm({ topics, initial, onSave, onCancel, subjectId }: Q
         onChange={(e) => setDifficulty(e.target.value)}
       >
         <option value="">Sin especificar</option>
-        <option value="1">★ Muy fácil</option>
-        <option value="2">★★ Fácil</option>
-        <option value="3">★★★ Media</option>
-        <option value="4">★★★★ Difícil</option>
-        <option value="5">★★★★★ Muy difícil</option>
+        <option value="1">1, muy fácil</option>
+        <option value="2">2, fácil</option>
+        <option value="3">3, media</option>
+        <option value="4">4, difícil</option>
+        <option value="5">5, muy difícil</option>
       </Select>
 
       {/* Prompt — drag & drop + paste images enabled */}
@@ -517,7 +518,7 @@ export function QuestionForm({ topics, initial, onSave, onCancel, subjectId }: Q
       {/* TEST options */}
       {type === 'TEST' && (
         <div className="flex flex-col gap-3">
-          <p className="text-xs font-medium text-ink-400 uppercase tracking-widest">Opciones (marca las correctas)</p>
+          <p className="text-xs font-medium text-ink-400">Opciones (marca las correctas)</p>
           {options.map((opt, i) => (
             <div key={opt.id} className="flex items-center gap-2">
               <button
@@ -543,7 +544,7 @@ export function QuestionForm({ topics, initial, onSave, onCancel, subjectId }: Q
                   onClick={() => removeOption(opt.id)}
                   className="text-ink-600 hover:text-rose-400 transition-colors text-sm"
                 >
-                  ✕
+                  <Icon n="x" />
                 </button>
               )}
             </div>
@@ -553,7 +554,7 @@ export function QuestionForm({ topics, initial, onSave, onCancel, subjectId }: Q
             onClick={addOption}
             className="self-start text-xs text-ink-500 hover:text-ink-300 transition-colors"
           >
-            + Añadir opción
+            Añadir opción
           </button>
         </div>
       )}
@@ -608,7 +609,7 @@ export function QuestionForm({ topics, initial, onSave, onCancel, subjectId }: Q
           </div>
           {blanks.length > 0 && (
             <div className="flex flex-col gap-2">
-              <p className="text-xs font-medium text-ink-400 uppercase tracking-widest">
+              <p className="text-xs font-medium text-ink-400">
                 Respuestas aceptadas por hueco
               </p>
               {blanks.map((b) => (
@@ -656,7 +657,7 @@ export function QuestionForm({ topics, initial, onSave, onCancel, subjectId }: Q
 
       {/* A4: Notas personales — LOCAL, nunca exportadas */}
       <div className="flex flex-col gap-1">
-        <label className="text-xs font-medium text-ink-400 uppercase tracking-widest">
+        <label className="text-xs font-medium text-ink-400">
           Mis notas (privadas) <span className="text-ink-600 normal-case font-normal">· solo visibles por ti</span>
         </label>
         <textarea

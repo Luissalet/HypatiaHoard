@@ -1,3 +1,5 @@
+import { Icon } from '@/ui/components/Icon';
+import { MenuButton } from '@/ui/components/Menu';
 /**
  * SourcesPanel.tsx
  *
@@ -213,45 +215,24 @@ export function SourcesPanel({ onSources, focusSource, focusChunk, initialPassag
   const indexed = sources?.filter((s) => s.status === 'indexed').length ?? 0;
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Actions */}
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          ref={fileRef}
-          type="file"
-          accept={ACCEPT}
-          multiple
-          className="hidden"
-          onChange={(e) => void onFiles(e.target.files)}
-        />
-        <Button size="sm" onClick={() => fileRef.current?.click()} loading={busy === 'upload'} disabled={!!busy}>
-          Subir archivos
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => void syncStoredPdfs()} loading={busy === 'pdfs'} disabled={!!busy}
-          title="Sube los PDFs de esta asignatura guardados en el navegador que el cuaderno aún no tiene">
-          Sincronizar PDFs guardados
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => void onRescan()} loading={busy === 'rescan'} disabled={!!busy}
-          title="Vuelve a buscar PDFs y apuntes en resources/ de la asignatura">
-          Reescanear
-        </Button>
-        {sources && (
-          <span className="text-xs text-ink-500 ml-auto">
-            {indexed}/{sources.length} indexadas
-          </span>
-        )}
+    <div className="flex flex-col">
+      <div className="h-herr">
+        <input ref={fileRef} type="file" accept={ACCEPT} multiple className="hidden" onChange={(e) => void onFiles(e.target.files)} />
+        <span className="h-crece text-ink-400">{sources && `${sources.length} ${sources.length === 1 ? 'fuente' : 'fuentes'}${indexed < sources.length ? `, ${indexed} indexadas` : ''}`}</span>
+        <Button onClick={() => fileRef.current?.click()} loading={busy === 'upload'} disabled={!!busy} title="PDF, Markdown, TXT o DOCX, hasta 50 MB"><Icon n="plus" />Subir archivos</Button>
+        <MenuButton label="Más acciones" items={[
+          { label: 'Traer los PDF del navegador', disabled: !!busy, onSelect: () => void syncStoredPdfs() },
+          { label: 'Buscar archivos nuevos en la carpeta', disabled: !!busy, onSelect: () => void onRescan() },
+        ]} />
       </div>
-
-      <p className="text-xs text-ink-500 -mt-2">PDF, Markdown, TXT o DOCX (máx. 50 MB). Se guardan solo en tu PC.</p>
-
       {pdfProgress && pdfProgress.total > 0 && (
-        <p className="text-xs text-amber-400">
+        <p className="h-aviso">
           Subiendo PDFs guardados: {pdfProgress.done}/{pdfProgress.total}
-          {pdfProgress.current ? ` · ${pdfProgress.current}` : ''}
+          {pdfProgress.current ? `, ${pdfProgress.current}` : ''}
         </p>
       )}
-      {info && <p className="text-xs text-sage-400">{info}</p>}
-      {error && <p className="text-sm text-rose-400">{error}</p>}
+      {info && <p className="h-aviso">{info}</p>}
+      {error && <p className="h-aviso" role="alert">{error}</p>}
 
       {/* List */}
       <span className="sr-only" role="status">{announcement}</span>
@@ -265,35 +246,29 @@ export function SourcesPanel({ onSources, focusSource, focusChunk, initialPassag
       )}
 
       {sources && sources.length > 0 && (
-        <ul className="min-w-0 flex flex-col divide-y divide-ink-800 border border-ink-700 rounded-xl bg-ink-800/50">
+        <ul className="fuentes">
           {sources.map((s) => (
             <li key={s.id} id={`source-${s.id}`} tabIndex={-1}
               ref={focusSource === s.id && selected === s.id && passage?.sourceId !== s.id ? setTarget : undefined} data-selected={selected === s.id ? 'true' : undefined}
-              className={`px-4 py-3 ${selected === s.id ? 'bg-ink-800/80' : ''}`}>
-              <div className="flex items-start gap-3">
-                <div className="w-9 h-9 flex-shrink-0 rounded-lg bg-ink-900 border border-ink-700 flex items-center justify-center text-[10px] font-mono uppercase text-ink-400">
-                  {(s.kind || s.filename.split('.').pop() || '').slice(0, 4)}
-                </div>
+              data-thing={`document/${s.id}`}>
+              <div className="flex items-start gap-2">
+                <Icon n="file" className="mt-0.5 text-ink-500" />
                 <div className="min-w-0 flex-1">
                   {/* The title opens and closes «Relacionado en la familia» for this source */}
                   <button
                     type="button"
-                    className="block max-w-full text-left text-sm text-ink-100 truncate rounded hover:text-amber-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
-                    title={`${s.filename} · ver lo relacionado en la familia`}
+                    className="enlace block"
+                    title={`${s.filename} · lo relacionado`}
                     aria-expanded={selected === s.id}
                     aria-controls={selected === s.id ? `source-detail-${s.id}` : undefined}
                     onClick={() => setSelected((current) => (current === s.id ? null : s.id))}
                   >
                     {s.title || s.filename}
                   </button>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-ink-500">
-                    <StatusBadge s={s} />
-                    <span>{ORIGIN_LABEL[s.origin] ?? s.origin}</span>
-                    {s.pages ? <span>· {s.pages} pág.</span> : null}
-                    {s.chunks ? <span>· {s.chunks} fragmentos</span> : null}
-                    {s.bytes ? <span>· {formatBytes(s.bytes)}</span> : null}
-                    {findLocalPdf(s.filename) && <span className="text-sage-400">· PDF en este dispositivo</span>}
-                  </div>
+                  <p className="text-xs text-ink-500">
+                    {s.status !== 'indexed' && <><StatusBadge s={s} />{' '}</>}
+                    {[ORIGIN_LABEL[s.origin] ?? s.origin, s.pages && `${s.pages} pág.`, s.chunks && `${s.chunks} fragmentos`, s.bytes && formatBytes(s.bytes), findLocalPdf(s.filename) && 'PDF en este dispositivo'].filter(Boolean).join(', ')}
+                  </p>
                   {s.status === 'error' && s.error && <p className="text-xs text-rose-400 mt-1 break-words">{s.error}</p>}
                   {s.status === 'error' && (
                     <button type="button" onClick={() => void onRetry(s)}
@@ -302,22 +277,13 @@ export function SourcesPanel({ onSources, focusSource, focusChunk, initialPassag
                     </button>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void onDelete(s)}
-                  className="text-ink-500 hover:text-rose-400 transition-colors p-1 rounded-lg hover:bg-ink-700 flex-shrink-0"
-                  title="Quitar del cuaderno"
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
+                <Button size="sm" variant="ghost" onClick={() => void onDelete(s)} aria-label={`Quitar ${s.title || s.filename}`} title="Quitar del cuaderno"><Icon n="x" /></Button>
               </div>
               {selected === s.id && passage?.sourceId === s.id && (
                 <figure id={`passage-${s.id}`} tabIndex={-1}
-                  ref={focusSource === s.id ? setTarget : undefined} className="mt-3 sm:ml-12 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2">
-                  <figcaption className="flex flex-wrap items-center gap-x-2 text-[11px] text-amber-300 mb-1">
-                    <span>Pasaje{passage.data.page ? ` · pág. ${passage.data.page}` : ''}{passage.data.heading ? ` · ${passage.data.heading}` : ''}</span>
+                  ref={focusSource === s.id ? setTarget : undefined} className="pasaje">
+                  <figcaption className="flex flex-wrap items-center gap-x-2 text-xs text-ink-500 mb-1">
+                    <span>Pasaje{passage.data.page ? `, pág. ${passage.data.page}` : ''}{passage.data.heading ? `, ${passage.data.heading}` : ''}</span>
                     {passage.data.page && findLocalPdf(s.filename) ? (
                       <button type="button" className="underline hover:text-amber-200"
                         onClick={() => openPdf(findLocalPdf(s.filename) as string, passage.data.page ?? 1)}>
@@ -325,7 +291,7 @@ export function SourcesPanel({ onSources, focusSource, focusChunk, initialPassag
                       </button>
                     ) : null}
                   </figcaption>
-                  <blockquote className="text-sm text-ink-100 whitespace-pre-wrap break-words max-h-64 overflow-y-auto" tabIndex={0}>
+                  <blockquote className="lectura whitespace-pre-wrap break-words max-h-64 overflow-y-auto" tabIndex={0}>
                     <mark className="bg-transparent text-inherit">{passage.data.text}</mark>
                   </blockquote>
                 </figure>

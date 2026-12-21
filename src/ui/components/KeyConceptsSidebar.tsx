@@ -21,21 +21,21 @@ const CATEGORY_CONFIG: Record<
   formula: {
     label: 'Fórmula',
     plural: 'Fórmulas',
-    icon: '📐',
+    icon: 'ƒ',
     borderColor: 'border-l-blue-500',
     badgeColor: 'blue',
   },
   definition: {
     label: 'Definición',
     plural: 'Definiciones',
-    icon: '📖',
+    icon: '§',
     borderColor: 'border-l-amber-500',
     badgeColor: 'amber',
   },
   remark: {
     label: 'Observación',
     plural: 'Observaciones',
-    icon: '💡',
+    icon: '*',
     borderColor: 'border-l-sage-500',
     badgeColor: 'sage',
   },
@@ -157,7 +157,7 @@ export function KeyConceptsSidebar({ concepts, topics, open, onClose }: KeyConce
         {/* Resize handle */}
         <div
           onMouseDown={handleMouseDown}
-          className="absolute left-0 top-0 h-full w-1.5 cursor-col-resize z-10 group hover:bg-amber-500/30 active:bg-amber-500/40 transition-colors"
+          className="absolute left-0 top-0 h-full w-1.5 cursor-col-resize z-10 group hover:bg-ink-600 active:bg-amber-500/40 transition-colors"
           title="Arrastra para redimensionar"
         >
           <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-12 rounded-full bg-ink-600 group-hover:bg-amber-500 transition-colors" />
@@ -239,7 +239,7 @@ export function KeyConceptsSidebar({ concepts, topics, open, onClose }: KeyConce
               const cfg = CATEGORY_CONFIG[cat];
               return (
                 <div key={cat}>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-400 mb-2 flex items-center gap-1.5">
+                  <h3 className="text-xs font-semibold text-ink-400 mb-2 flex items-center gap-1.5">
                     {cfg.icon} {cfg.plural} ({items.length})
                   </h3>
                   <div className="space-y-2">

@@ -1,3 +1,5 @@
+import { PageHead } from '@/ui/components/PageHead';
+import { Icon } from '@/ui/components/Icon';
 /**
  * PdfToolsPage.tsx
  *
@@ -40,13 +42,13 @@ interface ToolDef {
 }
 
 const TOOLS: ToolDef[] = [
-  { id: 'merge', label: 'Unir', icon: '📎', desc: 'Combina múltiples PDFs en uno' },
-  { id: 'split', label: 'Dividir', icon: '✂️', desc: 'Divide un PDF por páginas o rangos' },
-  { id: 'extract', label: 'Extraer', icon: '📄', desc: 'Extrae páginas específicas' },
-  { id: 'rotate', label: 'Rotar', icon: '🔄', desc: 'Rota páginas del PDF' },
-  { id: 'images', label: 'Imágenes→PDF', icon: '🖼️', desc: 'Convierte imágenes a PDF' },
-  { id: 'watermark', label: 'Marca de agua', icon: '💧', desc: 'Añade texto de marca de agua' },
-  { id: 'metadata', label: 'Metadatos', icon: '🏷️', desc: 'Edita título, autor y más' },
+  { id: 'merge', label: 'Unir', icon: 'clip', desc: 'Combina múltiples PDFs en uno' },
+  { id: 'split', label: 'Dividir', icon: 'copy', desc: 'Divide un PDF por páginas o rangos' },
+  { id: 'extract', label: 'Extraer', icon: 'file', desc: 'Extrae páginas específicas' },
+  { id: 'rotate', label: 'Rotar', icon: 'sync', desc: 'Rota páginas del PDF' },
+  { id: 'images', label: 'Imágenes→PDF', icon: 'image', desc: 'Convierte imágenes a PDF' },
+  { id: 'watermark', label: 'Marca de agua', icon: 'note', desc: 'Añade texto de marca de agua' },
+  { id: 'metadata', label: 'Metadatos', icon: 'pencil', desc: 'Edita título, autor y más' },
 ];
 
 // ─── File Drop Zone ─────────────────────────────────────────────────────────
@@ -88,7 +90,7 @@ function FileDropZone({
         onClick={() => inputRef.current?.click()}
         className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all ${
           dragOver
-            ? 'border-amber-500 bg-amber-500/5 text-amber-300'
+            ? 'border-amber-500 bg-ink-600 text-amber-300'
             : 'border-ink-700 text-ink-500 hover:border-ink-500 hover:text-ink-400'
         }`}
       >
@@ -122,14 +124,14 @@ function FileDropZone({
               }}
               className="flex items-center gap-2 bg-ink-800 rounded-lg px-3 py-2 text-sm"
             >
-              {onReorder && <span className="text-ink-600 cursor-grab text-xs">⠿</span>}
+              {onReorder && <span className="text-ink-600 cursor-grab text-xs"><Icon n="grip" /></span>}
               <span className="flex-1 text-ink-200 truncate">{f.name}</span>
               <span className="text-xs text-ink-500">{formatSize(f.size)}</span>
               <button
                 onClick={(e) => { e.stopPropagation(); onRemove(idx); }}
                 className="text-ink-600 hover:text-rose-400 transition-colors"
               >
-                ✕
+                <Icon n="x" />
               </button>
             </div>
           ))}
@@ -511,7 +513,7 @@ function WatermarkTool() {
           <Input label="Texto" value={text} onChange={(e) => setText(e.target.value)} />
           <div className="flex gap-3">
             <div className="flex-1 space-y-1">
-              <label className="text-xs font-medium text-ink-400 uppercase tracking-widest">
+              <label className="text-xs font-medium text-ink-400">
                 Opacidad: {opacity}%
               </label>
               <input
@@ -619,21 +621,10 @@ export function PdfToolsPage() {
   const active = TOOLS.find((t) => t.id === activeTool)!;
 
   return (
-    <div className="min-h-screen bg-ink-950 text-ink-100">
-      {/* Header */}
-      <div className="sticky top-0 z-30 bg-ink-900/95 backdrop-blur-sm border-b border-ink-800">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-4">
-          <button
-            onClick={() => navigate('/')}
-            className="text-ink-400 hover:text-ink-200 transition-colors text-sm"
-          >
-            ← Dashboard
-          </button>
-          <h1 className="font-display text-lg text-ink-100">Herramientas PDF</h1>
-        </div>
-      </div>
+    <div className="text-ink-100">
+      <PageHead title="Herramientas PDF" />
 
-      <div className="max-w-6xl mx-auto px-4 py-6 flex gap-6">
+      <div className="max-w-6xl px-3 py-3 flex gap-6">
         {/* Sidebar - tool selector */}
         <aside className="w-56 flex-shrink-0">
           <nav className="sticky top-20 space-y-1">
@@ -643,11 +634,11 @@ export function PdfToolsPage() {
                 onClick={() => setActiveTool(tool.id)}
                 className={`w-full text-left px-3 py-2.5 rounded-lg text-sm font-body transition-all flex items-center gap-2 ${
                   activeTool === tool.id
-                    ? 'bg-amber-500/10 text-amber-300 border border-amber-500/20'
+                    ? 'bg-ink-600 text-amber-300 border border-amber-500/20'
                     : 'text-ink-400 hover:text-ink-200 hover:bg-ink-800'
                 }`}
               >
-                <span className="text-base">{tool.icon}</span>
+                <Icon n={tool.icon} />
                 {tool.label}
               </button>
             ))}
@@ -659,7 +650,7 @@ export function PdfToolsPage() {
           <Card className="p-6">
             <div className="mb-6">
               <h2 className="font-display text-xl text-ink-100 flex items-center gap-2">
-                <span>{active.icon}</span>
+                <Icon n={active.icon} />
                 {active.label}
               </h2>
               <p className="text-sm text-ink-400 mt-1">{active.desc}</p>

@@ -1,3 +1,5 @@
+import { PageHead } from '@/ui/components/PageHead';
+import { Icon } from '@/ui/components/Icon';
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { db } from '@/data/db';
@@ -64,41 +66,21 @@ export function ReadModePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-ink-950 flex items-center justify-center">
+      <div className="flex items-center justify-center">
         <p className="text-ink-500 animate-pulse">Cargando...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-ink-950 text-ink-100 flex flex-col">
+    <div className="text-ink-100 flex flex-col">
       {/* Header */}
-      <header className="border-b border-ink-800 bg-ink-900/50 sticky top-0 z-10">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-3">
-          <div className="flex items-center justify-between">
-            <button
-              onClick={() => navigate(`/subject/${subjectId}`)}
-              className="text-ink-500 hover:text-ink-300 text-sm transition-colors"
-            >
-              ← Volver
-            </button>
-            <span className="text-sm text-ink-400">
-              {questions.length} pregunta{questions.length !== 1 ? 's' : ''}
-            </span>
-          </div>
-          <h1 className="font-display text-lg text-ink-100 mt-1">
-            📖 Lectura — {topic?.title}
-          </h1>
-          <div className="flex gap-3 mt-1 text-[10px] text-ink-600">
-            <span>↑↓ navegar</span>
-            <span>⏎ expandir/colapsar</span>
-            <span>Esc cerrar</span>
-          </div>
-        </div>
-      </header>
+      <PageHead title={topic?.title ?? 'Lectura'} onBack={() => navigate(`/subject/${subjectId}`)}>
+        <span className="text-xs text-ink-500">{questions.length} {questions.length === 1 ? 'pregunta' : 'preguntas'}</span>
+      </PageHead>
 
       {/* Questions list */}
-      <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-4 sm:py-6">
+      <main className="flex-1 max-w-3xl w-full px-3 py-3">
         {questions.length === 0 ? (
           <div className="text-center text-ink-500 py-12">
             No hay preguntas en este tema.
@@ -130,7 +112,7 @@ export function ReadModePage() {
                     {(q.tags ?? []).slice(0, 2).map((tag) => (
                       <span key={tag} className="text-xs bg-ink-800 text-ink-400 px-2 py-0.5 rounded">{tag}</span>
                     ))}
-                    <span className="ml-auto text-xs text-ink-600">{isExpanded ? '▼' : '▶'}</span>
+                    <span className="ml-auto text-xs text-ink-600"><Icon n={isExpanded ? 'down' : 'next'} /></span>
                   </div>
 
                   {/* Prompt — always visible */}
@@ -156,7 +138,7 @@ export function ReadModePage() {
                                     : 'bg-ink-800/50 border-ink-700 text-ink-400'
                                 }`}
                               >
-                                {isCorrect && <span className="mr-2">✓</span>}
+                                {isCorrect && <Icon n="check" className="mr-2 inline" />}
                                 {opt.text}
                               </div>
                             );
@@ -179,7 +161,7 @@ export function ReadModePage() {
                       {/* For DESARROLLO/PRACTICO: model answer */}
                       {(q.type === 'DESARROLLO' || q.type === 'PRACTICO') && q.modelAnswer && (
                         <div className="bg-sage-600/5 border border-sage-600/20 rounded-lg p-3">
-                          <p className="text-xs text-ink-500 uppercase tracking-widest mb-1">Respuesta modelo</p>
+                          <p className="text-xs text-ink-500 mb-1">Respuesta modelo</p>
                           <div
                             className="text-sm text-sage-400 prose prose-invert prose-sm max-w-none"
                             dangerouslySetInnerHTML={{ __html: renderMd(q.modelAnswer) }}
@@ -189,8 +171,8 @@ export function ReadModePage() {
 
                       {/* Explanation */}
                       {q.explanation && (
-                        <div className="bg-amber-500/5 border border-amber-500/20 rounded-lg p-3">
-                          <p className="text-xs text-amber-600 uppercase tracking-widest mb-1">Explicación</p>
+                        <div className="bg-ink-600 border border-amber-500/20 rounded-lg p-3">
+                          <p className="text-xs text-amber-600 mb-1">Explicación</p>
                           <MdContent
                             content={q.explanation}
                             className="text-sm text-ink-300 leading-relaxed prose prose-invert prose-sm max-w-none"
@@ -200,7 +182,7 @@ export function ReadModePage() {
 
                       {/* Notes */}
                       {q.notes && (
-                        <p className="text-xs text-ink-500 italic">📝 {q.notes}</p>
+                        <p className="text-xs text-ink-500 italic">{q.notes}</p>
                       )}
                     </div>
                   )}

@@ -37,7 +37,7 @@ const pct = (v: number) => `${Math.round(v * 100)} %`;
 function LevelBadge({ level }: { level: LessonLevel }) {
   const s = LEVEL_STYLE[level] ?? LEVEL_STYLE['sin ver'];
   return (
-    <span className={`inline-flex items-center gap-1.5 text-[11px] ${s.text}`}>
+    <span className={`inline-flex items-center gap-1.5 text-dato ${s.text}`}>
       <span className={`w-2 h-2 rounded-full ${s.dot}`} aria-hidden="true" />{level}
     </span>
   );
@@ -83,7 +83,7 @@ export function LessonsPanel({ sources }: { sources: NotebookSource[] }) {
       <NewLesson sources={sources} subjectRef={ref} hasModel={caps.llm} onCreated={(l) => { refresh(); setOpenId(l.id); }} />
       {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
       <section aria-labelledby="lessons-list-h" className="flex flex-col gap-2">
-        <h2 id="lessons-list-h" className="text-xs font-medium text-ink-400 uppercase tracking-widest">Mis lecciones</h2>
+        <h2 id="lessons-list-h" className="text-xs font-medium text-ink-400">Mis lecciones</h2>
         {rows === null && <p className="text-sm text-ink-500">Cargando…</p>}
         {rows?.length === 0 && (
           <EmptyState title="Aún no hay lecciones" description="Pega un texto o elige un PDF arriba y Hypatia te armará una lección con preguntas." />
@@ -98,7 +98,7 @@ export function LessonsPanel({ sources }: { sources: NotebookSource[] }) {
                   <span className="text-xs text-ink-400 flex-shrink-0">{pct(r.mastery)}</span>
                 </span>
                 <MasteryBar value={r.mastery} label={`Dominio de ${r.title}`} />
-                <span className="text-[11px] text-ink-500">{r.sections} secciones · {r.concepts} conceptos · {r.source}</span>
+                <span className="text-dato text-ink-500">{r.sections} secciones · {r.concepts} conceptos · {r.source}</span>
               </button>
             </li>
           ))}
@@ -193,23 +193,23 @@ function NewLesson({ sources, subjectRef, hasModel, onCreated }: { sources: Note
       )}
       {!sourceId && <>
         <div className="flex flex-col gap-1">
-          <label htmlFor={ids.file} className="text-xs font-medium text-ink-400 uppercase tracking-widest">Fichero (PDF, TXT o MD)</label>
+          <label htmlFor={ids.file} className="text-xs font-medium text-ink-400">Fichero (PDF, TXT o MD)</label>
           <input id={ids.file} type="file" accept=".pdf,.txt,.md,.markdown,text/plain,application/pdf"
             onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }}
             className="text-sm text-ink-300 file:mr-3 file:rounded-lg file:border-0 file:bg-ink-700 file:px-3 file:py-2 file:text-ink-100 file:cursor-pointer" />
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor={ids.text} className="text-xs font-medium text-ink-400 uppercase tracking-widest">O pega el texto</label>
+          <label htmlFor={ids.text} className="text-xs font-medium text-ink-400">O pega el texto</label>
           <textarea id={ids.text} value={text} rows={7} onChange={(e) => { setText(e.target.value); setPreview(null); }}
             aria-describedby={`${ids.text}-hint`} placeholder="Pega aquí los apuntes, un capítulo, un artículo…"
             className="bg-ink-900 border border-ink-600 text-ink-100 rounded-lg px-3 py-2 text-sm font-body placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent" />
-          <p id={`${ids.text}-hint`} className={`text-[11px] ${tooLong ? 'text-amber-400' : 'text-ink-500'}`}>
+          <p id={`${ids.text}-hint`} className={`text-dato ${tooLong ? 'text-amber-400' : 'text-ink-500'}`}>
             {text.length.toLocaleString('es-ES')} caracteres{tooLong ? ` · solo se usarán los primeros ${MAX_CHARS.toLocaleString('es-ES')}` : ' · mínimo 40'}
           </p>
         </div>
       </>}
       <div className="flex flex-col gap-1 sm:w-80">
-        <label htmlFor={ids.title} className="text-xs font-medium text-ink-400 uppercase tracking-widest">Título (opcional)</label>
+        <label htmlFor={ids.title} className="text-xs font-medium text-ink-400">Título (opcional)</label>
         <input id={ids.title} value={title} disabled={!!busy} onChange={(e) => { setTitle(e.target.value); setPreview(null); }} maxLength={200}
           className="bg-ink-900 border border-ink-600 text-ink-100 rounded-lg px-3 py-2 text-sm font-body focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent" />
       </div>
@@ -236,7 +236,7 @@ function Preview({ result, onDiscard, onSave, saving }: { result: CreateLessonRe
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-display text-ink-100 break-words">{lesson.title}</h3>
-          <p className="text-[11px] text-ink-500">
+          <p className="text-dato text-ink-500">
             {lesson.sections.length} secciones · {lesson.concepts.length} conceptos · {lesson.model ? 'con modelo' : 'con reglas (sin modelo)'} · aún no guardada
           </p>
         </div>
@@ -361,7 +361,7 @@ function LessonView({ lessonId, onBack }: { lessonId: string; onBack: () => void
 
           {view && view.section.n === section && view.flow.filter((s) => s.step === 'question').length > 0 && (
             <section aria-labelledby="questions-h" className="flex flex-col gap-3">
-              <h3 id="questions-h" className="text-xs font-medium text-ink-400 uppercase tracking-widest">Comprueba lo que has leído</h3>
+              <h3 id="questions-h" className="text-xs font-medium text-ink-400">Comprueba lo que has leído</h3>
               {view.flow.filter(s => s.step === 'question' && s.question).map((s, i) => {
                 const exercise = <QuestionCard key={s.question!.id} lessonId={lessonId} section={section} step={s} onReviewed={loadMastery} />;
                 return i > 0 && s.passage ? (
@@ -376,7 +376,7 @@ function LessonView({ lessonId, onBack }: { lessonId: string; onBack: () => void
 
           <div className="flex justify-between gap-2">
             <Button variant="secondary" disabled={section <= 1} onClick={() => setSection(section - 1)} className="min-h-[44px] flex-1 sm:flex-none">← Anterior</Button>
-            <Button variant="secondary" disabled={section >= total} onClick={() => setSection(section + 1)} className="min-h-[44px] flex-1 sm:flex-none">Siguiente →</Button>
+            <Button variant="secondary" disabled={section >= total} onClick={() => setSection(section + 1)} className="min-h-[44px] flex-1 sm:flex-none">Siguiente</Button>
           </div>
 
           {mastery && <MasteryPanel mastery={mastery} onGo={setSection} />}
@@ -452,8 +452,8 @@ function QuestionCard({ lessonId, section, step, onReviewed }: {
   const correctIds = new Set(answers?.correctOptionIds ?? []);
 
   return (
-    <div className="bg-ink-800 border border-ink-700 rounded-xl p-4 flex flex-col gap-3">
-      {step.concept && !isCloze && <p className="text-[11px] text-amber-300">Concepto: {step.concept}</p>}
+    <div className="border-t border-ink-700 py-3 flex flex-col gap-3">
+      {step.concept && !isCloze && <p className="text-dato text-amber-300">Concepto: {step.concept}</p>}
       {isTest ? (
         <fieldset className="flex flex-col gap-2" disabled={!!graded}>
           <legend className="text-sm text-ink-100 mb-1 break-words">{q.prompt}</legend>
@@ -532,7 +532,7 @@ function MasteryPanel({ mastery, onGo }: { mastery: LessonMastery; onGo: (sectio
                 <span className="text-xs text-ink-400 flex-shrink-0">{pct(r.mastery)}</span>
               </span>
               <MasteryBar value={r.mastery} level={r.level} label={`Dominio de ${r.concept}`} />
-              <span className="flex flex-wrap items-center gap-x-3 text-[11px] text-ink-500">
+              <span className="flex flex-wrap items-center gap-x-3 text-dato text-ink-500">
                 <LevelBadge level={r.level} />
                 <span>sección {r.section}</span>
                 <span>{r.attempts} {r.attempts === 1 ? 'respuesta' : 'respuestas'}</span>

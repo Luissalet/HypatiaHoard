@@ -1,3 +1,4 @@
+import { Icon } from '@/ui/components/Icon';
 /** Editor de rúbrica (criterios con peso y niveles descriptor + puntos), con «Proponer rúbrica». */
 
 import { useEffect, useState } from 'react';
@@ -88,7 +89,7 @@ export function RubricEditor({ open, onClose, exam, question, points, caps }: Pr
     <Modal open={open} onClose={onClose} title={question ? 'Rúbrica de la pregunta' : 'Rúbrica del examen'} size="xl">
       <div className="flex flex-col gap-3">
         {question && (
-          <div className="rounded-lg border border-ink-700 bg-ink-900/40 p-3 text-sm">
+          <div className="border-t border-ink-700 py-3 text-sm">
             <MdContent content={question.prompt} className="prose prose-invert prose-sm max-w-none" />
             {question.modelAnswer && <p className="text-xs text-ink-400 mt-2"><span className="text-ink-300">Respuesta modelo:</span> {question.modelAnswer}</p>}
             <p className="text-xs text-ink-500 mt-1">{String(points).replace('.', ',')} puntos</p>
@@ -102,7 +103,7 @@ export function RubricEditor({ open, onClose, exam, question, points, caps }: Pr
               Proponer rúbrica
             </Button>
           )}
-          <Button size="sm" variant="ghost" onClick={() => setCriteria([...criteria, { id: `c${uuidv4().slice(0, 6)}`, name: 'Nuevo criterio', weight: 10, levels: [{ id: uuidv4().slice(0, 8), descriptor: 'No lo cumple', points: 0 }, { id: uuidv4().slice(0, 8), descriptor: 'Lo cumple', points: 1 }] }])}>+ Criterio</Button>
+          <Button size="sm" variant="ghost" onClick={() => setCriteria([...criteria, { id: `c${uuidv4().slice(0, 6)}`, name: 'Nuevo criterio', weight: 10, levels: [{ id: uuidv4().slice(0, 8), descriptor: 'No lo cumple', points: 0 }, { id: uuidv4().slice(0, 8), descriptor: 'Lo cumple', points: 1 }] }])}>Criterio</Button>
         </div>
         {note && <p className="text-xs text-amber-300">{note}</p>}
         {criteria.map((c, i) => (
@@ -110,7 +111,7 @@ export function RubricEditor({ open, onClose, exam, question, points, caps }: Pr
             <div className="flex gap-2 items-end">
               <div className="flex-1"><Input label="Criterio" value={c.name} onChange={(e) => update(i, { name: e.target.value })} /></div>
               <div className="w-24"><Input label="Peso" type="number" min={0} value={c.weight} onChange={(e) => update(i, { weight: Math.max(0, Number(e.target.value) || 0) })} /></div>
-              <Button size="sm" variant="ghost" onClick={() => setCriteria(criteria.filter((_, j) => j !== i))} title="Quitar criterio">✕</Button>
+              <Button size="sm" variant="ghost" onClick={() => setCriteria(criteria.filter((_, j) => j !== i))} title="Quitar criterio"><Icon n="x" /></Button>
             </div>
             {c.levels.map((l, k) => (
               <div key={l.id} className="flex gap-2 items-center pl-2">
@@ -120,10 +121,10 @@ export function RubricEditor({ open, onClose, exam, question, points, caps }: Pr
                 <input aria-label="Descriptor del nivel" value={l.descriptor}
                   onChange={(e) => update(i, { levels: c.levels.map((x, m) => (m === k ? { ...x, descriptor: e.target.value } : x)) })}
                   className="flex-1 min-w-0 bg-ink-800 border border-ink-600 rounded px-2 py-1 text-sm text-ink-100" />
-                <button className="text-xs text-ink-500 hover:text-rose-400" onClick={() => update(i, { levels: c.levels.filter((_, m) => m !== k) })}>✕</button>
+                <button className="text-xs text-ink-500 hover:text-rose-400" onClick={() => update(i, { levels: c.levels.filter((_, m) => m !== k) })}><Icon n="x" /></button>
               </div>
             ))}
-            <button className="self-start text-xs text-ink-400 hover:text-ink-100 pl-2" onClick={() => update(i, { levels: [...c.levels, { id: uuidv4().slice(0, 8), descriptor: 'Nivel', points: (c.levels[c.levels.length - 1]?.points ?? 0) + 1 }] })}>+ Nivel</button>
+            <button className="self-start text-xs text-ink-400 hover:text-ink-100 pl-2" onClick={() => update(i, { levels: [...c.levels, { id: uuidv4().slice(0, 8), descriptor: 'Nivel', points: (c.levels[c.levels.length - 1]?.points ?? 0) + 1 }] })}>Nivel</button>
           </div>
         ))}
         {problems.length > 0 && <ul className="text-xs text-rose-400 list-disc pl-4">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}

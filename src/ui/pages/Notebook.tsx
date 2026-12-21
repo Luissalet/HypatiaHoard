@@ -1,3 +1,4 @@
+import { PageHead } from '@/ui/components/PageHead';
 /**
  * Notebook.tsx — "Cuaderno" (hoard mode only)
  *
@@ -113,14 +114,14 @@ export function NotebookPage() {
   // ── Guards ────────────────────────────────────────────────────────────────
   if (detection === 'pending') {
     return (
-      <div className="min-h-screen bg-ink-950 flex items-center justify-center">
+      <div className="flex items-center justify-center">
         <p className="text-sm text-ink-500">Conectando con Hypatia…</p>
       </div>
     );
   }
   if (!active) {
     return (
-      <div className="min-h-screen bg-ink-950 text-ink-100 flex items-center justify-center px-4">
+      <div className="text-ink-100 flex items-center justify-center px-4">
         <EmptyState
           title="Cuaderno no disponible"
           description="El cuaderno necesita el servidor de Hypatia's Hoard en tu PC (python -m hypatia)."
@@ -131,7 +132,7 @@ export function NotebookPage() {
   }
   if (subject === null) {
     return (
-      <div className="min-h-screen bg-ink-950 text-ink-100 flex items-center justify-center px-4">
+      <div className="text-ink-100 flex items-center justify-center px-4">
         <EmptyState
           title="Asignatura no encontrada"
           action={<Button variant="secondary" onClick={() => navigate('/')}>Ir al inicio</Button>}
@@ -142,7 +143,7 @@ export function NotebookPage() {
 
   const indexed = sources.filter((s) => s.status === 'indexed').length;
   const tabs = [
-    { id: 'sources', label: sources.length ? `Fuentes · ${indexed}` : 'Fuentes' },
+    { id: 'sources', label: sources.length ? `Fuentes (${indexed})` : 'Fuentes' },
     { id: 'chat', label: 'Chat' },
     { id: 'studio', label: 'Estudio' },
     { id: 'lessons', label: 'Lecciones' },
@@ -151,37 +152,13 @@ export function NotebookPage() {
 
   return (
     <NotebookContext.Provider value={ctx}>
-      <div className="min-h-screen bg-ink-950 text-ink-100 flex flex-col">
-        <header className="border-b border-ink-800 bg-ink-900/50 backdrop-blur-sm sticky top-0 z-10">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 sm:py-4">
-            <div className="flex items-center justify-between gap-2 sm:gap-4">
-              <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-                <button
-                  onClick={() => navigate(`/subject/${subjectId}`)}
-                  className="text-ink-400 hover:text-ink-200 transition-colors text-sm flex-shrink-0"
-                  title="Volver a la asignatura"
-                >
-                  ←
-                </button>
-                <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: subject?.color ?? '#f59e0b' }} />
-                <div className="min-w-0">
-                  <h1 className="font-display text-lg sm:text-xl text-ink-100 truncate">{subject?.name ?? '…'}</h1>
-                  <p className="text-[11px] text-ink-500 -mt-0.5">Cuaderno · Hypatia</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5 flex-shrink-0 text-[11px] text-ink-500" title="Capacidades del servidor local">
-                <CapDot on={caps.llm} label="Texto" />
-                <CapDot on={caps.embeddings} label="Búsqueda semántica" short="Vectores" />
-                <CapDot on={caps.tts} label="Voz" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <Tabs tabs={tabs} active={tab} onChange={(id) => setTab(id as TabId)} />
-            </div>
-          </div>
-        </header>
+      <div className="text-ink-100 flex flex-col min-h-full">
+        <PageHead title={`Cuaderno de ${subject?.name ?? ''}`} onBack={() => navigate(`/subject/${subjectId}`)}>
+          <span className="solo-ancho text-xs text-ink-500">{[caps.llm ? '' : 'sin modelo de texto', caps.embeddings ? '' : 'búsqueda por palabras', caps.tts ? '' : 'sin voz'].filter(Boolean).join(', ')}</span>
+        </PageHead>
+        <Tabs tabs={tabs} active={tab} onChange={(id) => setTab(id as TabId)} />
 
-        <main className="flex-1 min-w-0 flex flex-col max-w-5xl mx-auto w-full px-4 sm:px-6 pt-4 sm:pt-6 pb-[72px] gap-4">
+        <main className="flex-1 min-w-0 flex flex-col">
           {/* Sources stays mounted so its indexing poll and counter keep working */}
           <div className={tab === 'sources' ? '' : 'hidden'}>
             <SourcesPanel onSources={setSources} focusSource={tab === 'sources' ? focus.source : null}
@@ -189,7 +166,7 @@ export function NotebookPage() {
           </div>
           {tab === 'chat' && <ChatPanel key="chat" mode="sources" focusChat={focus.chat} focusMessage={focus.message} />}
           {tab === 'studio' && <StudioPanel focusItem={focus.item} />}
-          {tab === 'lessons' && <LessonsPanel sources={sources.filter(s => s.status === 'indexed')} />}
+          {tab === 'lessons' && <div className="px-3 py-3 max-w-5xl"><LessonsPanel sources={sources.filter(s => s.status === 'indexed')} /></div>}
           {tab === 'tutor' && <ChatPanel key="tutor" mode="tutor" focusChat={focus.chat} focusMessage={focus.message} />}
         </main>
 
@@ -204,14 +181,5 @@ export function NotebookPage() {
         />
       </div>
     </NotebookContext.Provider>
-  );
-}
-
-function CapDot({ on, label, short }: { on: boolean; label: string; short?: string }) {
-  return (
-    <span className="inline-flex items-center gap-1" title={`${label}: ${on ? 'disponible' : 'no disponible'}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${on ? 'bg-sage-500' : 'bg-ink-600'}`} />
-      <span className="hidden sm:inline">{short ?? label}</span>
-    </span>
   );
 }

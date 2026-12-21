@@ -1,3 +1,4 @@
+import { Icon } from '@/ui/components/Icon';
 import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
 /** Un examen del profesor: cabecera, preguntas y puntos, borradores con su cita, rúbricas, versiones, PDF. */
 
@@ -74,9 +75,9 @@ export function TeacherExamPage() {
   if (loading && !data) return <div className="min-h-screen bg-ink-950" />;
   if (!data) {
     return (
-      <div className="min-h-screen bg-ink-950 text-ink-100">
+      <div className="text-ink-100">
         <TeacherHeader title="Examen" />
-        <p className="max-w-4xl mx-auto p-6 text-sm text-ink-400">Este examen no existe (o aún no ha llegado desde Hypatia).</p>
+        <p className="max-w-4xl p-3 text-sm text-ink-400">Este examen no existe (o aún no ha llegado desde Hypatia).</p>
       </div>
     );
   }
@@ -117,9 +118,9 @@ export function TeacherExamPage() {
   });
 
   return (
-    <div className="min-h-screen bg-ink-950 text-ink-100">
+    <div className="text-ink-100">
       <TeacherHeader title={exam.title} right={<Button size="sm" variant="secondary" onClick={exportPdf} loading={busy === 'pdf'} disabled={!exam.items.length}>Imprimir PDF</Button>} />
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-4">
+      <main className="max-w-5xl px-3 py-3 flex flex-col gap-4">
         {jobId && caps.hoard && <JobBanner jobId={jobId} />}
         {exam.notes.length > 0 && <div className="text-xs text-amber-300 flex flex-col gap-1">{exam.notes.map((n, i) => <p key={i}>{n}</p>)}</div>}
         {msg && <p className="text-xs text-ink-300">{msg}</p>}
@@ -196,7 +197,7 @@ export function TeacherExamPage() {
             </div>
           </div>
           {picker && (
-            <div className="rounded-lg border border-ink-700 p-2 flex flex-col gap-2">
+            <div className="border-t border-ink-700 py-3 flex flex-col gap-2">
               <Input placeholder="Buscar en el banco de la asignatura" value={search} onChange={(e) => setSearch(e.target.value)} />
               <div className="max-h-64 overflow-y-auto flex flex-col gap-1">
                 {candidates.map((q) => (
@@ -228,7 +229,7 @@ export function TeacherExamPage() {
                     <span className="text-xs text-ink-500">p</span>
                     <button className="text-ink-400 hover:text-ink-100 px-1" title="Subir" onClick={() => move(item.questionId, -1)}>↑</button>
                     <button className="text-ink-400 hover:text-ink-100 px-1" title="Bajar" onClick={() => move(item.questionId, 1)}>↓</button>
-                    <button className="text-rose-400 hover:text-rose-300 px-1" title="Quitar" onClick={() => void saveExamItems(exam.id, (items) => items.filter((x) => x.questionId !== item.questionId))}>✕</button>
+                    <button className="text-rose-400 hover:text-rose-300 px-1" title="Quitar" onClick={() => void saveExamItems(exam.id, (items) => items.filter((x) => x.questionId !== item.questionId))}><Icon n="x" /></button>
                   </div>
                 </div>
                 {q && <MdContent content={q.prompt} className="prose prose-invert prose-sm max-w-none" />}
@@ -338,7 +339,7 @@ function OptionList({ options, correct }: { options: { id: string; text: string 
           <li key={o.id} className={`flex gap-2 rounded px-2 py-1 border ${ok ? 'border-sage-500/50 bg-sage-600/10 text-sage-300' : 'border-ink-700 text-ink-300'}`}>
             <span className="font-medium">{LETTERS[i]})</span>
             <MdContent content={o.text} className="prose prose-invert prose-sm max-w-none flex-1 min-w-0" />
-            {ok && <span className="text-xs shrink-0" aria-label="Correcta">✓ correcta</span>}
+            {ok && <span className="text-xs shrink-0" aria-label="Correcta">correcta</span>}
           </li>
         );
       })}

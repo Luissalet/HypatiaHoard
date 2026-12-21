@@ -106,7 +106,7 @@ Table `sessions`.
 | `questionIds` | uuid[] | Ordered |
 | `answers` | `UserAnswer[]` | Embedded |
 | `createdAt` | ISO ts | |
-| `finishedAt` | ISO ts? | Empty → "incomplete" → shown in `ActiveSessionsSidebar` |
+| `finishedAt` | ISO ts? | Empty → "incomplete" → shown in Hoy (`Home.tsx`) |
 
 ### 1.8 UserAnswer (embedded)
 ```ts

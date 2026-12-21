@@ -84,7 +84,7 @@ export function PageCardForm({ topics, subjectId, onSave, onCancel }: Props) {
       <Textarea label="HTML" value={html} onChange={(e) => setHtml(e.target.value)} rows={8} className="font-mono text-xs" />
       {preview && (
         <div className="flex flex-col gap-1">
-          <p className="text-xs text-ink-500 uppercase tracking-widest">Vista previa (limpia)</p>
+          <p className="text-xs text-ink-500">Vista previa (limpia)</p>
           <PageCardView html={preview} />
         </div>
       )}

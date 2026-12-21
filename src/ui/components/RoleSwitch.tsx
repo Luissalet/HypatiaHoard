@@ -29,7 +29,7 @@ export function RoleSwitch({ compact = false, navigateOnTeacher = false }: { com
     </button>
   );
   return (
-    <div className="inline-flex items-center gap-0.5 bg-ink-850 border border-ink-700 rounded-lg p-0.5" role="group" aria-label="Rol">
+    <div className="border-t border-ink-700 inline-flex items-center gap-0.5 py-3.5" role="group" aria-label="Rol">
       {btn('student', 'Estudiante', 'Est.')}
       {btn('teacher', 'Profesor', 'Prof.')}
     </div>
