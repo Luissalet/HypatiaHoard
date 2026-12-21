@@ -249,6 +249,15 @@ Counted by listing every file under `src/`:
 
 ---
 
+## Server (`hypatia/`) — study
+
+| File | Purpose |
+|---|---|
+| `origins.py` | Where questions came from, what the original said, and the proposal when it says something else (`kv` key `origins:<subject>`) |
+| `proposals.py` | The changes an agent makes to a subject, kept apart until decided |
+| `family_materials.py` | Things, previews and formats for the other apps |
+| `study_tools.py` | `subject_create`, `cards_import`, `deliverable_add`, `study_origins` |
+
 ## Server (`hypatia/`) — teacher role
 
 | File | Purpose |

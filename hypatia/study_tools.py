@@ -11,8 +11,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from . import bank
+from . import bank, origins
 from .hashing import normalize_text
+from .hoard_link import fam_materials as fm
 from .tooling import Tool, ann
 
 FRONT = ("front", "anverso", "pregunta", "question", "prompt", "termino", "term", "palabra", "word", "concepto", "concept", "frente")
@@ -35,6 +36,7 @@ class CardsImportArgs(BaseModel):
     back: str | None = Field(None, max_length=200, description="Column with the answer; found by its name when omitted, otherwise the second.")
     topic: str | None = Field(None, max_length=200, description="Topic for every card; omit to use the topic column, or 'Tarjetas'.")
     source_ref: str = Field("", max_length=500, description="Address of the thing the table came from; kept with each card.")
+    source_title: str = Field("", max_length=200, description="Its title.")
     save: bool = Field(True, description="false: preview the cards, nothing stored.")
 
 
@@ -87,24 +89,17 @@ def _column(columns: list[str], asked: str | None, names: tuple[str, ...], fallb
     return free[fallback] if fallback is not None and len(free) > fallback else None
 
 
-def cards_import(services: Any, args: CardsImportArgs) -> dict:
-    if bool(args.path) == bool(args.text):
-        raise ValueError("Give path or text, not both.")
-    if args.path:
-        file = Path(args.path)
-        if not file.is_file():
-            raise ValueError(f"The file does not exist: {args.path}")
-        table = _table(file.read_text(encoding="utf-8-sig", errors="replace"), file.name.lower())
-    else:
-        table = _table(args.text or "")
+def read_cards(source: Path | str, asked: dict[str, Any]) -> tuple[list[dict], dict, int]:
+    """``(cards, columns, skipped)`` of a table, in a file or as text. ``asked``: the columns and the topic somebody chose."""
+    table = _table(source.read_text(encoding="utf-8-sig", errors="replace"), source.name.lower()) if isinstance(source, Path) else _table(source)
     if not table:
         raise ValueError("The table has no rows.")
     columns = list(table[0])
-    front = _column(columns, args.front, FRONT, 0, set())
-    back = _column(columns, args.back, BACK, 0, {front} if front else set())
+    front = _column(columns, asked.get("front"), FRONT, 0, set())
+    back = _column(columns, asked.get("back"), BACK, 0, {front} if front else set())
     if not front or not back:
         raise ValueError(f"Two columns are needed, one with the question and one with the answer. Columns: {', '.join(columns)}.")
-    topic_column = None if args.topic else _column(columns, None, TOPIC, None, {front, back})
+    topic_column = None if asked.get("topic") else _column(columns, None, TOPIC, None, {front, back})
     tags_column = _column(columns, None, TAGS, None, {front, back})
     cards, skipped = [], 0
     for r in table:
@@ -112,9 +107,19 @@ def cards_import(services: Any, args: CardsImportArgs) -> dict:
         if not question or not answer:
             skipped += 1
             continue
-        cards.append({"front": question, "back": answer, "topic": args.topic or (r.get(topic_column) or "").strip() or "Tarjetas",
+        cards.append({"front": question, "back": answer, "topic": asked.get("topic") or (r.get(topic_column) or "").strip() or "Tarjetas",
                       "tags": (r.get(tags_column) or "").split() if tags_column else []})
-    summary = {"columns": {"front": front, "back": back, "topic": topic_column}, "count": len(cards), "skipped": skipped}
+    return cards, {"front": front, "back": back, "topic": topic_column}, skipped
+
+
+def cards_import(services: Any, args: CardsImportArgs) -> dict:
+    if bool(args.path) == bool(args.text):
+        raise ValueError("Give path or text, not both.")
+    if args.path and not Path(args.path).is_file():
+        raise ValueError(f"The file does not exist: {args.path}")
+    asked = {"front": args.front, "back": args.back, "topic": args.topic}
+    cards, columns, skipped = read_cards(Path(args.path) if args.path else args.text or "", asked)
+    summary = {"columns": columns, "count": len(cards), "skipped": skipped}
     if not args.save:
         return {**summary, "saved": False, "cards": cards[:50]}
     if not cards:
@@ -129,6 +134,9 @@ def cards_import(services: Any, args: CardsImportArgs) -> dict:
             q, existing = bank.add_question(services, subject, topic, data, source_ref=args.source_ref)
             added += not existing
             ids.append(q["id"])
+        origins.remember(services, subject["id"], args.source_ref or args.path or "", args.source_title or (Path(args.path).stem if args.path else ""), "table",
+                         cards, {normalize_text(c["front"]): ident for c, ident in zip(cards, ids)},
+                         type_=fm.type_of_file(args.path) if args.path else "", columns={k: v for k, v in asked.items() if v})
     return {**summary, "saved": True, "subject": {"id": subject["id"], "name": subject["name"], "created": created}, "added": added,
             "existing": len(ids) - added, "ids": ids, "uri": f"hoard://hypatia/subject/{subject['id']}"}
 
@@ -148,7 +156,27 @@ def deliverable_add(services: Any, args: DeliverableAddArgs) -> dict:
 
 SYN = "\nSinónimos: "
 
+class OriginsArgs(BaseModel):
+    subject: str | None = Field(None, max_length=200, description="Subject name, slug, prefix or id. Omit for all.")
+    uri: str | None = Field(None, max_length=500, description="Only the questions that came from this original.")
+    look: bool = Field(True, description="false: only list what is known, without reading the originals again.")
+    ids: bool = Field(False, description="Also the ids of the questions of each original.")
+
+
+def study_origins(services: Any, args: OriginsArgs) -> dict:
+    subject = services.resolve_subject(args.subject) if args.subject else None
+    if args.look and getattr(services, "proposals", None) is not None:
+        found = origins.check_all(services, services.proposals, subject and subject["id"], args.uri, ids=args.ids)
+    else:
+        found = [{"subject": {"id": s["id"], "name": s["name"]}, **origins.public(r, args.ids)} for s in services.store.list("subject")
+                 if not subject or s["id"] == subject["id"] for r in origins.of(services, s["id"]) if not args.uri or r["uri"] == args.uri]
+    return {"origins": found, "changed": sum(o["state"] == "changed" for o in found)}
+
+
 FAMILY_STUDY_TOOLS: list[Tool] = [
+    Tool("study_origins", "Where questions came from and whether the original changed (read; proposes corrections). Keywords: origen.\nReads each original again (a table or document of another app, a file, a notebook source). What changed there "
+         "becomes a proposal over the questions it touches, for the person to keep or discard; no question is edited. States: ok, changed, away (its app is closed), gone."
+         + SYN + "preguntas al día, de dónde salió, ha cambiado el temario, actualizar tarjetas.", OriginsArgs, ann(True, False, True), study_origins),
     Tool("subject_create", "Create a subject, or set the exam date and colour of one that exists (write). Keywords: nueva asignatura."
          "\nReturns the existing subject when the name is already there." + SYN + "crear asignatura, nueva materia, fecha de examen.",
          SubjectCreateArgs, ann(False, False, True), subject_create),

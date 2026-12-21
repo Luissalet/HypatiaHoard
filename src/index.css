@@ -5,15 +5,6 @@
 
 :root { --hoard-tono: oklch(.74 .08 278); }
 
-/* The names the shared elements of the family still use. */
-:root, [data-theme="light"] {
-  --hoard-deep: var(--hoard-base); --hoard-sunken: var(--hoard-pozo); --hoard-surface: var(--hoard-base); --hoard-elevated: var(--hoard-alza);
-  --hoard-hover: var(--hoard-pasar); --hoard-border: var(--hoard-linea-suave); --hoard-border-hover: var(--hoard-tinta-off);
-  --hoard-text: var(--hoard-tinta); --hoard-text-muted: var(--hoard-tinta-2); --hoard-text-dim: var(--hoard-tinta-3);
-  --hoard-accent: var(--hoard-acento); --hoard-accent-strong: var(--hoard-acento-alto); --hoard-accent-ink: var(--hoard-sobre-acento); --hoard-accent-soft: var(--hoard-acento-velo);
-  --hoard-success: var(--hoard-bien); --hoard-warning: var(--hoard-acento); --hoard-danger: var(--hoard-peligro);
-  --hoard-font-sans: var(--hoard-sans); --hoard-font-serif: var(--hoard-sans); --hoard-radius-sm: var(--hoard-r1); --hoard-radius: var(--hoard-r2); --hoard-radius-lg: var(--hoard-r3);
-}
 
 @layer base {
   html, body, #root { height: 100%; }
@@ -134,6 +125,7 @@ ins { text-decoration: none; background: var(--hoard-acento-velo); box-decoratio
 
 /* ── Choosing what to practise ── */
 .practicar { display: grid; grid-template-columns: 250px minmax(0, 400px); gap: 28px; }
+.mixta { padding: 14px 12px; grid-template-columns: 330px minmax(0, 330px); }
 .modos { display: flex; flex-direction: column; }
 .casilla { display: flex; align-items: center; gap: 8px; min-height: 27px; cursor: pointer; }
 .casilla small { font-size: var(--hoard-f0); color: var(--hoard-tinta-3); }
@@ -269,6 +261,12 @@ button.respuesta:hover { background: var(--hoard-pasar); }
   .con-ficha { display: block; height: auto; }
   .con-ficha > .ficha { display: none; }
   .con-ficha > div { height: 100%; }
+  .con-ficha:has(> .debajo) > div { height: auto; }
+  .con-ficha > .debajo { display: flex; border: 0; border-top: 1px solid var(--hoard-linea); }
+  .con-ficha > .encima[data-abierta] { display: flex; position: absolute; inset: 0; z-index: 30; border: 0; background: var(--hoard-base); }
+  .sesiones .h-prog { display: none; } .sesiones .medida { display: block; }
+  .sesiones col:nth-child(1) { width: 92px !important; } .sesiones col:nth-child(4) { width: 82px !important; } .sesiones col:nth-child(5) { width: 68px !important; }
+  .entregas col:nth-child(4) { width: 82px !important; } .entregas col:nth-child(5) { width: 122px !important; } .entregas .dos span + span { display: none; }
   .linea, .tema { min-height: 44px; }
   .estudio { padding: 14px 12px 20px; }
   .hoja { padding: 18px 16px; }

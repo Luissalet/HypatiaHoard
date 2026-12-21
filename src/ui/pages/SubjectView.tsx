@@ -1,10 +1,12 @@
 import { Icon } from '@/ui/components/Icon';
 import { serverIdFor } from '@/data/hoardSync';
-import { CopyFamilyAddress, familyAddress, useFamilyArrival } from '@/ui/components/FamilyAddress';
+import { CopyFamilyAddress, familyAddress, useFamilyArrival, hoardThing } from '@/ui/components/FamilyAddress';
 import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
 import { useEffect, useRef, useState, useCallback, lazy, Suspense } from 'react';
 import { changedFields } from '@/data/copilotCore';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { originsCopy, OriginName, OriginsList, useOrigins } from '@/ui/components/Origins';
+import { sourceRefLabel } from '@/ui/components/QuestionForm';
 import { Decide, Marked, ProposalsBar, QuestionChanges, useSubjectChanges } from '@/ui/components/Proposals';
 import { MenuButton } from '@/ui/components/Menu';
 import { dayText, localDay } from '@/ui/shell/appData';
@@ -385,6 +387,12 @@ export function SubjectView() {
   const packInput = useRef<HTMLInputElement>(null);
   const [chosenId, setChosenId] = useState<string>();
   const proposed = useSubjectChanges(subjectId, hoard, setChosenId);
+  const origins = useOrigins(subjectId, hoard);
+  const looked = (changed: number) => {
+    const copy = originsCopy();
+    (window as unknown as { hoardGestures?: { toast?: (text: string) => void } }).hoardGestures?.toast?.(changed ? copy.changedToast(changed) : copy.same);
+    if (changed) setTab('questions');
+  };
   const [previewQuestion, setPreviewQuestion] = useState<Question | null>(null);
   // Open by URI: ?question=<id> opens that question's preview once the bank has it (once per visit).
   const focusQuestion = searchParams.get('question');
@@ -869,7 +877,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
         ]} />
       </header>
       <Tabs tabs={tabs} active={tab} onChange={(id) => setTab(id as TabId)} />
-      <ProposalsBar changes={proposed} />
+      <ProposalsBar changes={proposed} origins={origins.list} />
 
       <div className={wide ? 'flex min-h-0 flex-1 flex-col' : 'h-rueda px-3 py-3'}>
       <div className={wide ? 'contents' : 'max-w-5xl'}>
@@ -937,6 +945,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                 </tbody>
               </table>
             )}
+            <OriginsList origins={origins} onLooked={looked} />
           </div>
         )}
 
@@ -958,6 +967,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                 <MenuButton label="Más acciones" items={() => [
                   { label: 'Nueva página de estudio', onSelect: () => setPageModal(true) },
                   { label: selectMode ? 'Dejar de elegir' : 'Elegir varias', onSelect: () => { setSelectMode(!selectMode); setSelectedIds(new Set()); setBulkTopicId(''); setBulkTag(''); } },
+                  ...(origins.list.length ? [{ label: originsCopy().look, disabled: origins.busy, onSelect: () => void origins.look().then(looked) }] : []),
                   { label: '', separator: true },
                   { label: 'Importar pack', onSelect: () => packInput.current?.click() },
                   { label: `Exportar pack (${contribItems.length})`, disabled: !filteredQuestions.length, onSelect: () => setContribExportOpen(true) },
@@ -993,7 +1003,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                         const next = q.stats.nextReviewAt;
                         const pick = () => { if (selectMode) { setSelectedIds((prev) => { const all = new Set(prev); if (!all.delete(q.id)) all.add(q.id); return all; }); return; } setChosenId(q.id); if (change[0]) proposed.select(change[0]); if (matchMedia('(max-width:760px)').matches) setPreviewQuestion(q); };
                         return (
-                          <tr key={q.id} tabIndex={0} aria-selected={selectMode ? selectedIds.has(q.id) : chosen?.id === q.id} data-estado={gone ? 'fuera' : change.length ? 'cambia' : undefined} data-thing={`question/${q.id}`}
+                          <tr key={q.id} tabIndex={0} aria-selected={selectMode ? selectedIds.has(q.id) : chosen?.id === q.id} data-estado={gone ? 'fuera' : change.length ? 'cambia' : undefined} {...hoardThing('question', q.id, q.prompt.slice(0, 120))}
                             onClick={pick} onDoubleClick={() => { setEditingQuestion(q); setQuestionModal(true); }}
                             onKeyDown={(e) => {
                               const row = e.currentTarget;
@@ -1135,6 +1145,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                     <QuestionPreviewContent key={chosen.id} question={chosen} skip={chosenChanges.map((c) => c.path.split('/')[2]).filter(Boolean)} onExplanationGenerated={() => { if (subjectId) void loadQuestions(subjectId); }} />
                     <dl className="datos">
                       <div><dt>Resultado</dt><dd><StatsSummary seen={chosen.stats.seen} correct={chosen.stats.correct} wrong={chosen.stats.wrong} /></dd></div>
+                      {(origins.of(chosen.id) || chosen.sourceRef) && <div><dt>Sale de</dt><dd>{origins.of(chosen.id) ? <OriginName origin={origins.of(chosen.id)!} /> : sourceRefLabel(chosen.sourceRef!)}</dd></div>}
                       {chosen.origin && <div><dt>Origen</dt><dd>{ORIGIN_LABELS[chosen.origin]}</dd></div>}
                       {chosen.createdBy && <div><dt>Autor</dt><dd>{chosen.createdBy}</dd></div>}
                       {(chosen.tags ?? []).length > 0 && <div><dt>Etiquetas</dt><dd>{chosen.tags!.join(', ')}</dd></div>}

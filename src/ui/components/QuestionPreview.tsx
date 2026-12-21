@@ -11,9 +11,9 @@ export function renderClozePreview(clozeText: string, blanks: { id: string; acce
   const blanksMap = Object.fromEntries(blanks.map((b) => [b.id, b.accepted[0] ?? b.id]));
   const filled = clozeText.replace(/\{\{([^}]+)\}\}/g, (_match, id) => {
     const answer = blanksMap[id] ?? id;
-    return `<span class="hueco">${answer}</span>`;
+    return `\u27e6${answer}\u27e7`; // the Markdown escapes any HTML, so the gap is marked and dressed afterwards
   });
-  return renderMd(filled);
+  return renderMd(filled).replace(/\u27e6([\s\S]*?)\u27e7/g, '<span class="hueco">$1</span>');
 }
 
 // ── Preview: enunciado + respuesta resuelta ─────────────────────────────────

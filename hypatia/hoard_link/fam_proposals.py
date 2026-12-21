@@ -52,6 +52,7 @@ from . import agent_journal, family
 from .agentkit import AppError
 from .atomic import write_bytes_atomic
 from .ids import new_ulid
+from .proposals_element import PROPOSAL_TOOLS_JSON
 from .sqlkit import Database
 
 log = logging.getLogger("hoard_link.proposals")
@@ -64,6 +65,7 @@ CONTEXT = 48                 # characters of context kept on each side of a quot
 SPLIT_FROM = 160             # a text shorter than this (and of one line) is one change
 IDLE_READY_S = 15 * 60       # an open proposal nobody touches for this long is shown to the person
 MAX_CHANGES = 2000
+NAMED_ID = 8                 # an id this long inside a value is a reference and not a coincidence
 AFTER = "@after"
 
 OPEN, READY, CLOSED, WITHDRAWN = "open", "ready", "closed", "withdrawn"
@@ -196,6 +198,44 @@ def walk(doc: Any, parts: Sequence[str]) -> Any:
             continue
         return MISSING
     return MISSING if here is None and not parts else here
+
+
+def place_in(doc: Any, parts: Sequence[str], value: Any, after: Any = None) -> Any:
+    """A copy of ``doc`` with ``value`` at ``parts`` (:data:`MISSING` takes it out; a new item goes behind the one with
+    id ``after``). For an app whose ``apply`` edits a JSON document and stores it whole."""
+    parts = tuple(parts)
+    if not parts:
+        return value
+    if isinstance(doc, list):
+        key, rest = parts[0], parts[1:]
+        at = _index_of(doc, key)
+        out = list(doc)
+        if rest == (AFTER,):
+            if at < 0:
+                raise AppError("not_found", f"There is no item {key}.")
+            item = out.pop(at)
+            out.insert(0 if value is None else _index_of(out, str(value)) + 1, item)
+        elif rest:
+            if at < 0:
+                raise AppError("not_found", f"There is no item {key}.")
+            out[at] = place_in(out[at], rest, value, after)
+        elif value is MISSING:
+            if at >= 0:
+                out.pop(at)
+        elif at >= 0:
+            out[at] = value
+        else:
+            behind = _index_of(out, str(after)) if after is not None else -1
+            out.insert(behind + 1, value)
+        return out
+    if not isinstance(doc, dict):
+        raise AppError("not_found", f"There is nothing at {join_path(parts)}.")
+    out = dict(doc)
+    if len(parts) == 1 and value is MISSING:
+        out.pop(parts[0], None)
+    else:
+        out[parts[0]] = place_in(out.get(parts[0], [] if len(parts) > 1 else None), parts[1:], value, after)
+    return out
 
 
 def _stays(before: list[str], after: list[str]) -> set[str]:
@@ -377,6 +417,8 @@ class Kind:
     label: Optional[Callable[[Any, str], str]] = None
     url: Optional[Callable[[str, str], str]] = None
     whole: bool = False
+    split: Optional[Callable[[str, str, str], Optional[Iterable[Mapping[str, Any]]]]] = None
+    needs: Optional[Callable[[Mapping[str, Any], Sequence[Mapping[str, Any]]], Iterable[str]]] = None
 
 
 def _uri(app: str, kind: str, ident: Any) -> str:
@@ -406,7 +448,8 @@ class Proposals:
         self._lock = threading.RLock()
         self._db: Optional[Database] = None
         self._timer: Optional[threading.Timer] = None
-        self._tools: dict[str, Any] = {}
+        self._listed: dict[str, Any] = {}
+        self._found: Optional[Callable[[], dict[str, Any]]] = None
         self._call: Optional[Callable[[Any, str, dict], Any]] = None
         self._rehearse: Callable[[str], bool] = lambda name: False
         self._covers: Optional[tuple[str, ...]] = None
@@ -432,11 +475,17 @@ class Proposals:
     def kind(self, name: str, *, load: Callable[[Any, str], Any], apply: Callable[[Any, Ref, Any], Any],
              read: Optional[Callable[[Any, Ref], Any]] = None, title: Optional[Callable[[Any, str], str]] = None,
              label: Optional[Callable[[Any, str], str]] = None, url: Optional[Callable[[str, str], str]] = None,
-             whole: bool = False) -> None:
-        """Declare a type of thing. ``whole=True``: ``apply`` also creates and deletes the thing itself (empty path)."""
-        self.kinds[name] = Kind(name, load, apply, read, title, label, url, whole)
+             whole: bool = False, split: Optional[Callable[[str, str, str], Optional[Iterable[Mapping[str, Any]]]]] = None,
+             needs: Optional[Callable[[Mapping[str, Any], Sequence[Mapping[str, Any]]], Iterable[str]]] = None) -> None:
+        """Declare a type of thing. ``whole=True``: ``apply`` also creates and deletes the thing itself (empty path).
 
-    def tools(self, tools: Union[Sequence[Any], Mapping[str, Any]], *, call: Callable[[Any, str, dict], Any],
+        ``split(path, before, after)`` cuts a changed text its own way (by element in a page, by paragraph in a chapter): it
+        yields ``{"start", "end", "after"[, "label", "reason"]}`` over ``before``, in order and without overlaps, or None to
+        leave it to the usual cut by sentences. ``needs(change, waiting)`` names the ids of other waiting changes this one
+        cannot do without (a style that a new element uses): keeping it keeps them too."""
+        self.kinds[name] = Kind(name, load, apply, read, title, label, url, whole, split, needs)
+
+    def tools(self, tools: Union[Sequence[Any], Mapping[str, Any]] = (), *, call: Optional[Callable[[Any, str, dict], Any]] = None,
               rehearse: Union[Iterable[str], Callable[[str], bool]] = (), covers: Optional[Iterable[str]] = None,
               things: Optional[Callable[..., Iterable[str]]] = None, propose: Optional[Callable[[Any, str, dict], Any]] = None) -> None:
         """The app's tools for the interceptor. ``call(ctx, name, arguments)`` runs one (uncapped). ``rehearse`` names those
@@ -444,13 +493,24 @@ class Proposals:
         writes elsewhere is stored as a whole call instead of losing it. ``things(name, arguments, result)`` lists the
         addresses a call touches (``result`` is None before it runs). ``propose(ctx, name, arguments)`` may say itself which
         changes a call means, for an app that cannot rehearse: a list as for :meth:`add`, or ``{"uri", "changes"}``; None
-        leaves the call to the rest."""
-        self._tools = dict(tools) if isinstance(tools, Mapping) else {t.name: t for t in tools}
-        self._call = call
+        leaves the call to the rest. An app wired with ``family.install_fastapi(proposals=...)`` leaves ``tools`` and
+        ``call`` out: they are its ``/api/agent/<tool>`` routes."""
+        self._listed = dict(tools) if isinstance(tools, Mapping) else {t.name: t for t in tools}
+        self._call = call if call is not None else self._call
         names = rehearse if callable(rehearse) else frozenset(rehearse)
         self._rehearse = names if callable(names) else (lambda name: name in names)
         self._covers = tuple(covers) if covers is not None else None
         self._things, self._translate = things, propose
+
+    def wire(self, found: Callable[[], dict[str, Any]], call: Callable[[Any, str, dict], Any]) -> None:
+        """The tools and the way to run them when the app did not give its own (``family.install_fastapi``)."""
+        self._found = found
+        if self._call is None:
+            self._call = call
+
+    @property
+    def _tools(self) -> dict[str, Any]:
+        return self._listed or (self._found() if self._found is not None else {})
 
     def context(self) -> Any:
         return self._ctx() if self._ctx is not None else None
@@ -521,7 +581,9 @@ class Proposals:
                     return found
             except Exception:  # noqa: BLE001 - a label never stops a change
                 log.debug("label failed for %s %s", uri, path, exc_info=True)
-        return " · ".join(split_path(path))[:200]
+        if not path and isinstance(docs.get(uri), dict):
+            return str(docs[uri].get("title") or docs[uri].get("name") or "")[:200]
+        return ", ".join(split_path(path))[:200]
 
     # ------------------------------------------------------------------ rows
     def _row(self, pid: str) -> Any:
@@ -643,14 +705,24 @@ class Proposals:
             depends = [self._resolve_dep(d, refs, current) for d in item.get("depends_on") or []]
             stored = []
             for change in made:
-                change["depends_on"] = [*depends, *(d for d in _implied(change, current) if d not in depends)]
-                change["reason"] = str(item.get("reason") or "")
+                change["depends_on"] = [*depends, *(d for d in self._needed(change, [*current, *stored]) if d not in depends)]
+                change["reason"] = str(item.get("reason") or change.get("reason") or "")
                 self._replace_same(change, current, docs)
                 stored.append(self._insert(pid, change))
             if item.get("ref"):
                 refs[str(item["ref"])] = [c["id"] for c in stored]
             added += stored
         return added, skipped
+
+    def _needed(self, change: Mapping[str, Any], current: Sequence[dict[str, Any]]) -> list[str]:
+        """What a new change cannot do without: what its place says and what its app adds."""
+        out = _implied(change, current)
+        extra = self._kind_of(str(change["uri"]))[0].needs
+        if extra is not None:
+            waiting = [c for c in current if c["status"] in (PENDING, STALE) and c["uri"] == change["uri"]]
+            known = {c["id"] for c in waiting}
+            out += [i for i in extra(change, waiting) or () if i in known and i not in out]
+        return out
 
     @staticmethod
     def _resolve_dep(dep: Any, refs: Mapping[str, list[str]], current: Sequence[dict[str, Any]]) -> str:
@@ -716,7 +788,7 @@ class Proposals:
             return self._passage(base, now, after, item)
         if same(now, after):
             return []
-        return [{**base, **step} for step in _set_steps(now, after, item.get("split") is not False)]
+        return [{**base, **step} for step in _set_steps(now, after, item.get("split") is not False, self._kind_of(uri)[0].split, path)]
 
     def _names(self, uri: str) -> tuple[str, str]:
         kind, ident = self._kind_of(uri)
@@ -825,6 +897,10 @@ class Proposals:
         sql = f"SELECT * FROM proposals WHERE status IN ({','.join('?' for _ in wanted)})"
         values: list[Any] = list(wanted)
         if uri:
+            try:
+                uri = _uri(self.app, *self._names(uri))
+            except AppError:
+                pass
             sql, values = sql + " AND (uri = ? OR id IN (SELECT proposal_id FROM changes WHERE uri = ?))", [*values, uri, uri]
         rows = self.db.query(sql + " ORDER BY COALESCE(ready_ts, updated_ts) DESC LIMIT ?", (*values, max(1, min(int(limit), 500))))
         if check:
@@ -1033,7 +1109,14 @@ class Proposals:
         if first["op"] == "set" and self._value(uri, path, docs) is MISSING:
             record["created"] = True
         made = self._put(uri, path, first["op"], value, after, first)
-        if first["op"] == "insert" and made and str(made) != path:
+        if first["op"] == "insert" and not path:
+            named = _uri(self.app, *self._names(uri)[:1], made) if made else uri
+            if named != uri:                                       # the app gave the new thing its own id
+                for change in [first, *(c for c in changes if c["uri"] == uri and c["id"] != first["id"])]:
+                    self._save(change, uri=named)
+                self.db.execute("UPDATE proposals SET uri = ? WHERE id = ? AND uri = ?", (named, pid, uri))
+                uri = named
+        elif first["op"] == "insert" and made and str(made) != path:
             record["path"] = str(made)
             self._rename(changes, first, str(made))
             path = str(made)
@@ -1090,7 +1173,7 @@ class Proposals:
                 values["path"] = join_path((*new, *parts[len(old):]))
             if change["position"]:
                 values["position"] = swap(change["position"])
-            if parts and parts[-1] == AFTER:
+            if parts and parts[-1] == AFTER or change["op"] in ("insert", "set") and source["id"] in change["depends_on"]:
                 values["after"] = swap(change["after"])
             if change["arguments"] and source["id"] in change["depends_on"]:
                 values["arguments"] = swap(change["arguments"])
@@ -1110,6 +1193,13 @@ class Proposals:
             if tool.capture is not None:
                 before = tool.capture(ctx, validated)
         result = self._call(ctx, change["tool"], args)
+        if hasattr(result, "__await__"):                           # an asynchronous tool; this runs in a worker thread
+            import asyncio
+
+            async def whole(pending: Any = result) -> Any:
+                return await pending
+
+            result = asyncio.run(whole())
         if tool is not None and getattr(tool, "undo", None) is not None:
             tracked: dict[str, Any] = {}
             if tool.track is not None:
@@ -1273,10 +1363,20 @@ class Proposals:
             row = self.db.one("SELECT * FROM proposals WHERE session = ? AND status = ? ORDER BY created_ts DESC LIMIT 1", (session, OPEN))
             if row is not None:
                 return row
-        if not uris:
-            raise AppError("invalid_arguments", f"{name} does not say what it changes.",
-                           hint="Open a proposal first with proposal_open and pass its id.")
+        if not uris:                                               # maybe it makes something new: seen once it is rehearsed
+            now, pid = self.clock(), new_ulid()
+            self.db.insert("proposals", {"id": pid, "uri": "", "request": reason or name.replace("_", " "), "agent": agent[:80],
+                                         "session": session[:120], "bound": int(bool(session)), "created_ts": now, "updated_ts": now})
+            return self._row(pid)
         return self._row(self.open(uris[0], reason or name.replace("_", " "), agent=agent, session=session)["id"])
+
+    def _about(self, pid: str, touched: Sequence[dict[str, Any]], after: Mapping[str, Any]) -> None:
+        """A proposal opened by a call that makes something new is about what it made."""
+        uri = touched[0]["uri"]
+        kind, ident = self._kind_of(uri)
+        doc = after.get(uri)
+        self._touch(pid, uri=uri, title=str((doc or {}).get("title") or (doc or {}).get("name") or "")[:200] if isinstance(doc, dict) else "",
+                    url=str(kind.url(ident, "") if kind.url else "")[:500])
 
     def _propose(self, bound: Any, name: str, arguments: dict[str, Any], agent: str, session: str, reason: str) -> dict[str, Any]:
         with self._lock:
@@ -1286,8 +1386,16 @@ class Proposals:
             row = self._target(bound, name, arguments, agent, session, reason, about)
             pid = row["id"]
             rehearsed = None
-            if said is None and self._sandbox is not None and self._call is not None and self._rehearse(name):
-                rehearsed = self._rehearsal(pid, name, arguments)
+            try:
+                if said is None and self._sandbox is not None and self._call is not None and self._rehearse(name):
+                    rehearsed = self._rehearsal(pid, name, arguments)
+                if not row["uri"] and (rehearsed is None or not any(rehearsed[1].values())):
+                    raise AppError("invalid_arguments", f"{name} does not say what it changes.",
+                                   hint="Open a proposal first with proposal_open and pass its id.")
+            except BaseException:
+                if not row["uri"]:
+                    self.db.execute("DELETE FROM proposals WHERE id = ?", (pid,))
+                raise
             with self.db.tx():
                 if said is not None:
                     result: Any = {"ok": True, "proposed": True}
@@ -1299,6 +1407,8 @@ class Proposals:
                 else:
                     result, steps, base, after = rehearsed
                     touched = self._fold(pid, steps, base, after, reason)
+                    if not row["uri"] and touched:
+                        self._about(pid, touched, after)
                 self._touch(pid, **({"status": OPEN, "ready_ts": None} if row["status"] == CLOSED else {}))
             self._schedule()
             counts = self._counts(pid)
@@ -1352,20 +1462,28 @@ class Proposals:
             self._put(uri, path, first["op"], MISSING if first["op"] == "delete" else first["after"],
                       self._place(first, docs) if first["op"] == "insert" else None, first)
 
-    def _branch_read(self, pid: str, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-        """A read that sees the proposal's own waiting changes."""
+    def within(self, pid: str, work: Callable[[Any], Any]) -> Any:
+        """``work(ctx)`` with the waiting changes of a proposal in place: how the thing would look. Nothing it writes stays."""
+        if self._sandbox is None:
+            raise AppError("unsupported", "This app cannot show a proposal in place.")
         with self._lock:
+            self._row(pid)
             result: Any = None
             with self._inside():
                 self._materialise(pid)
-                result = self._call(self.context(), name, arguments)  # type: ignore[misc]
+                result = work(self.context())
+        return result
+
+    def _branch_read(self, pid: str, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        """A read that sees the proposal's own waiting changes."""
+        result = self.within(pid, lambda ctx: self._call(ctx, name, arguments))  # type: ignore[misc]
         result = dict(result) if isinstance(result, dict) else {"result": result}
         return {**result, "proposal": {"id": pid, "applied": False}}
 
     def _rehearsal(self, pid: str, name: str, arguments: dict[str, Any]) -> Optional[tuple[Any, dict[str, list], dict, dict]]:
         """Run the tool in the sandbox: ``(result, steps, base, after)`` or None when it reaches outside it."""
         known = [c["uri"] for c in self._changes(pid) if c["status"] == PENDING and c["op"] != "call"]
-        uris = self._touched(name, arguments, None, [self._row(pid)["uri"], *known])
+        uris = self._touched(name, arguments, None, [u for u in (self._row(pid)["uri"], *known) if u])
         start: dict[str, Any] = {}
         after: dict[str, Any] = {}
         outside: set[str] = set()
@@ -1427,7 +1545,7 @@ class Proposals:
         """Turn what a rehearsed tool did into changes of the proposal, joined with those it already had."""
         touched: list[dict[str, Any]] = []
         for uri, found in steps.items():
-            labels = {uri: after[uri] if after[uri] is not MISSING else base[uri]}
+            labels, was = {uri: after[uri] if after[uri] is not MISSING else base[uri]}, {uri: base[uri]}
             for step in found:
                 parts, path = tuple(step["parts"]), join_path(step["parts"])
                 waiting = [c for c in self._changes(pid) if c["uri"] == uri and c["status"] in (PENDING, STALE) and c["op"] != "call"]
@@ -1459,7 +1577,7 @@ class Proposals:
                 elif before is MISSING and (step["op"] == "insert" or not parts):
                     new = [{"op": "insert", "after": value, "position": step.get("position")}]
                 else:
-                    new = _set_steps(before, value, True)
+                    new = _set_steps(before, value, True, self._kind_of(uri)[0].split, path)
                 for c in same_place:
                     twin = next((s for s in new if c["path"] == path and c["op"] == s["op"] and same(c["after"], s.get("after"))
                                  and same(c["before"], s.get("before")) and _quote_of(c) == _quote_of(s)), None)
@@ -1467,12 +1585,13 @@ class Proposals:
                         new.remove(twin)
                     else:
                         self._drop(c)
-                label = self._label(uri, path, labels)
+                label = self._label(uri, path, was if value is MISSING else labels)
                 current = self._changes(pid)
                 for one in new:
                     change = {"uri": uri, "path": path, "label": label, "reason": reason, **one}
-                    change["depends_on"] = _implied(change, current)
+                    change["depends_on"] = self._needed(change, current)
                     touched.append(self._insert(pid, change))
+                    current.append(touched[-1])
         return list({c["id"]: c for c in touched}.values())
 
     # ------------------------------------------------------------------ the common tools
@@ -1537,8 +1656,13 @@ def _quote_of(change: Mapping[str, Any]) -> Any:
     return (anchor.get("quote"), anchor.get("prefix")) if anchor else None
 
 
-def _set_steps(before: Any, after: Any, split: bool) -> list[dict[str, Any]]:
-    """One change for a value, or one per passage for a long text."""
+def _set_steps(before: Any, after: Any, split: bool, cut: Optional[Callable[..., Any]] = None, path: str = "") -> list[dict[str, Any]]:
+    """One change for a value, or one per passage for a long text (cut by the app when it knows better)."""
+    if split and cut is not None and isinstance(before, str) and isinstance(after, str):
+        found = cut(path, before, after)
+        if found is not None:
+            return [{"op": "set", "anchor": make_anchor(before, int(s["start"]), int(s["end"])), "before": before[int(s["start"]):int(s["end"])],
+                     "after": str(s["after"]), **{k: str(s[k]) for k in ("label", "reason") if s.get(k)}} for s in found]
     if split and isinstance(before, str) and isinstance(after, str) and before.strip() and after.strip() \
             and (len(before) >= SPLIT_FROM or "\n" in before.strip()):
         steps = text_steps(before, after)
@@ -1581,9 +1705,11 @@ def _around(text: str, anchor: Mapping[str, Any]) -> str:
 
 
 def _implied(change: Mapping[str, Any], current: Sequence[dict[str, Any]]) -> list[str]:
-    """The waiting inserts this change needs: it lives inside one, or an item is moved behind one. A new item proposed
-    behind another new one does not need it (without it, it goes where that one would have been)."""
+    """The waiting inserts this change needs: it lives inside one, an item is moved behind one, or its new value names one
+    (a question of a new topic). A new item proposed behind another new one does not need it (without it, it goes where
+    that one would have been)."""
     parts = split_path(change.get("path") or "")
+    value = json.dumps(change.get("after"), ensure_ascii=False, default=str) if change["op"] in ("insert", "set") else ""
     beside = change.get("after") if parts[-1:] == (AFTER,) else None
     siblings = parts[:-2]
     out = []
@@ -1591,7 +1717,10 @@ def _implied(change: Mapping[str, Any], current: Sequence[dict[str, Any]]) -> li
         if other["op"] != "insert" or other["status"] not in (PENDING, STALE) or other["uri"] != change["uri"]:
             continue
         there = split_path(other["path"])
-        if _under(parts, there) or (beside is not None and there == (*siblings, str(beside))):
+        if parts == there:
+            continue
+        if _under(parts, there) or (beside is not None and there == (*siblings, str(beside))) \
+                or (there and len(there[-1]) >= NAMED_ID and json.dumps(there[-1], ensure_ascii=False) in value):
             out.append(other["id"])
     return out
 
@@ -1636,56 +1765,24 @@ def _places(doc: Any, limit: int = 12) -> list[str]:
     return out
 
 
-_ID = {"type": "string", "description": "The proposal's id."}
-_IDS = {"description": "Change ids or their numbers, or \"all\".",
-        "anyOf": [{"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "integer"}]}}, {"type": "string", "enum": ["all"]}]}
-_CHANGES = {"type": "array", "minItems": 1, "maxItems": 200, "description": "The changes, all stored or none.", "items": {
-    "type": "object", "required": ["path"], "properties": {
-        "path": {"type": "string", "description": "The place, by ids: title, slides/<id>/notes."},
-        "after": {"description": "The new value; for a quoted passage, the text that replaces it."},
-        "quote": {"type": "string", "description": "Only this passage of the text, copied exactly."},
-        "op": {"type": "string", "enum": ["set", "insert", "delete"]},
-        "position": {"type": "object", "description": "For a new item: {\"after\": <id of the item before it> | null}."},
-        "reason": {"type": "string", "description": "Why, in one sentence for the person."},
-        "depends_on": {"type": "array", "items": {}, "description": "Changes that have to be kept first (id, number or ref)."},
-        "ref": {"type": "string", "description": "A name for this change, for depends_on in the same call."},
-        "uri": {"type": "string", "description": "Another thing of this app, when it is not the proposal's."},
-        "split": {"type": "boolean", "description": "false keeps a long text as one change instead of one per sentence."}}}}
-
-#: name -> (description, read only, input schema)
+#: name -> (description, read only, input schema); the text is shared with the Node apps (``proposal-tools.json``)
 COMMON_TOOLS: dict[str, tuple[str, bool, dict[str, Any]]] = {
-    "proposal_open": (
-        "Start a proposal: from here on the writes of this session are kept apart as changes and the person keeps or discards each one. "
-        "uri is {kinds}. Finish with proposal_ready.\nAbrir una propuesta de cambios sin tocar los datos.", False,
-        {"type": "object", "required": ["uri", "request"], "properties": {
-            "uri": {"type": "string", "description": "What the proposal is about."},
-            "request": {"type": "string", "description": "What the person asked for, in their words."},
-            "title": {"type": "string"}, "changes": _CHANGES}}),
-    "proposal_add": ("Add changes to a proposal: a value, a quoted passage of a text, a new item or one to take out.\nAñadir cambios a una propuesta.",
-                     False, {"type": "object", "required": ["proposal", "changes"], "properties": {"proposal": _ID, "changes": _CHANGES}}),
-    "proposal_ready": ("Hand the proposal to the person, with one sentence on what it does.\nEntregar la propuesta para que se decida.", False,
-                       {"type": "object", "required": ["proposal"], "properties": {"proposal": _ID, "summary": {"type": "string"}}}),
-    "proposal_list": ("List the proposals waiting for a decision, or those of one thing.\nVer las propuestas pendientes.", True,
-                      {"type": "object", "properties": {"uri": {"type": "string"}, "status": {"type": "string", "description": "open, ready, closed, withdrawn (several with commas)."},
-                                                        "limit": {"type": "integer", "minimum": 1, "maximum": 500}}}),
-    "proposal_get": ("Read a proposal with its changes, checked against the data as it is now.\nLeer una propuesta con sus cambios.", True,
-                     {"type": "object", "required": ["proposal"], "properties": {"proposal": _ID}}),
-    "proposal_decide": ("Keep or discard changes when the person says which ones. Keeping writes them.\nConservar o descartar cambios.", False,
-                        {"type": "object", "required": ["proposal"], "properties": {"proposal": _ID, "keep": _IDS, "discard": _IDS}}),
-    "proposal_undo": ("Take back a decision: the last one, or that of the given changes.\nDeshacer una decisión.", False,
-                      {"type": "object", "required": ["proposal"], "properties": {"proposal": _ID, "changes": _IDS}}),
-}
+    name: (tool["description"], tool["readOnly"], tool["inputSchema"]) for name, tool in json.loads(PROPOSAL_TOOLS_JSON).items()}
 
 
-def install_fastapi(app: Any, proposals: Proposals, *, path: str = PATH, script: bool = True) -> dict[str, Any]:
-    """Add the routes of the contract to a FastAPI/Starlette app, ahead of any catch-all, and the web element."""
+def install_fastapi(app: Any, proposals: Union[Proposals, Callable[[], Proposals]], *, path: str = PATH, script: bool = True) -> dict[str, Any]:
+    """Add the routes of the contract to a FastAPI/Starlette app, ahead of any catch-all, and the web element.
+    ``proposals`` may be a callable, for an app that builds them when it starts."""
     import asyncio
 
     from starlette.responses import JSONResponse, Response
 
-    def answer(work: Callable[[], dict[str, Any]]) -> Any:
+    def own() -> Proposals:
+        return proposals() if callable(proposals) else proposals
+
+    def answer(work: Callable[[Proposals], dict[str, Any]]) -> Any:
         try:
-            body, status = work(), 200
+            body, status = work(own()), 200
         except AppError as error:
             body, status = {"ok": False, **error.to_dict()}, error.status
         return JSONResponse(body, status_code=status, headers={"Cache-Control": "no-store"})
@@ -1701,30 +1798,30 @@ def install_fastapi(app: Any, proposals: Proposals, *, path: str = PATH, script:
         q = request.query_params
         if request.method == "GET":
             limit = q.get("limit") or "50"
-            return await asyncio.to_thread(answer, lambda: proposals.list(
+            return await asyncio.to_thread(answer, lambda proposals: proposals.list(
                 uri=q.get("uri") or "", status=q.get("status") or "", limit=int(limit) if limit.isdigit() else 50, check=bool(q.get("uri"))))
         body = await body_of(request)
-        return await asyncio.to_thread(answer, lambda: proposals.open(
+        return await asyncio.to_thread(answer, lambda proposals: proposals.open(
             str(body.get("uri") or ""), str(body.get("request") or ""), title=str(body.get("title") or ""),
             agent=str(body.get("agent") or ""), session=str(body.get("session") or ""), changes=body.get("changes")))
 
     async def one(request: Any) -> Any:
-        return await asyncio.to_thread(answer, lambda: proposals.get(request.path_params["pid"]))
+        return await asyncio.to_thread(answer, lambda proposals: proposals.get(request.path_params["pid"]))
 
     async def act(request: Any) -> Any:
         pid, verb, body = request.path_params["pid"], request.path_params["verb"], await body_of(request)
-        work = {"changes": lambda: proposals.add(pid, body.get("changes") or []),
-                "ready": lambda: proposals.ready(pid, str(body.get("summary") or "")),
-                "decide": lambda: proposals.decide(pid, keep=body.get("keep"), discard=body.get("discard")),
-                "undo": lambda: proposals.undo(pid, body.get("changes")),
-                "withdraw": lambda: proposals.withdraw(pid)}.get(verb)
+        work = {"changes": lambda p: p.add(pid, body.get("changes") or []),
+                "ready": lambda p: p.ready(pid, str(body.get("summary") or "")),
+                "decide": lambda p: p.decide(pid, keep=body.get("keep"), discard=body.get("discard")),
+                "undo": lambda p: p.undo(pid, body.get("changes")),
+                "withdraw": lambda p: p.withdraw(pid)}.get(verb)
         if work is None:
             return JSONResponse({"ok": False, "error": "Not found.", "code": "not_found"}, status_code=404)
         return await asyncio.to_thread(answer, work)
 
     async def blob(request: Any) -> Any:
         try:
-            file = proposals.blob_path(request.path_params["sha"])
+            file = own().blob_path(request.path_params["sha"])
         except AppError as error:
             return JSONResponse({"ok": False, **error.to_dict()}, status_code=error.status)
         return Response(await asyncio.to_thread(file.read_bytes), media_type=_mime(request.query_params.get("mime")),
@@ -1750,5 +1847,5 @@ def install_fastapi(app: Any, proposals: Proposals, *, path: str = PATH, script:
     return {"installed": True, "path": path, "script": SCRIPT_PATH if script else None}
 
 
-__all__ = ["Proposals", "Ref", "MISSING", "rehearsing", "install_fastapi", "diff", "walk", "text_steps", "sentences", "locate",
+__all__ = ["Proposals", "Ref", "MISSING", "rehearsing", "install_fastapi", "diff", "walk", "place_in", "text_steps", "sentences", "locate",
            "make_anchor", "split_path", "join_path", "same", "COMMON_TOOLS", "PATH", "SCRIPT_PATH", "STORE_FILE", "AFTER"]

@@ -3,15 +3,15 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '@/data/db';
 import { subjectRepo } from '@/data/repos';
-import { Button, Card, Select } from '@/ui/components';
+import { Button, EmptyState, Select } from '@/ui/components';
 import type { Subject, PracticeSession, SessionMode } from '@/domain/models';
 
 const MODE_LABELS: Record<string, string> = {
-  random: 'Aleatorio',
+  random: 'Al azar',
   all: 'Todas',
   failed: 'Falladas',
   topic: 'Por tema',
-  smart: 'Repaso SM-2',
+  smart: 'Repaso',
   exam: 'Simulacro',
 };
 
@@ -59,117 +59,47 @@ export function SessionHistoryPage() {
   });
 
   return (
-    <div className="text-ink-100 flex flex-col">
-      <PageHead title={`${filtered.length} ${filtered.length === 1 ? 'sesión' : 'sesiones'}`} />
-
-      <main className="flex-1 max-w-5xl w-full px-3 py-3">
-        {/* Filters */}
-        <div className="flex gap-3 mb-6 flex-wrap">
-          <Select value={filterSubject} onChange={e => setFilterSubject(e.target.value)} className="text-xs py-1.5">
-            <option value="">Todas las asignaturas</option>
-            {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </Select>
-          <Select value={filterMode} onChange={e => setFilterMode(e.target.value)} className="text-xs py-1.5">
-            <option value="">Todos los modos</option>
-            {Object.entries(MODE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </Select>
-          {(filterSubject || filterMode) && (
-            <Button size="sm" variant="ghost" onClick={() => { setFilterSubject(''); setFilterMode(''); }}>
-              × Limpiar
-            </Button>
-          )}
-        </div>
-
-        {filtered.length === 0 ? (
-          <Card className="py-12 text-center">
-            <p className="text-ink-500">No hay sesiones terminadas{filterSubject || filterMode ? ' con estos filtros' : ''}.</p>
-          </Card>
-        ) : (
-          <Card>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-ink-700 text-ink-500 text-xs text-left">
-                    <th className="pb-2 font-normal">Fecha</th>
-                    <th className="pb-2 font-normal">Asignatura</th>
-                    <th className="pb-2 font-normal">Modo</th>
-                    <th className="pb-2 font-normal text-center">Preguntas</th>
-                    <th className="pb-2 font-normal text-center">% Acierto</th>
-                    <th className="pb-2 font-normal text-center">Duración</th>
-                    <th className="pb-2 font-normal"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map(s => {
-                    const correct = s.answers.filter(a => a.result === 'CORRECT').length;
-                    const total = s.questionIds.length;
-                    const pct = total === 0 ? 0 : Math.round((correct / total) * 100);
-                    const sub = subjectMap[s.subjectId];
-                    const duration = s.finishedAt
-                      ? Math.round((new Date(s.finishedAt).getTime() - new Date(s.createdAt).getTime()) / 60000)
-                      : null;
-
-                    return (
-                      <tr
-                        key={s.id}
-                        className="border-b border-ink-800 last:border-0 hover:bg-ink-800/30 cursor-pointer transition-colors"
-                        onClick={() => navigate(`/results/${s.id}`)}
-                      >
-                        <td className="py-2.5 text-ink-300">
-                          {new Date(s.createdAt).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })}
-                        </td>
-                        <td className="py-2.5">
-                          {s.subjectIds && s.subjectIds.length > 1 ? (
-                            <div className="flex items-center gap-1.5">
-                              <div className="flex -space-x-1">
-                                {s.subjectIds.slice(0, 3).map((id) => (
-                                  <div
-                                    key={id}
-                                    className="w-2.5 h-2.5 rounded-full border border-ink-800"
-                                    style={{ backgroundColor: subjectMap[id]?.color ?? '#888' }}
-                                    title={subjectMap[id]?.name}
-                                  />
-                                ))}
-                              </div>
-                              <span className="text-ink-200 text-xs">Mixta ({s.subjectIds.length})</span>
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-2">
-                              {sub?.color && (
-                                <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: sub.color }} />
-                              )}
-                              <span className="text-ink-200">{sub?.name ?? 'Desconocida'}</span>
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-2.5">
-                          <span className="text-xs bg-ink-800 text-ink-400 px-2 py-0.5 rounded">
-                            {MODE_LABELS[s.mode] ?? s.mode}
-                          </span>
-                        </td>
-                        <td className="py-2.5 text-center text-ink-300">{total}</td>
-                        <td className="py-2.5 text-center">
-                          <span className={`font-bold ${pct >= 70 ? 'text-sage-400' : pct >= 40 ? 'text-amber-400' : 'text-rose-400'}`}>
-                            {pct}%
-                          </span>
-                        </td>
-                        <td className="py-2.5 text-center text-ink-500">
-                          {duration !== null ? `${duration} min` : '—'}
-                        </td>
-                        <td className="py-2.5 text-right">
-                          <span className="text-xs text-amber-500 hover:text-amber-400 transition-colors">
-                            Ver
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        )}
-      </main>
+    <div className="flex flex-col">
+      <PageHead title={`${filtered.length} ${filtered.length === 1 ? 'sesión' : 'sesiones'}`}>
+        <Select value={filterSubject} onChange={(e) => setFilterSubject(e.target.value)} aria-label="Asignatura">
+          <option value="">Todas las asignaturas</option>
+          {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </Select>
+        <Select value={filterMode} onChange={(e) => setFilterMode(e.target.value)} aria-label="Modo">
+          <option value="">Todos los modos</option>
+          {Object.entries(MODE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </Select>
+      </PageHead>
+      {filtered.length === 0 ? (
+        <EmptyState title={filterSubject || filterMode ? 'Ninguna sesión con esos filtros' : 'Ninguna sesión terminada'}
+          action={filterSubject || filterMode ? <Button variant="secondary" onClick={() => { setFilterSubject(''); setFilterMode(''); }}>Quitar filtros</Button> : undefined} />
+      ) : (
+        <table className="h-tabla tabla-fija sesiones">
+          <colgroup><col style={{ width: 110 }} /><col /><col className="solo-ancho" style={{ width: 190 }} /><col style={{ width: 84 }} /><col style={{ width: 150 }} /><col className="solo-ancho" style={{ width: 84 }} /></colgroup>
+          <thead><tr><th>Día</th><th>Asignatura</th><th className="solo-ancho">Modo</th><th className="h-num">Preguntas</th><th className="h-num">Acierto</th><th className="h-num solo-ancho">Duración</th></tr></thead>
+          <tbody>
+            {filtered.map((s) => {
+              const total = s.questionIds.length;
+              const pct = total === 0 ? 0 : Math.round((s.answers.filter((a) => a.result === 'CORRECT').length / total) * 100);
+              const mixed = (s.subjectIds?.length ?? 0) > 1;
+              const minutes = s.finishedAt ? Math.round((new Date(s.finishedAt).getTime() - new Date(s.createdAt).getTime()) / 60000) : null;
+              const open = () => navigate(`/results/${s.id}`);
+              return (
+                <tr key={s.id} tabIndex={0} className="cursor-pointer" onClick={open} onKeyDown={(e) => { if (e.key === 'Enter') open(); }}>
+                  <td className="text-ink-400">{new Date(s.createdAt).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}</td>
+                  <td><span className="nombre" title={mixed ? s.subjectIds!.map((id) => subjectMap[id]?.name).filter(Boolean).join(', ') : undefined}>
+                    {(mixed ? s.subjectIds!.slice(0, 3) : [s.subjectId]).map((id) => <i key={id} className="h-canal" data-look="data" style={{ background: subjectMap[id]?.color }} />)}
+                    <b>{mixed ? `${s.subjectIds!.length} asignaturas` : subjectMap[s.subjectId]?.name ?? 'Asignatura borrada'}</b></span></td>
+                  <td className="solo-ancho text-ink-400">{MODE_LABELS[s.mode] ?? s.mode}</td>
+                  <td className="h-num">{total}</td>
+                  <td><span className="medida"><span className="h-prog h-neutro" style={{ '--v': pct / 100 } as React.CSSProperties} />{pct} %</span></td>
+                  <td className="h-num solo-ancho text-ink-400">{minutes !== null && `${minutes} min`}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }

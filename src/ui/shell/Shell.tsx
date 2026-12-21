@@ -11,6 +11,8 @@ import { Guide } from '@/ui/components/Guide';
 import { SyncState } from '@/ui/components/HoardChip';
 import { NewSubject } from './NewSubject';
 import { useAppData } from './appData';
+import { useGestures } from './useGestures';
+import { hoardThing } from '@/ui/components/FamilyAddress';
 
 const TEACHER = [['clases', 'Clases'], ['examenes', 'Exámenes'], ['rubricas', 'Rúbricas'], ['entregas', 'Corrección'], ['analisis', 'Análisis']];
 /** Screens where the person is answering, reading or listening: the side list steps aside. */
@@ -34,6 +36,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState('');
   const [install, setInstall] = useState<Event | null>(null);
   const page = useRef<HTMLElement>(null);
+  useGestures({ answering: FOCUS.test(pathname), newSubject: () => setCreating(true) });
 
   useEffect(() => { if (!subjects.length) void loadSubjects(); }, []);
   useEffect(() => { void refresh(); }, [subjects, rev, pathname]);
@@ -102,7 +105,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="grupo"><span>Asignaturas</span>
           <button type="button" className="h-btn h-btn-0 h-btn-s h-btn-i" aria-label="Nueva asignatura" title="Nueva asignatura" onClick={() => setCreating(true)}><Icon n="plus" size={14} /></button></div>
         {subjects.map((s) => (
-          <NavLink key={s.id} to={`/subject/${s.id}`} className="h-fila" aria-current={pathname.startsWith(`/subject/${s.id}`) || pathname.endsWith(`/${s.id}`) ? 'true' : undefined} title={s.name}>
+          <NavLink key={s.id} to={`/subject/${s.id}`} className="h-fila" aria-current={pathname.startsWith(`/subject/${s.id}`) || pathname.endsWith(`/${s.id}`) ? 'true' : undefined} title={s.name} data-hoard-drop={hoardThing('subject', s.id, s.name)['data-hoard-thing']}>
             <i className="h-canal" data-look="data" style={{ background: s.color }} /><span className="h-crece">{s.name}</span>{numbers[s.id]?.due ? <small>{numbers[s.id].due}</small> : null}
           </NavLink>
         ))}

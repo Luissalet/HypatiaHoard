@@ -3,13 +3,14 @@ import { useSearchParams } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '@/data/db';
 import { subjectRepo } from '@/data/repos';
+import { useStore } from '@/ui/store';
 import { deliverableRepo, gradingConfigRepo } from '@/data/deliverableRepo';
 import { useHoardMode } from '@/data/hoardMode';
 import { calcGradeBreakdown } from '@/domain/grading';
 import { isDeliverableCompleted } from '@/domain/models';
 import type { Deliverable, DeliverableStatus, DeliverableType, Subject, SubjectGradingConfig } from '@/domain/models';
 import { Button, Modal } from '@/ui/components';
-import { useFamilyArrival } from '@/ui/components/FamilyAddress';
+import { useFamilyArrival, hoardThing } from '@/ui/components/FamilyAddress';
 import { MenuButton } from '@/ui/components/Menu';
 import { PageHead } from '@/ui/components/PageHead';
 import { StudyCalendarPanel } from '@/ui/components/StudyCalendarPanel';
@@ -165,7 +166,8 @@ export function DeliverablesPage() {
     setAll(items);
     setConfigs(Object.fromEntries(await Promise.all(found.map(async (s) => [s.id, await gradingConfigRepo.get(s.id)] as const))));
   };
-  useEffect(() => { void load(); }, []);
+  const rev = useStore((st) => st.hoardStatus?.rev);
+  useEffect(() => { void load(); }, [rev]);
 
   const change = async (id: string, patch: Partial<Deliverable>) => {
     await deliverableRepo.update(id, patch);
@@ -234,7 +236,7 @@ export function DeliverablesPage() {
           {rows.length === 0 ? (
             <div className="h-vacio"><b>{finished.length ? 'Nada pendiente' : 'No hay entregas'}</b><button type="button" className="h-btn" onClick={() => startNew('activity')}>Añadir entrega</button></div>
           ) : (
-            <table className="h-tabla tabla-fija">
+            <table className="h-tabla tabla-fija entregas">
               <colgroup><col /><col className="solo-ancho" style={{ width: 170 }} /><col className="solo-ancho" style={{ width: 90 }} /><col style={{ width: 168 }} /><col style={{ width: 128 }} /><col className="solo-ancho" style={{ width: 74 }} /><col style={{ width: 44 }} /></colgroup>
               <thead><tr><th>Entrega</th><th className="solo-ancho">Asignatura</th><th className="solo-ancho">Tipo</th><th>Fecha</th><th>Estado</th><th className="solo-ancho h-num">Nota</th><th /></tr></thead>
               <tbody>
@@ -242,7 +244,7 @@ export function DeliverablesPage() {
                   const over = isDeliverableCompleted(d.status);
                   const late = !over && d.dueDate && d.dueDate < today;
                   return (
-                    <tr key={d.id} ref={requestedItem === d.id ? setTarget : undefined} tabIndex={0} aria-selected={chosen?.id === d.id} data-thing={`deliverable/${d.id}`}
+                    <tr key={d.id} ref={requestedItem === d.id ? setTarget : undefined} tabIndex={0} aria-selected={chosen?.id === d.id} {...hoardThing('deliverable', d.id, d.name)}
                       onClick={() => setChosenId(d.id)} onDoubleClick={() => setDraft(d)} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setDraft(d); }}>
                       <td className={over ? 'text-ink-500' : ''}><b>{d.name}</b></td>
                       <td className="solo-ancho text-ink-300">{names[d.subjectId]?.name}</td>
@@ -262,7 +264,7 @@ export function DeliverablesPage() {
           )}
           {finished.length > 0 && <button type="button" className="h-btn h-btn-0 m-2" onClick={() => setPast(!past)}>{past ? 'Ocultar lo terminado' : `Ver ${finished.length} ${finished.length === 1 ? 'terminada' : 'terminadas'}`}</button>}
         </div>
-        <aside className="ficha h-panel">
+        <aside className="ficha debajo h-panel">
           {configs[cardSubject] && <Grade key={cardSubject} name={names[cardSubject]?.name ?? ''} config={configs[cardSubject]} deliverables={all.filter((d) => d.subjectId === cardSubject)}
             onSave={async (config) => { await gradingConfigRepo.save(config); setConfigs((prev) => ({ ...prev, [cardSubject]: config })); }} />}
           {hoard && <div className="border-t border-ink-700 px-3"><StudyCalendarPanel key={cardSubject} subjectId={cardSubject} subjectName={names[cardSubject]?.name ?? ''} /></div>}

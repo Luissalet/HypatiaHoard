@@ -1,3 +1,4 @@
+import type { Origin } from './Origins';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { syncNow, serverIdFor, localIdsFor } from '@/data/hoardSync';
 import { familyAddress } from './FamilyAddress';
@@ -81,15 +82,16 @@ export function useSubjectChanges(subjectId: string | undefined, enabled: boolea
 }
 
 /** Who proposes what, how much is left, and the decisions over all of it. */
-export function ProposalsBar({ changes }: { changes: SubjectChanges }) {
+export function ProposalsBar({ changes, origins = [] }: { changes: SubjectChanges; origins?: Origin[] }) {
   return (
     <>
       {changes.proposals.map((p) => {
+        const from = origins.find((o) => o.proposal === p.id);
         const left = p.changes.filter((c) => c.status === 'pending').map((c) => c.id);
         return (
           <div key={p.id} className="h-aviso" role="status">
             <span className="h-crece">
-              <b className="font-semibold">{p.agent ? `${p.agent[0].toUpperCase()}${p.agent.slice(1)}` : 'Un agente'} propone {p.counts.total} {p.counts.total === 1 ? 'cambio' : 'cambios'}</b>
+              <b className="font-semibold">{from ? `«${from.title}» ha cambiado` : <>{p.agent ? `${p.agent[0].toUpperCase()}${p.agent.slice(1)}` : 'Un agente'} propone {p.counts.total} {p.counts.total === 1 ? 'cambio' : 'cambios'}</>}</b>
               {left.length !== p.counts.total && `, ${left.length ? `quedan ${left.length}` : 'ya decididos'}`}
               {(p.summary || p.request) && <span className="solo-ancho text-ink-300">. {p.summary || p.request}</span>}
               {changes.error && <span className="text-rose-400">. {changes.error}</span>}

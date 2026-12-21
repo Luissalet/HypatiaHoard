@@ -15,7 +15,7 @@ from . import __version__
 from .api import ROUTERS
 from .agenda import agenda_items
 from .config import Config
-from .hoard_link import fam_agenda, fam_proposals, family
+from .hoard_link import fam_agenda, fam_gestures, fam_proposals, family
 from .hoard_link.guard import install_guard
 from .hoard_link.copilot import make_copilot_router
 from .hoard_link.config import LinkConfig
@@ -66,6 +66,7 @@ def create_app(config: Config | None = None, services: Services | None = None) -
         svc = services or Services(config)
         start_services(svc)
         app.state.services = svc
+        svc.proposals = app.state.proposals
         log.info("Hypatia's Hoard %s — data in %s", __version__, config.data_dir)
         try:
             yield
@@ -104,6 +105,7 @@ def create_app(config: Config | None = None, services: Services | None = None) -
     # What an agent proposes for a subject, to keep or discard change by change.
     app.state.proposals = proposals.build(config.data_dir, lambda: app.state.services)
     fam_proposals.install_fastapi(app, app.state.proposals)
+    fam_gestures.install_fastapi(app, app_id="hypatia", name="Hypatia", root=Path(__file__).parent)
     if notebook_router is not None:
         app.include_router(notebook_router)
 

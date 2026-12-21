@@ -32,13 +32,7 @@ export function SchedulerSettings() {
   return (
     <Card>
       <h2 className="font-display text-base text-ink-200 mb-1">Repaso espaciado</h2>
-      <p className="text-sm text-ink-500 mb-4">
-        Cómo se calcula cuándo vuelve cada pregunta. <strong className="text-ink-300">SM-2</strong> es el de siempre.{' '}
-        <strong className="text-ink-300">FSRS</strong> estima para cada pregunta su estabilidad y su dificultad y la
-        trae de vuelta justo cuando tu probabilidad de recordarla baja a la retención que elijas: suele pedir menos
-        repasos para el mismo recuerdo. Las preguntas con historial SM-2 parten de él, y Faustus califica en el chat
-        con el mismo planificador.
-      </p>
+      <p className="text-sm text-ink-400 mb-3">FSRS suele pedir menos repasos para recordar lo mismo. Al cambiar se conserva tu historial.</p>
       <div className="flex flex-col gap-4">
         <Select
           label="Planificador"

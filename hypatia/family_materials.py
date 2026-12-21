@@ -286,6 +286,12 @@ def preview(svc: Any, ref: fm.Ref) -> list[dict] | None:
     if ref.kind == "exam":
         exam = svc.store.get("exam", ref.id)
         return exam and [fm.text(_exam_markdown(exam.get("name") or "", _questions(svc, exam.get("questionIds") or []), False), format="markdown")]
+    if ref.kind == "question":
+        question = svc.store.get("question", ref.id)
+        return question and [fm.text(f"**{question_front(question)}**\n\n{answer_text(question)}", format="markdown")]
+    if ref.kind == "concept":
+        concept = svc.store.get("keyConcept", ref.id)
+        return concept and [fm.text(f"**{concept.get('title') or ''}**\n\n{concept.get('content') or ''}", format="markdown")]
     if ref.kind == "teacherExam":
         exam = _teacher(svc).get("teacherExam", ref.id)
         return exam and [fm.text(_exam_markdown(exam.get("title") or "", _questions(svc, [i["questionId"] for i in exam.get("items") or []]), False), format="markdown")]

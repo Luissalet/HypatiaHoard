@@ -9,7 +9,9 @@ from datetime import date
 
 from pydantic import BaseModel, Field
 
-from . import __version__, bank, grading, lessons, oral, pages, plan, records, study, suggest, study_calendar
+from . import __version__, bank, grading, lessons, oral, origins, pages, plan, records, study, suggest, study_calendar
+from .family_materials import source_markdown
+from .hoard_link import fam_materials as fm
 from .math_tool import compute as compute_math
 from .math_tool import continued_fraction, congruence_system, convert_base, descriptive_statistics, integer_pair, interpolate, linear_congruence, linear_system, matrix_calculate, partial_fractions, polynomial_division, polynomial_gcd, rational_taylor, values as math_values
 from .services import Services
@@ -427,6 +429,7 @@ class LessonFromDocumentArgs(BaseModel):
     use_model: bool = Field(True, description="false: deterministic extraction only (no model call).")
     save: bool = Field(True, description="false: preview (full text, concepts and question drafts), nothing stored.")
     as_page_card: bool = Field(False, description="Also add the whole lesson as a page card in the review schedule.")
+    source_ref: str = Field("", max_length=500, description="Address of the thing the document came from. Its questions are kept up to date with it.")
 
 
 class LessonRef(BaseModel):
@@ -768,8 +771,10 @@ def run_lesson_from_document(services: Services, args: LessonFromDocumentArgs) -
             if args.text or args.path:
                 raise ValueError("Elige una fuente indexada, un texto o un archivo.")
             subject = services.resolve_subject(args.subject or subject_of_sources(services, [args.source_id]))
-            return {**lessons.create_indexed(services, subject, args), "subject": subject["name"], "subjectId": subject["id"],
-                    "subjectCreated": False}
+            out = lessons.create_indexed(services, subject, args)
+            if out.get("saved"):
+                _remember_lesson(services, subject, out, f"hoard://hypatia/document/{args.source_id}", source_markdown(services, args.source_id) or "", args)
+            return {**out, "subject": subject["name"], "subjectId": subject["id"], "subjectCreated": False}
         if args.source_revision:
             raise ValueError("Indica la fuente de la versión elegida.")
         if not args.subject:
@@ -784,9 +789,23 @@ def run_lesson_from_document(services: Services, args: LessonFromDocumentArgs) -
                 subject, created = {"id": "preview", "name": args.subject.strip()}, False
         out = lessons.create(services, subject, text, (args.title or doc_title or "").strip(), label, args.topic,
                              args.language, args.max_sections, args.use_model, args.save, args.as_page_card)
+        if out.get("saved"):
+            _remember_lesson(services, subject, out, args.source_ref or args.path or "", text, args)
     except lessons.LessonInputError as error:
         raise ValueError(str(error)) from error
     return {**out, "subject": subject["name"], "subjectId": subject.get("id"), "subjectCreated": created}
+
+
+def _remember_lesson(services: Services, subject: dict, out: dict, uri: str, text: str, args: LessonFromDocumentArgs) -> None:
+    lesson = lessons.resolve_lesson(services, out["lesson"]["id"], subject["id"])
+    questions = [i for c in lesson["concepts"] for i in c.get("questionIds") or []]
+    if questions and uri and not out.get("existing"):
+        for ident in questions if args.source_ref else []:
+            question = services.store.get("question", ident)
+            if question and not question.get("sourceRef"):
+                services.store.put("question", {**question, "sourceRef": bank.clean_source_ref(args.source_ref), "updatedAt": services.now_iso()})
+        origins.remember(services, subject["id"], uri, args.title or lesson["title"], "text", text, questions,
+                         type_=fm.type_of_file(args.path) if args.path else "", topic=lesson.get("topicId") or "")
 
 
 def _lesson_scope(services: Services, ref: str | None, subject_ref: str | None) -> tuple[dict | None, dict | None]:

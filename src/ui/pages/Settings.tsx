@@ -571,12 +571,7 @@ export function SettingsPage() {
         {/* Rol */}
         <Card>
           <h2 className="font-display text-base text-ink-200 mb-1">Rol</h2>
-          <p className="text-sm text-ink-500 mb-4">
-            <strong className="text-ink-300">Estudiante</strong> es la app de siempre. <strong className="text-ink-300">Profesor</strong> añade
-            clases, generación de exámenes (del banco o con IA desde tu material, con versiones A/B), rúbricas, corrección en lote y
-            análisis de la clase, sin quitar nada: puedes seguir practicando. Los datos de alumnos se quedan en este equipo y en tu Hypatia;
-            nunca van al Gist, al banco global ni a los contribution packs.
-          </p>
+          <p className="text-sm text-ink-500 mb-4">Como profesor tienes además clases, exámenes, rúbricas y corrección. Los datos de los alumnos no salen de este equipo.</p>
           <div className="flex flex-wrap items-center gap-3">
             <RoleSwitch navigateOnTeacher />
             <Button size="sm" variant="ghost" onClick={() => navigate('/teacher')}>Abrir pantallas de Profesor</Button>
@@ -585,7 +580,7 @@ export function SettingsPage() {
 
         {/* Identity */}
         <Card>
-          <h2 className="font-display text-base text-ink-200 mb-4">Identidad</h2>
+          <h2 className="font-display text-base text-ink-200 mb-4">Alias</h2>
           <div className="flex flex-col gap-4">
             <Input
               label="Mi alias (para contribuciones)"
@@ -595,7 +590,7 @@ export function SettingsPage() {
               hint="Se añade a las preguntas que crees para identificar tu autoría en contributions packs"
             />
             <div className="flex justify-end">
-              <Button size="sm" onClick={handleSaveAlias}>Guardar alias</Button>
+              <Button variant="secondary" size="sm" onClick={handleSaveAlias}>Guardar alias</Button>
             </div>
           </div>
         </Card>
@@ -606,10 +601,7 @@ export function SettingsPage() {
         {/* ── Cloud Sync ──────────────────────────────────────────────── */}
         <Card>
           <h2 className="font-display text-base text-ink-200 mb-1">Sincronización entre dispositivos</h2>
-          <p className="text-sm text-ink-500 mb-4">
-            Sincroniza tus asignaturas, preguntas, sesiones de práctica, entregas y progreso entre PC y móvil
-            usando un GitHub Gist privado. Solo se descargan los cambios nuevos (como git).
-          </p>
+          <p className="text-sm text-ink-500 mb-4">Lleva todo entre equipos por un Gist privado de GitHub. Los PDF y los audios se quedan donde están.</p>
 
           <div className="flex flex-col gap-4">
               {/* Status */}
@@ -622,7 +614,7 @@ export function SettingsPage() {
 
               {/* Sync buttons */}
               <div className="flex flex-wrap gap-2">
-                <Button
+                <Button variant="secondary"
                   size="sm"
                   onClick={async () => {
                     setSyncing(true);
@@ -824,10 +816,7 @@ export function SettingsPage() {
         {/* Export contribution */}
         <Card>
           <h2 className="font-display text-base text-ink-200 mb-1">Exportar mis preguntas</h2>
-          <p className="text-sm text-ink-500 mb-4">
-            Genera un <code className="text-amber-400 bg-ink-900 px-1 py-0.5 rounded text-xs">contribution pack</code> para compartir con el mantenedor del banco global.
-            Puedes descargarlo como JSON o publicarlo directamente como GitHub Gist para compartir por URL.
-          </p>
+          <p className="text-sm text-ink-500 mb-4">Un archivo con tus preguntas para que otra persona las importe.</p>
           {!alias && (
             <p className="text-xs text-amber-400 mb-3">Define tu alias antes de exportar</p>
           )}
@@ -854,7 +843,7 @@ export function SettingsPage() {
               >
                 Descargar JSON
               </Button>
-              <Button
+              <Button variant="secondary"
                 size="sm"
                 onClick={handleExportToGist}
                 disabled={!exportSubjectId || exportingGist}
@@ -898,10 +887,7 @@ export function SettingsPage() {
                   />
                   <div className="flex flex-col gap-1">
                     <p className="text-xs text-ink-300 font-medium">Código QR para compartir</p>
-                    <p className="text-xs text-ink-500 leading-relaxed">
-                      Muéstralo en clase: tus compañeros escanean el QR, copian la URL y la pegan en{' '}
-                      <span className="text-ink-400">Ajustes → Importar contribuciones → Importar por URL</span>.
-                    </p>
+                    <p className="text-xs text-ink-500 leading-relaxed">Quien lo escanee copia la dirección y la pega en Ajustes, Importar contribuciones.</p>
                     <button
                       onClick={() => setImportUrl(lastGistUrl)}
                       className="text-xs text-amber-400 hover:text-amber-300 text-left transition-colors mt-0.5 underline underline-offset-2"
@@ -917,14 +903,10 @@ export function SettingsPage() {
           </div>
         </Card>
 
-        {/* Exportar paquete del marketplace */}
+        {/* Paquete para el marketplace */}
         <Card>
-          <h2 className="font-display text-base text-ink-200 mb-1">Exportar paquete del marketplace</h2>
-          <p className="text-sm text-ink-500 mb-4">
-            Genera un paquete <code className="text-amber-400 bg-ink-900 px-1 py-0.5 rounded text-xs">.examcoach.zip</code> (manifest + banco de preguntas + recursos)
-            listo para subir como <span className="text-ink-400">GitHub Release</span> y publicarlo en el marketplace.
-            Útil para mover las asignaturas que creaste en la app desplegada a paquetes instalables.
-          </p>
+          <h2 className="font-display text-base text-ink-200 mb-1">Paquete para el marketplace</h2>
+          <p className="text-sm text-ink-500 mb-4">Un .zip con la asignatura entera, listo para publicarlo en el marketplace.</p>
           <div className="flex flex-col gap-3">
             <Select
               label="Asignatura"
@@ -948,7 +930,7 @@ export function SettingsPage() {
               >
                 Descargar todas ({subjects.length})
               </Button>
-              <Button
+              <Button variant="secondary"
                 size="sm"
                 onClick={handleExportMarketplacePackage}
                 disabled={!pkgExportSubjectId || exportingPkg}
@@ -964,13 +946,9 @@ export function SettingsPage() {
         {/* Exportar banco compacto para ChatGPT */}
         <Card>
           <h2 className="font-display text-base text-ink-200 mb-1">
-            Exportar banco compacto (para ChatGPT)
+            Lista corta de preguntas
           </h2>
-          <p className="text-sm text-ink-500 mb-4">
-            Exporta preguntas en formato ultra-compacto (solo tipo, prompt y hash).
-            Ideal para pasarle a ChatGPT el banco de preguntas existente y evitar repeticiones
-            al crear contribution packs.
-          </p>
+          <p className="text-sm text-ink-500 mb-4">Solo el tipo y el enunciado, para que un asistente no repita las que ya tienes.</p>
 
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-3">
@@ -985,7 +963,7 @@ export function SettingsPage() {
                     <option key={s.id} value={s.id}>{s.name}</option>
                   ))}
                 </Select>
-                <Button
+                <Button variant="secondary"
                   size="sm"
                   onClick={handleExportCompactSubject}
                   disabled={!compactExportSubjectId}
@@ -995,7 +973,7 @@ export function SettingsPage() {
               </div>
 
               <div className="flex flex-col justify-end">
-                <Button
+                <Button variant="secondary"
                   size="sm"
                   onClick={handleExportAllCompact}
                   disabled={subjects.length === 0}
@@ -1036,11 +1014,8 @@ export function SettingsPage() {
 
         {/* Generate contribution guide */}
         <Card>
-          <h2 className="font-display text-base text-ink-200 mb-1">Guía de contribución personalizada</h2>
-          <p className="text-sm text-ink-500 mb-4">
-            Genera una guía <code className="text-amber-400 bg-ink-900 px-1 py-0.5 rounded text-xs">GUIA_CONTRIBUTION_PACKS.md</code> con los slugs exactos de tus asignaturas y temas.
-            Comparte esta guía con tus compañeros o con ChatGPT para que genere packs compatibles con tu banco.
-          </p>
+          <h2 className="font-display text-base text-ink-200 mb-1">Guía para escribir preguntas</h2>
+          <p className="text-sm text-ink-500 mb-4">Los nombres exactos de tus asignaturas y temas, para que un asistente escriba preguntas que se puedan importar.</p>
           <Button size="sm" variant="secondary" onClick={downloadContributionGuide}>
             Descargar guía personalizada
           </Button>
@@ -1049,10 +1024,7 @@ export function SettingsPage() {
         {/* Import contribution (maintainer mode) */}
         <Card>
           <h2 className="font-display text-base text-ink-200 mb-1">Importar contribuciones</h2>
-          <p className="text-sm text-ink-500 mb-4">
-            Modo mantenedor: importa packs de tus compañeros y fusiónelos con el banco global. Dedupe automático por contenido.
-            Puedes seleccionar un archivo JSON o pegar directamente una URL (GitHub Gist u otra URL pública al JSON).
-          </p>
+          <p className="text-sm text-ink-500 mb-4">De un archivo JSON o de una dirección. Las repetidas no entran.</p>
 
           {importMsg && (
             <div className={`mb-4 px-3 py-2.5 rounded-lg text-sm border ${
@@ -1085,7 +1057,7 @@ export function SettingsPage() {
                   placeholder="https://gist.github.com/usuario/abc123 o URL directa al JSON"
                   className="flex-1 bg-ink-800 border border-ink-600 rounded-lg px-3 py-1.5 text-sm text-ink-200 placeholder-ink-600 focus:outline-none focus:border-amber-500/60"
                 />
-                <Button
+                <Button variant="secondary"
                   size="sm"
                   onClick={handleImportFromUrl}
                   disabled={!importUrl.trim() || importingUrl}
@@ -1094,9 +1066,7 @@ export function SettingsPage() {
                   Importar
                 </Button>
               </div>
-              <p className="text-xs text-ink-600">
-                Las URLs de GitHub Gist se convierten automáticamente a su versión raw.
-              </p>
+              
             </div>
           </div>
 
@@ -1132,7 +1102,7 @@ export function SettingsPage() {
                 ))}
               </div>
               <div className="flex gap-2 mt-4">
-                <Button
+                <Button variant="secondary"
                   size="sm"
                   onClick={handleRetryWithMappings}
                   disabled={unmatchedTopics.some((ut) => !topicMappings[`${ut.subjectKey}::${ut.topicKey}`])}
@@ -1161,9 +1131,7 @@ export function SettingsPage() {
         {/* Anki Import */}
         <Card>
           <h2 className="font-display text-base text-ink-200 mb-2">Importar desde Anki</h2>
-          <p className="text-xs text-ink-500 mb-3">
-            Importa tarjetas desde un archivo .tsv exportado de Anki. Las tarjetas se crearán como preguntas de tipo Desarrollo en la asignatura que elijas.
-          </p>
+          <p className="text-xs text-ink-500 mb-3">Un archivo .tsv. Cada tarjeta entra como pregunta de desarrollo.</p>
           <div className="flex flex-col gap-3">
             <Select
               value={exportSubjectId}
@@ -1228,9 +1196,7 @@ export function SettingsPage() {
         {importHistory.length > 0 && (
   <Card>
     <h2 className="font-display text-base text-ink-200 mb-1">Historial de importaciones</h2>
-    <p className="text-sm text-ink-500 mb-4">
-      Puedes revertir cualquier contribution pack importado. Esto elimina las preguntas de ese pack de tu base de datos.
-    </p>
+    <p className="text-sm text-ink-500 mb-4">Quitar una importación borra sus preguntas.</p>
     {undoMsg && (
       <p className="text-sm text-sage-400 mb-3">{undoMsg}</p>
     )}
@@ -1320,10 +1286,7 @@ export function SettingsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-ink-300 font-medium">Protección contra borrado automático</p>
-                <p className="text-xs text-ink-500 mt-0.5">
-                  Chrome puede borrar datos de IndexedDB cuando el disco está lleno.
-                  El storage persistente lo evita.
-                </p>
+                <p className="text-xs text-ink-500 mt-0.5">Sin esto, el navegador puede borrar los datos si falta espacio en el disco.</p>
               </div>
               {isPersistent === null ? (
                 <span className="text-xs text-ink-600">–</span>
@@ -1343,22 +1306,13 @@ export function SettingsPage() {
                 </Button>
               )}
             </div>
-            {isPersistent === false && (
-              <p className="text-xs text-ink-600">
-                Chrome suele conceder el permiso automáticamente si la app está instalada como PWA
-                o si la usas frecuentemente.
-              </p>
-            )}
           </div>
 
           {/* File System Access API / OPFS */}
           <div className="flex flex-col gap-3">
             <div>
               <p className="text-sm text-ink-300 font-medium">Almacenamiento externo para archivos</p>
-              <p className="text-xs text-ink-500 mt-0.5">
-                Guarda PDFs fuera de IndexedDB para evitar el límite de quota del navegador.
-                En escritorio elige una carpeta del disco; en móvil se usa el almacenamiento interno de la app.
-              </p>
+              <p className="text-xs text-ink-500 mt-0.5">En una carpeta del equipo, para no llenar el espacio del navegador.</p>
             </div>
 
             {fsaFolderName ? (
@@ -1400,8 +1354,8 @@ export function SettingsPage() {
                   {migrationResult && (
                     <p className="text-xs text-ink-400">
                       {migrationResult.migrated} archivos migrados
-                      {migrationResult.freedBytes > 0 && ` · ${formatBytes(migrationResult.freedBytes)} liberados`}
-                      {migrationResult.failed > 0 && ` · ${migrationResult.failed} fallaron`}
+                      {migrationResult.freedBytes > 0 && `, ${formatBytes(migrationResult.freedBytes)} liberados`}
+                      {migrationResult.failed > 0 && `, ${migrationResult.failed} fallaron`}
                     </p>
                   )}
                 </div>
@@ -1418,22 +1372,14 @@ export function SettingsPage() {
                 >
                   Elegir carpeta de disco
                 </Button>
-                <p className="text-xs text-ink-600">
-                  Se pedirá permiso de lectura/escritura. El permiso se renueva automáticamente
-                  en Chrome cada vez que abres la app.
-                </p>
+                
               </div>
             ) : opfsSupported ? (
               /* ── Solo OPFS disponible (Android / Firefox / Safari) ─────── */
               <div className="flex flex-col gap-3">
                 <div className="px-3 py-2.5 bg-ink-600 border border-sky-500/20 rounded-lg">
                   <p className="text-xs text-sky-300 font-medium mb-1">Almacenamiento interno disponible</p>
-                  <p className="text-xs text-ink-400">
-                    En Android Chrome no es posible elegir una carpeta del sistema, pero puedes activar
-                    el <strong className="text-sky-300">almacenamiento interno de la app</strong> (OPFS).
-                    Los PDFs se guardarán en el almacenamiento privado del navegador, sin límite de quota
-                    y sin necesidad de permisos extra. Los archivos no son visibles en el explorador de archivos del sistema.
-                  </p>
+                  <p className="text-xs text-ink-400">Los PDF se guardan en el espacio propio de la app, sin el límite del navegador.</p>
                 </div>
                 <Button
                   size="sm"
@@ -1469,7 +1415,7 @@ export function SettingsPage() {
 
         {/* Danger zone */}
         <Card className="border-rose-500/20">
-          <h2 className="font-display text-base text-rose-400 mb-1">Zona de peligro</h2>
+          <h2 className="font-display text-base text-rose-400 mb-1">Borrar los datos</h2>
           <p className="text-sm text-ink-500 mb-4">
             {hoard
               ? 'Elimina los datos de este navegador. El servidor de Hypatia los conserva y se vuelven a descargar en la siguiente sincronización.'
@@ -1483,11 +1429,8 @@ export function SettingsPage() {
           {/* Developer tools: writes public/question-images/ through the Vite dev server. Under Hypatia's
               Hoard the images already reach the local server with every sync, so there is nothing to do. */}
         {!hoard && <Card>
-          <h2 className="font-display text-base text-ink-200 mb-1">Herramientas de mantenedor</h2>
-          <p className="text-sm text-ink-500 mb-4">
-            Sincroniza las imágenes guardadas en IndexedDB con <code className="text-amber-400 bg-ink-900 px-1 py-0.5 rounded text-xs">public/question-images/</code> para poder commitearlas al repositorio.
-            Solo funciona en modo desarrollo (<code className="text-amber-400 bg-ink-900 px-1 py-0.5 rounded text-xs">npm run dev</code>).
-          </p>
+          <h2 className="font-display text-base text-ink-200 mb-1">Imágenes del repositorio</h2>
+          <p className="text-sm text-ink-500 mb-4">Copia las imágenes a public/question-images. Solo en desarrollo.</p>
           <Button
             size="sm"
             variant="secondary"
@@ -1512,7 +1455,7 @@ export function SettingsPage() {
         </Card>}
         {/* About */}
         <div className="text-center text-xs text-ink-700 pb-4">
-          <p>{hoard ? "Hypatia's Hoard · local-first · servidor en tu PC · tus datos son tuyos" : 'StudyApp · local-first · sin backend · tus datos son tuyos'}</p>
+          <p>{hoard ? "Hypatia's Hoard" : 'StudyApp'}</p>
           <p className="mt-1">Hypatia's Hoard · v2.1.0</p>
         </div>
       </main>
@@ -1620,7 +1563,7 @@ export function SettingsPage() {
               <Button variant="ghost" onClick={async () => { setPackPreview(null); if (fileQueue.length > 0) await processNextInQueue(fileQueue); else setQueueTotal(0); }}>
                 {fileQueue.length > 0 ? 'Saltar' : 'Cancelar'}
               </Button>
-              <Button onClick={() => handleConfirmImport()} disabled={importing || ('newQuestionsCount' in packPreview && (packPreview as any).newQuestionsCount === 0)}>
+              <Button variant="secondary" onClick={() => handleConfirmImport()} disabled={importing || ('newQuestionsCount' in packPreview && (packPreview as any).newQuestionsCount === 0)}>
                 {importing ? 'Importando…' : 'newQuestionsCount' in packPreview && (packPreview as any).newQuestionsCount > 0
                   ? `Importar ${(packPreview as any).newQuestionsCount} preguntas nuevas`
                   : 'Sin preguntas nuevas'}

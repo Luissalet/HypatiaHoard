@@ -5,12 +5,14 @@
 - `GET /api/health` identifies the service as `hypatia-hoard`. `GET /api/status` reports model capabilities and the current study revision.
 - `GET /api/agent/tools` returns the app tool names, descriptions and schemas. Call a tool with `POST /api/agent/call`, the app's Bearer token and a JSON body containing `name` and optional `arguments`.
 - `POST /api/study/calendar/export` returns the filtered study events and iCalendar text from the same snapshot. `GET /api/family/agenda` requires the app's Bearer token and exposes exam dates, pending deliverables, due reviews and study-plan days.
+- `GET /api/study/today` returns the exam date of each subject and what is coming in the next days (`days`, 14 by default).
+- `POST /api/study/origins` lists the originals of the questions (`subject`, `uri`), and with `look` (default) reads them again and opens a proposal over the questions that changed. `ids` adds the question ids. States: `ok`, `changed`, `away`, `gone`.
 - `POST /api/study/plan` builds or saves a study plan, and `POST /api/study/plan/clear` clears the saved plan.
 - `PUT /api/notebook/sources/upload` uploads a notebook source. `POST /api/notebook/studio/{id}/to-questions`, `/to-concepts` and `/to-page` can turn finished items into questions, concepts and review pages respectively.
 
 | Area | App tools |
 | --- | --- |
-| Study bank and practice | `subjects_list`, `topics_list`, `questions_search`, `question_get`, `questions_add`, `question_update`, `question_delete`, `cards_due`, `card_review`, `page_card_add`, `pages_list`, `answer_grade`, `weak_topics`, `exam_mock`, `study_stats`, `key_concepts`, `key_concept_add`, `questions_suggest`, `questions_suggest_accept`, `lesson_from_document`, `lesson_get`, `concept_mastery`, `lesson_delete`, `study_plan`, `study_calendar_export`, `deliverables_upcoming` |
+| Study bank and practice | `subjects_list`, `subject_create`, `cards_import`, `deliverable_add`, `study_origins`, `topics_list`, `questions_search`, `question_get`, `questions_add`, `question_update`, `question_delete`, `cards_due`, `card_review`, `page_card_add`, `pages_list`, `answer_grade`, `weak_topics`, `exam_mock`, `study_stats`, `key_concepts`, `key_concept_add`, `questions_suggest`, `questions_suggest_accept`, `lesson_from_document`, `lesson_get`, `concept_mastery`, `lesson_delete`, `study_plan`, `study_calendar_export`, `deliverables_upcoming` |
 | Oral review | `oral_card_next`, `oral_card_answer`, `oral_speak` |
 | Objection rehearsal | `rehearsal_prepare`, `rehearsal_check`, `rehearsal_get`, `rehearsal_undo` |
 | Notebook | `notebook_sources`, `source_add`, `notebook_search`, `notebook_ask`, `studio_generate`, `studio_get`, `studio_to_questions`, `studio_list`, `tutor_turn` |

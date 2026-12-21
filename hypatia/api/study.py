@@ -9,8 +9,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
 from .. import agent_tools as tools
-from .. import agenda, oral, plan
+from .. import agenda, oral, origins, plan
 from ..notebook import tools as notebook_tools
+from ..study_tools import OriginsArgs, study_origins as run_origins
 from .deps import services
 
 router = APIRouter(prefix="/api/study")
@@ -34,6 +35,7 @@ def calendar_export(request: Request, body: tools.StudyCalendarArgs):
 def today(request: Request, days: int = Query(14, ge=1, le=60)):
     """What is coming in the next days (exams, deliverables, days of the plans) and the exam date of each subject."""
     svc = services(request)
+    origins.check_later(svc, svc.proposals)
     start = svc.now().astimezone().date()
     exams = {}
     for subject in svc.store.list("subject"):
@@ -43,6 +45,12 @@ def today(request: Request, days: int = Query(14, ge=1, le=60)):
             exams[subject["id"]] = str(found)[:10]
     items = [i for i in agenda.agenda_items(svc, start, start + timedelta(days=days)) if i.get("kind") != "cards"]
     return {"today": start.isoformat(), "exams": exams, "items": items}
+
+
+@router.post("/origins")
+def study_origins(request: Request, body: OriginsArgs):
+    """Where the questions came from; with ``look``, what their originals say now, as proposals."""
+    return _run(run_origins, request, body)
 
 
 @router.post("/plan")

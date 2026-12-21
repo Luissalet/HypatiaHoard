@@ -574,7 +574,7 @@ export function OralReviewPage() {
               </p>
             )}
             <div>
-              <Button onClick={start} data-testid="oral-start">{stage === 'done' ? 'Otra tanda' : 'Empezar'} <span className="opacity-60 text-xs">[Enter]</span></Button>
+              <Button onClick={start} data-testid="oral-start">{stage === 'done' ? 'Otra tanda' : 'Empezar'} <kbd>Intro</kbd></Button>
             </div>
             {error && <p className="text-sm text-rose-400" role="alert">{error}</p>}
           </section>
@@ -700,7 +700,7 @@ export function OralReviewPage() {
                     <Button onClick={() => void hear(card)} data-testid="oral-answer-now">Responder ahora <span className="opacity-60 text-xs">[Espacio]</span></Button>
                   )}
                   {stage === 'result' && result?.recorded && (
-                    <Button onClick={() => void advance()} data-testid="oral-next">Siguiente <span className="opacity-60 text-xs">[Enter]</span></Button>
+                    <Button onClick={() => void advance()} data-testid="oral-next">Siguiente <kbd>Intro</kbd></Button>
                   )}
                   {!settled && correction === null && !grading && (
                     <>

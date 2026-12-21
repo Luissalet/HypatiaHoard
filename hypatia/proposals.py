@@ -15,7 +15,7 @@ from .hoard_link import fam_proposals
 from .hoard_link.fam_proposals import MISSING
 
 QUESTION_FIELDS = ("type", "topicId", "prompt", "options", "correctOptionIds", "clozeText", "blanks", "modelAnswer", "numericAnswer",
-                   "keywords", "explanation", "difficulty", "tags", "notes", "starred", "pageHtml")
+                   "keywords", "explanation", "difficulty", "tags", "notes", "starred", "pageHtml", "sourceRef")
 TOPIC_FIELDS = ("title", "order", "pdfFilename")
 CONCEPT_FIELDS = ("category", "topicId", "title", "content", "tags")
 DELIVERABLE_FIELDS = ("name", "type", "status", "dueDate", "dueTime")
@@ -30,7 +30,7 @@ REHEARSE = frozenset({
     "subjects_list", "topics_list", "questions_search", "question_get", "key_concepts", "pages_list", "deliverables_upcoming", "record_get"})
 LABELS = {"prompt": "enunciado", "options": "opciones", "correctOptionIds": "respuesta correcta", "clozeText": "texto", "blanks": "huecos",
           "modelAnswer": "respuesta", "numericAnswer": "resultado", "keywords": "palabras clave", "explanation": "explicación",
-          "difficulty": "dificultad", "tags": "etiquetas", "notes": "nota", "starred": "marca", "topicId": "tema", "pageHtml": "página",
+          "difficulty": "dificultad", "tags": "etiquetas", "notes": "nota", "starred": "marca", "topicId": "tema", "pageHtml": "página", "sourceRef": "origen",
           "title": "título", "content": "contenido", "category": "tipo", "order": "orden", "name": "nombre", "examDate": "fecha de examen",
           "color": "color", "status": "estado", "dueDate": "fecha", "dueTime": "hora", "type": "tipo"}
 
