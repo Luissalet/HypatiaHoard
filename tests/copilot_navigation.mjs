@@ -61,14 +61,14 @@ async function hoardJson(path) {
 }
 globalThis.__copilotTest = { useState, useEffect, useRef, React, hoardJson,
   useLocation: () => ({ pathname: location.hash.slice(1) || '/', search: '', hash: '' }),
-  useHoardMode: () => true, useTheme: () => ({ theme: 'dark' }), TEACHER_KIND_TABLE: {}, FaustusMark: () => null, Icon: () => null, createPortal: node => node };
+  useHoardMode: () => true, useTheme: () => ({ theme: 'dark' }), TEACHER_KIND_TABLE: {}, FaustusMark: () => null };
 globalThis.MutationObserver = class { observe() {} disconnect() {} };
 globalThis.localStorage = { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) };
 
 const stripImports = source => source.replace(/^import[\s\S]*?;\r?\n/gm, '');
 const source = stripImports(fs.readFileSync('src/data/hoardSyncCore.ts', 'utf8')) + '\n' +
   stripImports(fs.readFileSync('src/data/copilotCore.ts', 'utf8')) + '\n' +
-  'const { useState, useEffect, useRef, useLocation, React, hoardJson, useHoardMode, useTheme, TEACHER_KIND_TABLE, FaustusMark, Icon, createPortal } = globalThis.__copilotTest;\n' +
+  'const { useState, useEffect, useRef, useLocation, React, hoardJson, useHoardMode, useTheme, TEACHER_KIND_TABLE, FaustusMark } = globalThis.__copilotTest;\n' +
   stripImports(fs.readFileSync(process.env.COPILOT_HOST_SOURCE || 'src/ui/components/FaustusCopilot.tsx', 'utf8'));
 const js = ts.transpileModule(source, { compilerOptions: {
   target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022, jsx: ts.JsxEmit.React,
@@ -91,7 +91,6 @@ function setup(paused, initialHash = '#/subject/A') {
   host = { current: undefined, replaceChildren(panel) { this.current?.remove(); this.current = panel; panel.isConnected = true; } };
   globalThis.document = {
     title: 'Hypatia', documentElement: { lang: 'es', dataset: { theme: 'dark' } },
-    getElementById: id => id === 'faustus-slot' ? {} : null,
     querySelector: selector => selector === 'h1' ? { textContent: dom.heading } : null,
     querySelectorAll: selector => selector.startsWith('#root') ? [{
       type: 'text', disabled: false, value: dom.field, labels: [{ textContent: 'Name' }], getClientRects: () => [{}],
