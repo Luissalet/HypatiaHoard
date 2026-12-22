@@ -210,6 +210,8 @@ def run_notebook_search(services: Any, args: NotebookSearchArgs) -> dict[str, An
     out: dict[str, Any] = {"passages": [retrieval.addressed_passage(p) for p in found["passages"]]}
     if found["note"]:
         out["note"] = found["note"]
+    if found.get("wordsOnly"):
+        out["words_only"] = found["wordsOnly"]
     return out
 
 

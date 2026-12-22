@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from ..hoard_link import Unavailable, fam_embed
 
@@ -68,6 +68,9 @@ def chat(services: Any, messages: list[dict[str, Any]], *, max_tokens: int = 204
 _NOBODY = frozenset({"hub_down", "app_down", "app_missing", "tool_missing"})
 
 
+_STOPPED = frozenset({"hub_down", "app_down"})  # ...and these, that it will be back
+
+
 def _borges_missing(res: dict[str, Any]) -> bool:
     return str(res.get("kind") or "") in _NOBODY or "embeddings_disabled" in str(res.get("error") or "")
 
@@ -86,12 +89,14 @@ def _link_embed(services: Any, batches: list[list[str]]) -> tuple[Optional[str],
     return services.run_async(run())
 
 
-def embed(services: Any, batches: list[list[str]], *, kind: str = "document") -> tuple[Optional[str], list[list[list[float]]]]:
+def embed(services: Any, batches: list[list[str]], *, kind: str = "document",
+          own_model: Optional[Callable[[], bool]] = None) -> tuple[Optional[str], list[list[list[float]]]]:
     """Embed several batches: (model, [vectors per batch]). Raises NoModel.
 
     The family's embedder (through the hub) answers first; only when nobody there answers
     does Hypatia's own Hoard Link embedding backend do it. The two are different models, so the model name
-    returned is the one that really made the vectors and is stored next to them."""
+    returned is the one that really made the vectors and is stored next to them. ``own_model`` is asked when the
+    family's is only stopped (not absent): False waits for it instead of mixing two models."""
     flat = [t for batch in batches for t in batch]
     if not flat:
         return None, [[] for _ in batches]
@@ -108,6 +113,8 @@ def embed(services: Any, batches: list[list[str]], *, kind: str = "document") ->
         return got.get("model") or None, out
     if not _borges_missing(got):
         raise NoModel("embeddings", str(got.get("error") or "El motor de vectores no pudo calcular los vectores"))
+    if own_model is not None and str(got.get("kind") or "") in _STOPPED and not own_model():
+        raise NoModel("embeddings", "El motor de vectores de la familia está parado")
     try:
         return _link_embed(services, batches)
     except Exception as exc:  # noqa: BLE001 - Unavailable, BackendError, transport errors

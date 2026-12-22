@@ -464,6 +464,21 @@ _NO_EMBED_TTL_S = 300.0
 _no_embed_until: "weakref.WeakKeyDictionary[Any, float]" = weakref.WeakKeyDictionary()
 
 
+def forget_miss(services: Any) -> None:
+    """Try to embed again now, without waiting for the end of the last miss."""
+    _no_embed_until.pop(services, None)
+
+
+def _own_model_fits(services: Any) -> bool:
+    """Whether Hypatia's own backend may make vectors while the family's is stopped: only if the library holds none
+    of another model. Two models in one library would leave half of it out of every search by meaning."""
+    held = {r["model"] or "" for r in rows(services, "SELECT DISTINCT model FROM chunk_vecs")}
+    if not held:
+        return True
+    ok, own, _reason = llm.resolve(services, "embeddings")
+    return bool(ok) and held == {own or ""}
+
+
 def embed_source(services: Any, source_id: str) -> int:
     """Add vectors for chunks without one, and replace the ones another embedding model made (vectors of two
     models cannot be compared, so a change of model re-embeds). Returns how many; 0 when no model (a miss is
@@ -487,7 +502,8 @@ def embed_source(services: Any, source_id: str) -> int:
     batches = [todo[i:i + EMBED_BATCH] for i in range(0, len(todo), EMBED_BATCH)]
     try:
         model, vectors = llm.embed(services, [[(c["heading"] + "\n" if c["heading"] else "") + c["text"]
-                                              for c in b] for b in batches], kind="document")
+                                              for c in b] for b in batches], kind="document",
+                                   own_model=lambda: _own_model_fits(services))
     except llm.NoModel:
         _no_embed_until[services] = time.monotonic() + _NO_EMBED_TTL_S
         return 0

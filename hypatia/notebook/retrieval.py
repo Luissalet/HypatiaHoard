@@ -81,23 +81,44 @@ def _fts(services: Any, query: str, source_ids: list[str], limit: int) -> dict[i
     return {r["id"]: -float(r["score"]) for r in found}
 
 
-def _vectors(services: Any, query: str, source_ids: list[str], candidates: set[int]) -> dict[int, float]:
+#: why a search went by words alone, for the person who asked
+WORDS_ONLY = {
+    "other_model": "Búsqueda solo por palabras: los vectores guardados son de otro modelo.",
+    "no_model": "Búsqueda solo por palabras: el motor de vectores no responde.",
+}
+
+
+def _vectors(services: Any, query: str, source_ids: list[str], candidates: set[int],
+             why: Optional[dict[str, Any]] = None) -> dict[int, float]:
     """Cosine scores of the best chunks in scope (every stored vector is scored, in blocks) plus the lexical
-    candidates. Empty when nothing is embedded or the stored vectors come from another model than the query's."""
+    candidates. Empty when they cannot be compared with the query; ``why["code"]`` then says the reason:
+    ``not_indexed`` (nothing in scope has a vector), ``no_model`` (nobody embeds the query now) or ``other_model``
+    (the stored vectors were made by another model). Vectors of another model are queued to be made again."""
+    why = {} if why is None else why
     if not source_ids:
         return {}
-    have = row(services, f"SELECT v.model AS model, COUNT(*) AS n FROM chunk_vecs v JOIN chunks c ON c.id=v.chunk_id"
-                         f" WHERE c.source_id IN ({_marks(source_ids)}) GROUP BY v.model ORDER BY n DESC LIMIT 1",
-               source_ids)
-    if not have or not have["n"]:
+    held = rows(services, f"SELECT v.model AS model, COUNT(*) AS n FROM chunk_vecs v JOIN chunks c ON c.id=v.chunk_id"
+                          f" WHERE c.source_id IN ({_marks(source_ids)}) GROUP BY v.model ORDER BY n DESC",
+                source_ids)
+    if not held:
+        why["code"] = "not_indexed"
         return {}
+    have = held[0]
     try:  # providers that are not there are put to rest for a minute (query_embed.py): a miss costs milliseconds
         model, qv = llm.embed_query(services, query, model=have["model"])
     except llm.NoModel:
-        return {}
+        qv = []
     if not qv:
+        why["code"] = "no_model"
         return {}
-    if model and have["model"] and model != have["model"]:
+    if model and have["model"] and model != have["model"]:  # the fewer vectors of the model that embeds now still count
+        have = next((h for h in held if h["model"] == model), None)
+    if model and any(h["model"] != model for h in held):
+        from . import worker
+
+        why["remaking"] = worker.submit_remake(services, source_ids, model)
+    if have is None:
+        why["code"] = "other_model"
         return {}
     sql = (f"SELECT v.chunk_id AS id, v.vec AS vec FROM chunk_vecs v JOIN chunks c ON c.id=v.chunk_id"
            f" WHERE c.source_id IN ({_marks(source_ids)}) AND v.model=? AND v.chunk_id>? ORDER BY v.chunk_id LIMIT ?")
@@ -162,12 +183,12 @@ def load_passages(services: Any, chunk_ids: list[int]) -> list[dict[str, Any]]:
     return out
 
 
-def rank(services: Any, query: str, source_ids: list[str],
-         lex: Optional[dict[int, float]] = None) -> tuple[dict[int, float], bool]:
+def rank(services: Any, query: str, source_ids: list[str], lex: Optional[dict[int, float]] = None,
+         why: Optional[dict[str, Any]] = None) -> tuple[dict[int, float], bool]:
     """(score by chunk id, reranked?): the lexical candidates (`lex` when already computed), blended with the vector
     scores when there are any. The vector side embeds the query: the expensive step."""
     lex = _fts(services, query, source_ids, FTS_CANDIDATES) if lex is None else lex
-    vec = _vectors(services, query, source_ids, set(lex))
+    vec = _vectors(services, query, source_ids, set(lex), why)
     if not vec:
         return lex, False
     a, b = _minmax(lex), _minmax(vec)
@@ -187,13 +208,19 @@ def search_note(scope: dict[str, Any], passages: list[dict[str, Any]]) -> Option
 
 def answer(services: Any, query: str, scope: dict[str, Any], k: int,
            lex: Optional[dict[int, float]] = None) -> dict[str, Any]:
-    """{passages, note, scope, reranked}: the local answer within an already resolved scope."""
-    blended, reranked = rank(services, query, scope["sourceIds"], lex)
+    """{passages, note, scope, reranked, wordsOnly}: the local answer within an already resolved scope. ``wordsOnly``
+    is None when the meaning counted too, otherwise the reason it did not (see :func:`_vectors`)."""
+    why: dict[str, Any] = {}
+    blended, reranked = rank(services, query, scope["sourceIds"], lex, why)
     best = [cid for cid, _ in sorted(blended.items(), key=lambda kv: kv[1], reverse=True)[: max(1, k)]]
     passages = load_passages(services, best)
     for p in passages:
         p["score"] = round(blended.get(p["chunkId"], 0.0), 4)
-    return {"passages": passages, "note": search_note(scope, passages), "scope": scope, "reranked": reranked}
+    note, code = search_note(scope, passages), None if reranked else why.get("code")
+    if code in WORDS_ONLY:
+        said = WORDS_ONLY[code] + (" Se están rehaciendo." if why.get("remaking") else "")
+        note = f"{note} {said}" if note else said
+    return {"passages": passages, "note": note, "scope": scope, "reranked": reranked, "wordsOnly": code}
 
 
 def search(services: Any, subject_id: str, query: str, *, topic: Optional[str] = None,

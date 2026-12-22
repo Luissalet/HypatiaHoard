@@ -126,7 +126,8 @@ def search(request: Request, body: SearchBody):
     def work() -> dict[str, Any]:
         subj = svc.resolve_subject(body.subject)
         found = retrieval.search(svc, subj["id"], body.query, topic=body.topic, source_ids=body.sourceIds, k=body.k)
-        return {"passages": [retrieval.public_passage(p) for p in found["passages"]], "note": found["note"]}
+        return {"passages": [retrieval.public_passage(p) for p in found["passages"]], "note": found["note"],
+                "wordsOnly": found.get("wordsOnly")}
 
     return _run(work)
 

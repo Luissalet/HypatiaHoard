@@ -108,6 +108,82 @@ def test_a_change_of_model_re_embeds_the_old_vectors(indexed, fake, hub):
     assert sources.sources_missing_vectors(indexed, "sub1", "borges-model") == []
 
 
+def _embed_all(svc):
+    sources._no_embed_until.clear()
+    return [sources.embed_source(svc, s["id"]) for s in sources.list_sources(svc, "sub1")]
+
+
+def _models(svc):
+    return {r["model"] for r in rows(svc, "SELECT DISTINCT model FROM chunk_vecs")}
+
+
+ASKED = "filtros compartidos para imágenes convolucionales"
+
+
+def test_a_search_against_vectors_of_another_model_says_so_and_has_them_made_again(indexed, fake, hub):
+    from hypatia.notebook import worker
+
+    _embed_all(indexed)
+    assert _models(indexed) == {"borges-model"} and retrieval.search(indexed, "sub1", ASKED)["wordsOnly"] is None
+    hub.embedders["borges"] = "newer-model"              # the family changes its model
+    from hypatia.notebook import query_embed
+    query_embed.reset()
+    found = retrieval.search(indexed, "sub1", ASKED)
+    assert found["passages"] and found["reranked"] is False and found["wordsOnly"] == "other_model"
+    assert found["note"] == "Búsqueda solo por palabras: los vectores guardados son de otro modelo."    # nobody to remake them
+    worker._remade.clear()
+    w = worker.start_worker(indexed, initial_scan=False)
+    try:
+        assert retrieval.search(indexed, "sub1", ASKED)["note"].endswith("Se están rehaciendo.")
+        assert w.idle.wait(20)
+        assert _models(indexed) == {"newer-model"}
+        found = retrieval.search(indexed, "sub1", ASKED)
+        assert found["reranked"] is True and found["wordsOnly"] is None and found["note"] is None
+    finally:
+        worker.stop_worker()
+
+
+def test_the_sources_already_in_the_new_model_count_while_the_rest_is_made_again(indexed, hub):
+    _embed_all(indexed)
+    hub.embedders["borges"] = "newer-model"
+    fewest = rows(indexed, "SELECT source_id AS id FROM chunks GROUP BY source_id ORDER BY COUNT(*)")[0]["id"]
+    assert sources.embed_source(indexed, fewest) > 0 and _models(indexed) == {"borges-model", "newer-model"}
+    why = {}
+    scope = retrieval.resolve_scope(indexed, "sub1")["sourceIds"]
+    scores = retrieval._vectors(indexed, ASKED, scope, set(), why)
+    mine = {r["id"] for r in rows(indexed, "SELECT id FROM chunks WHERE source_id=?", (fewest,))}
+    assert scores and set(scores) <= mine and "code" not in why
+
+
+def test_a_search_says_when_nobody_embeds_the_query(indexed, fake, hub):
+    from hypatia.notebook import query_embed
+
+    fake.caps["embeddings"] = False
+    assert retrieval.search(indexed, "sub1", ASKED)["wordsOnly"] == "not_indexed"    # nothing to compare with: no note
+    assert retrieval.search(indexed, "sub1", ASKED)["note"] is None
+    _embed_all(indexed)
+    hub.down.add("borges")
+    query_embed.reset()
+    found = retrieval.search(indexed, "sub1", ASKED)
+    assert found["wordsOnly"] == "no_model" and found["note"] == "Búsqueda solo por palabras: el motor de vectores no responde."
+
+
+def test_a_stopped_family_model_is_waited_for_instead_of_mixing_two(indexed, fake, hub):
+    _embed_all(indexed)
+    first = sources.list_sources(indexed, "sub1")[0]["id"]
+    forget = "DELETE FROM chunk_vecs WHERE chunk_id IN (SELECT id FROM chunks WHERE source_id=?)"
+    with indexed.db.tx() as conn:
+        conn.execute(forget, (first,))
+    fake.caps["embeddings"] = True
+    hub.down.add("borges")
+    sources._no_embed_until.clear()
+    assert sources.embed_source(indexed, first) == 0 and fake.embed_calls == 0        # another file waits its turn
+    assert _models(indexed) == {"borges-model"}
+    hub.down.clear()
+    sources._no_embed_until.clear()
+    assert sources.embed_source(indexed, first) > 0 and _models(indexed) == {"borges-model"}
+
+
 def test_vector_search_scans_every_vector_in_blocks(indexed, monkeypatch):
     """The old scan stopped at 6000 vectors; now every stored vector is scored, a block at a time."""
     ids = [r["id"] for r in rows(indexed, "SELECT id FROM chunks ORDER BY id")]

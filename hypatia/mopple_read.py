@@ -278,7 +278,8 @@ def answer_from_hits(services: Any, query: str, scope: dict[str, Any], hits: lis
     passages = retrieval.load_passages(services, list(chosen))
     for p in passages:
         p["score"] = chosen.get(p["chunkId"], 0.0)
-    return {"passages": passages, "note": retrieval.search_note(scope, passages), "scope": scope, "reranked": False}
+    return {"passages": passages, "note": retrieval.search_note(scope, passages), "scope": scope, "reranked": False,
+            "wordsOnly": None}
 
 
 def _count(key: str) -> None:

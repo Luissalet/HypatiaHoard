@@ -252,6 +252,40 @@ def submit_index(services: Any, source_ids: list[str], priority: int = P_INDEX, 
         w.put(priority, "index", sid, fresh=fresh)
 
 
+#: the vectors of a source are asked to be made again at most once in this time, however many searches find them old
+REMAKE_EVERY_S = 600.0
+_remade: dict[tuple[str, str], float] = {}
+
+
+def submit_remake(services: Any, source_ids: list[str], model: str) -> bool:
+    """Queue, behind everything else, the sources in ``source_ids`` whose vectors another model than ``model`` made.
+    Only the worker that is already running takes them (a script that searches does not start one): False without it."""
+    from . import sources
+    from .schema import rows
+
+    w = _worker
+    if w is None or not w.alive() or w.services is not services:
+        return False
+    marks = ",".join("?" * len(source_ids))
+    stale = [r["id"] for r in rows(services, "SELECT DISTINCT c.source_id AS id FROM chunks c JOIN chunk_vecs v"
+                                             f" ON v.chunk_id=c.id WHERE c.source_id IN ({marks})"
+                                             " AND COALESCE(v.model,'')<>?", [*source_ids, model])]
+    now, queued = time.monotonic(), []
+    for sid in stale:
+        with _lock:
+            if now - _remade.get((sid, model), -REMAKE_EVERY_S) < REMAKE_EVERY_S:
+                continue
+            if len(_remade) > 5000:
+                _remade.clear()
+            _remade[(sid, model)] = now
+        queued.append(sid)
+    if queued:
+        sources.forget_miss(services)       # a model just answered: do not wait for the end of an old failure
+        for sid in queued:
+            w.put(P_BACKGROUND, "embed", sid)
+    return True
+
+
 def submit_rescan(services: Any, subject_id: Optional[str] = None) -> None:
     get_worker(services).put(P_INDEX, "rescan", subject_id)
 
