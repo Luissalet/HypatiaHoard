@@ -24,6 +24,7 @@ SUBJECT_FIELDS = ("name", "examDate", "color")
 LISTS = {"topics": ("topic", TOPIC_FIELDS), "questions": ("question", QUESTION_FIELDS), "concepts": ("keyConcept", CONCEPT_FIELDS),
          "deliverables": ("deliverable", DELIVERABLE_FIELDS)}
 TRASH = "proposalTrash:{}"
+WITH_IT = "@questions"                  # what the trash of a topic keeps of its questions, which go away with it
 REHEARSE = frozenset({
     "questions_add", "question_update", "question_delete", "questions_suggest_accept", "cards_add", "cards_import", "page_card_add",
     "key_concept_add", "deliverable_add", "subject_create", "record_patch",
@@ -77,11 +78,10 @@ def _with_topic(svc: Any, subject_id: str, topic_id: Any, new_topic: Any) -> Non
 
 
 def _insert(svc: Any, subject_id: str, name: str, ident: str, value: Mapping[str, Any], new_topic: Any) -> None:
-    kind, _ = LISTS[name]
+    kind, fields = LISTS[name]
     now = svc.now_iso()
-    kept = svc.store.kv_get(TRASH.format(ident)) or {}             # an undone removal brings its study history back
-    record = {**{k: v for k, v in kept.items() if k in ("stats", "createdAt", "order", "origin", "sourceRef", "createdBy", "continuousPoints")},
-              **value, "id": ident, "subjectId": subject_id, "updatedAt": now}
+    kept = svc.store.kv_get(TRASH.format(ident)) or {}             # an undone removal brings back what the document does not show: history, pictures…
+    record = {**{k: v for k, v in kept.items() if k not in (*fields, WITH_IT) or k in ("order", "sourceRef")}, **value, "id": ident, "subjectId": subject_id, "updatedAt": now}
     record.setdefault("createdAt", now)
     if kind == "question":
         record.setdefault("stats", {"seen": 0, "correct": 0, "wrong": 0})
@@ -97,6 +97,9 @@ def _insert(svc: Any, subject_id: str, name: str, ident: str, value: Mapping[str
         record.setdefault("status", "pending")
         record.setdefault("continuousPoints", 0)
     svc.store.put(kind, record)
+    for question in kept.get(WITH_IT) or []:
+        if not svc.store.get("question", question["id"]):
+            svc.store.put("question", {**question, "updatedAt": now})
 
 
 def _edited(node: Any, parts: tuple[str, ...], value: Any) -> Any:
@@ -136,6 +139,8 @@ def apply(svc: Any, ref: fam_proposals.Ref, value: Any, new_topic: Any = lambda 
         if value is MISSING:
             record = svc.store.get(kind, parts[1])
             if record is not None:
+                if kind == "topic":
+                    record = {**record, WITH_IT: [q for q in svc.store.list("question", ref.id) if q.get("topicId") == parts[1]]}
                 svc.store.kv_set(TRASH.format(parts[1]), record)
                 svc.store.delete(kind, parts[1])
             return None

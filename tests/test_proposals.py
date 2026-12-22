@@ -70,6 +70,22 @@ def test_keep_discard_and_undo(app):
     assert back["modelAnswer"] == "Sobra." and back["stats"]["seen"] == 1
 
 
+def test_a_removed_question_or_topic_comes_back_whole(app):
+    client, svc = app
+    ids = [q["id"] for q in call_tool(svc, "questions_add", {"subject": call_tool(svc, "subject_create", {"name": "Historia"}) and "Historia", "topic": "Roma", "questions": [
+        {"type": "DESARROLLO", "prompt": "¿Qué fue la pax romana?", "modelAnswer": "Dos siglos de paz."}, {"type": "DESARROLLO", "prompt": "¿Quién fue Tiberio?", "modelAnswer": "Un emperador."}]})["questions"]]
+    first = svc.store.get("question", ids[0])
+    svc.store.put("question", {**first, "imageDataUrls": ["data:image/png;base64,AA=="], "topicIds": [first["topicId"], "otro"], "pdfAnchorId": "ancla"})
+    call_tool(svc, "card_review", {"id": ids[0], "grade": "good"})
+    whole = lambda: {kind: {r["id"]: {k: v for k, v in r.items() if k != "updatedAt"} for r in svc.store.list(kind)} for kind in ("question", "topic")}
+    before, proposals = whole(), client.app.state.proposals
+    for path, left in ((f"questions/{ids[0]}", 1), (f"topics/{first['topicId']}", 0)):
+        pid = proposals.open(f"hoard://hypatia/subject/{first['subjectId']}", "Quitar", changes=[{"path": path, "op": "delete"}])["id"]
+        proposals.decide(pid, keep="all")
+        assert svc.store.count("question") == left
+        assert proposals.undo(pid)["conflicts"] == [] and whole() == before
+
+
 def test_a_change_made_after_the_proposal_is_not_overwritten(app):
     client, svc = app
     q = call_tool(svc, "cards_add", {"deck": "Física", "cards": [{"front": "Unidad de fuerza", "back": "El newton"}]})["cards"][0]["id"]
