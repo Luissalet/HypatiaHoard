@@ -90,12 +90,28 @@ The local search embeds each query to rerank its lexical candidates. Three provi
 
 Use Python 3.11+ with SQLite FTS5. Use Node.js 22 to build the PWA or run frontend checks. The build writes `dist-hoard/`, which the Python server serves.
 
-```bat
+Windows:
+
+```powershell
+git clone https://github.com/Luissalet/HypatiaHoard.git
+cd HypatiaHoard
 python -m venv venv
-venv\Scripts\pip install -r requirements.txt
+venv\Scripts\python -m pip install -r requirements.txt
 npm install
 npm run build
-venv\Scripts\python -m hypatia
+venv\Scripts\python -m hypatia   # http://127.0.0.1:5187
+```
+
+Linux and macOS:
+
+```sh
+git clone https://github.com/Luissalet/HypatiaHoard.git
+cd HypatiaHoard
+python3 -m venv venv
+venv/bin/python -m pip install -r requirements.txt
+npm install
+npm run build
+venv/bin/python -m hypatia   # http://127.0.0.1:5187
 ```
 
 Open http://127.0.0.1:5187 or the URL printed at startup. The server listens on `127.0.0.1` and checks host names and request origins. A second start on the same preferred port detects an existing Hypatia instance and reports that it is already running.

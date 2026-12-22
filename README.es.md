@@ -90,12 +90,28 @@ La búsqueda local calcula el embedding de cada consulta para reordenar los cand
 
 Usa Python 3.11 o posterior con SQLite FTS5. Usa Node.js 22 para compilar la PWA o ejecutar las comprobaciones del frontend. La compilación genera `dist-hoard/`, que sirve el servidor Python.
 
-```bat
+Windows:
+
+```powershell
+git clone https://github.com/Luissalet/HypatiaHoard.git
+cd HypatiaHoard
 python -m venv venv
-venv\Scripts\pip install -r requirements.txt
+venv\Scripts\python -m pip install -r requirements.txt
 npm install
 npm run build
-venv\Scripts\python -m hypatia
+venv\Scripts\python -m hypatia   # http://127.0.0.1:5187
+```
+
+Linux y macOS:
+
+```sh
+git clone https://github.com/Luissalet/HypatiaHoard.git
+cd HypatiaHoard
+python3 -m venv venv
+venv/bin/python -m pip install -r requirements.txt
+npm install
+npm run build
+venv/bin/python -m hypatia   # http://127.0.0.1:5187
 ```
 
 Abre http://127.0.0.1:5187 o la URL que aparece al arrancar. El servidor escucha en `127.0.0.1` y comprueba los nombres de host y los orígenes de las peticiones. Un segundo arranque en el mismo puerto preferido detecta una instancia de Hypatia y avisa de que ya está en marcha.
