@@ -17,6 +17,7 @@ import os
 import subprocess
 import sys
 import time
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Sequence
 from urllib.parse import urlparse
@@ -25,6 +26,7 @@ import httpx
 from mcp.server.fastmcp import FastMCP
 from mcp.types import TextContent, Tool as MCPTool, ToolAnnotations
 
+from hypatia.hoard_link import bridge as family_bridge
 from hypatia.hoard_link import proc
 from hypatia.hoard_link import skills as family_skills
 
@@ -100,13 +102,22 @@ class HypatiaBridge(FastMCP):
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Sequence[TextContent]:
         return await self._call(name, arguments, retry=True)
 
+    def _caller(self) -> dict[str, str]:
+        """Which agent and which conversation call, as the request says it or else the environment: each one's changes stay apart."""
+        try:
+            meta = self.get_context().request_context.meta
+        except (AttributeError, LookupError, ValueError):
+            meta = None
+        with getattr(family_bridge, "called_by", nullcontext)(meta):
+            return family_bridge.agent_headers()
+
     async def _call(self, name: str, arguments: dict[str, Any], retry: bool) -> Sequence[TextContent]:
         try:
             async with httpx.AsyncClient(timeout=180, trust_env=False) as client:
                 response = await client.post(
                     f"{BASE_URL}/api/agent/call",
                     json={"name": name, "arguments": arguments or {}},
-                    headers={"Authorization": f"Bearer {_token()}"},
+                    headers={**self._caller(), "Authorization": f"Bearer {_token()}"},
                 )
             body = response.json()
             if response.status_code >= 400:
