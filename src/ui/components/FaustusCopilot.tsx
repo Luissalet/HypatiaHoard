@@ -205,7 +205,7 @@ export function FaustusCopilot() {
   }, []);
   if (!hoard) return null;
   const slot = document.getElementById('faustus-slot');
-  const toggle = <button className="h-btn h-btn-0 hypatia-copilot-toggle" type="button" aria-label="Faustus" title="Faustus" aria-expanded={open} onClick={() => setOpen(value => !value)}><FaustusMark /></button>;
+  const toggle = <button className="h-btn h-btn-0 hypatia-copilot-toggle" type="button" data-hoard-hold="" aria-label="Faustus" title="Faustus" aria-expanded={open} onClick={() => setOpen(value => !value)}><FaustusMark /></button>;
   return <>
     {slot ? createPortal(toggle, slot) : null}
     {open && <aside className="hypatia-copilot h-suelto" aria-label="Faustus">
