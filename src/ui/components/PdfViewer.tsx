@@ -274,6 +274,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(
           )}
           {error && (
             <div className="text-rose-400 text-sm mt-8 max-w-sm text-center">
+              <p className="text-2xl mb-2">⚠️</p>
               {error}
             </div>
           )}

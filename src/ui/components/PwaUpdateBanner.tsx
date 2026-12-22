@@ -58,12 +58,12 @@ export function PwaUpdateBanner() {
 
   return (
     <div
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9999] flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl border border-amber-400/30 bg-ink-900/95 "
+      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9999] flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl border border-amber-400/30 bg-ink-900/95 backdrop-blur-sm"
       role="status"
       aria-live="polite"
     >
       {/* Icono */}
-      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-ink-600 flex items-center justify-center">
+      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-amber-500/20 flex items-center justify-center">
         <svg className="w-4 h-4 text-amber-400" viewBox="0 0 20 20" fill="currentColor">
           <path
             fillRule="evenodd"

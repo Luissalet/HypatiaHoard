@@ -1,5 +1,3 @@
-import { serverRecordId } from '@/data/copilotCore';
-import { isRecordKind } from '@/data/hoardSyncCore';
 import { useEffect, useRef, useState } from 'react';
 
 const COPY = {
@@ -49,14 +47,6 @@ export function familyCopy() {
 
 export function familyAddress(kind: string, id: string): string {
   return `hoard://hypatia/${kind}/${encodeURIComponent(id)}`;
-}
-
-const MATERIAL: Record<string, string> = { document: 'document', deliverable: 'deadline', subject: 'card', exam: 'card', question: 'card', concept: 'text', studio: 'text' };
-
-/** What a row is, for the gestures every app shares (peek, palette, drag, tray). The record may have another id on this device. */
-export function hoardThing(kind: string, id: string, title: string) {
-  const real = isRecordKind(kind) ? serverRecordId(kind, id) : id;
-  return { 'data-hoard-thing': familyAddress(kind, real), 'data-hoard-type': MATERIAL[kind], 'data-hoard-title': title };
 }
 
 /** Focus and mark the loaded destination once. Clearing the mark leaves the keyboard position intact. */

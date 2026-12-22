@@ -1,7 +1,7 @@
 /**
  * CalendarWidget.tsx
  *
- * Mini calendario mensual de la pantalla de hoy.
+ * Mini calendario mensual para el Dashboard.
  * Muestra los deliverables (actividades/tests/exámenes) de todas las asignaturas.
  * Los exámenes (type='exam') se muestran con un diamante; el resto con un punto.
  * La fuente única de verdad es el repo de deliverables — no se usa subject.examDate.
@@ -112,7 +112,7 @@ export function CalendarWidget({ subjects }: CalendarWidgetProps) {
   const selectedRegularDeliverables = selectedAllDeliverables.filter(d => d.type !== 'exam');
 
   return (
-    <div className="border-t border-ink-700 overflow-hidden">
+    <div className="bg-ink-900 border border-ink-700 rounded-xl overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-ink-800">
         <button
@@ -164,7 +164,7 @@ export function CalendarWidget({ subjects }: CalendarWidgetProps) {
                 isSelected
                   ? 'bg-amber-500 text-ink-900 font-bold'
                   : isToday
-                  ? 'bg-ink-600 text-amber-300 font-semibold'
+                  ? 'bg-amber-500/20 text-amber-300 font-semibold'
                   : hasEvents
                   ? 'text-ink-200 hover:bg-ink-800'
                   : 'text-ink-600 hover:bg-ink-800'
@@ -180,7 +180,7 @@ export function CalendarWidget({ subjects }: CalendarWidgetProps) {
                       key={d.id}
                       className="w-1.5 h-1.5 rounded-sm rotate-45 flex-shrink-0"
                       style={{ backgroundColor: subjectColor[d.subjectId] ?? '#f59e0b' }}
-                      title={`${d.name}`}
+                      title={`🎓 ${d.name}`}
                     />
                   ))}
                   {/* Regular deliverable dots */}
@@ -219,7 +219,7 @@ export function CalendarWidget({ subjects }: CalendarWidgetProps) {
               />
               <div className="flex-1 min-w-0">
                 <p className={`text-xs font-medium truncate ${isDeliverableCompleted(d.status) ? 'line-through text-ink-600' : 'text-amber-300'}`}>
-                  {d.name}
+                  🎓 {d.name}
                 </p>
                 <p className={`text-xs ${STATUS_COLOR[d.status]}`}>
                   {STATUS_LABEL[d.status]} · {subjectName[d.subjectId] ?? ''}

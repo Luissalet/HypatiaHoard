@@ -1,4 +1,3 @@
-import { PageHead } from '@/ui/components/PageHead';
 /**
  * OralReview.tsx
  *
@@ -38,14 +37,14 @@ const MAX_ANSWER_MS = 90000;
 
 const GRADES: { id: ReviewGrade; label: string; cls: string }[] = [
   { id: 'again', label: 'Otra vez', cls: 'border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20' },
-  { id: 'hard', label: 'Difícil', cls: 'border-amber-500/30 bg-ink-600 text-amber-400 hover:bg-ink-600' },
+  { id: 'hard', label: 'Difícil', cls: 'border-amber-500/30 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20' },
   { id: 'good', label: 'Bien', cls: 'border-sage-500/30 bg-sage-500/10 text-sage-400 hover:bg-sage-500/20' },
-  { id: 'easy', label: 'Fácil', cls: 'border-sky-500/30 bg-ink-600 text-sky-400 hover:bg-ink-600' },
+  { id: 'easy', label: 'Fácil', cls: 'border-sky-500/30 bg-sky-500/10 text-sky-400 hover:bg-sky-500/20' },
 ];
 
 const VERDICT: Record<string, { label: string; cls: string }> = {
   correct: { label: 'Correcto', cls: 'border-sage-500/40 bg-sage-500/10 text-sage-300' },
-  partial: { label: 'Casi', cls: 'border-amber-500/40 bg-ink-600 text-amber-300' },
+  partial: { label: 'Casi', cls: 'border-amber-500/40 bg-amber-500/10 text-amber-300' },
   wrong: { label: 'No es correcto', cls: 'border-rose-500/40 bg-rose-500/10 text-rose-300' },
 };
 
@@ -78,7 +77,7 @@ function Transcript({ result }: { result: OralResult }) {
           const before = transcript.slice(cursor, start);
           const hit = transcript.slice(Math.max(start, cursor), end);
           cursor = end;
-          return <span key={i}>{before}<mark className="rounded bg-ink-600 text-amber-200">{hit}</mark></span>;
+          return <span key={i}>{before}<mark className="rounded bg-amber-400/20 text-amber-200">{hit}</mark></span>;
         })}{transcript.slice(cursor)}»</span>
       </p>
       <ul className="mt-1 text-xs text-ink-400" data-testid="oral-evidence">
@@ -516,25 +515,39 @@ export function OralReviewPage() {
 
   if (detection !== 'on') {
     return (
-      <div className="text-ink-300 flex items-center justify-center p-6 text-sm">
+      <div className="min-h-screen bg-ink-950 text-ink-300 flex items-center justify-center p-6 text-sm">
         {detection === 'pending' ? 'Conectando con Hypatia…' : 'El repaso oral necesita el servidor local de Hypatia.'}
       </div>
     );
   }
 
   return (
-    <div className="text-ink-100 flex flex-col" data-testid="oral-page">
-      <PageHead title={subjectName ? `Repaso oral de ${subjectName}` : 'Repaso oral'} onBack={() => navigate(routeSubject ? `/subject/${routeSubject}` : '/')}>
-        <span className="solo-ancho text-xs text-ink-500" data-testid="oral-status">
-          {status === null ? 'Comprobando la voz'
-            : [status.tts ? 'Voz de la familia' : 'Voz del navegador', status.stt ? `transcribe ${status.stt}` : 'sin transcripción',
-              status.llm ? 'compara por significado' : card?.type === 'TEST' || card?.type === 'COMPLETAR' ? 'corrige por reglas' : 'sin modelo'].join(', ')}
-        </span>
-      </PageHead>
+    <div className="min-h-screen bg-ink-950 text-ink-100 flex flex-col" data-testid="oral-page">
+      <header className="border-b border-ink-800 bg-ink-900/80 sticky top-0 z-10">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex flex-wrap sm:flex-nowrap items-center gap-3">
+          <button onClick={() => navigate(routeSubject ? `/subject/${routeSubject}` : '/')} aria-label="Volver"
+            className="text-ink-400 hover:text-ink-100 text-lg leading-none px-1">←</button>
+          <div className="min-w-0">
+            <h1 className="font-display text-lg text-ink-100 leading-tight">Repaso oral</h1>
+            <p className="text-xs text-ink-500 truncate">{subjectName}</p>
+          </div>
+          <div className="w-full sm:w-auto sm:ml-auto flex flex-wrap sm:justify-end gap-1.5 text-[11px]" data-testid="oral-status">
+            {status === null ? (
+              <span className="rounded-full border border-ink-700 text-ink-500 px-2 py-0.5">Comprobando voz y transcripción…</span>
+            ) : (
+              <>
+                <Chip ok={status.tts} on="Voz de la familia" off="Voz del navegador" />
+                <Chip ok={Boolean(status.stt)} on={`Transcripción: ${status.stt ?? ''}`} off="Sin transcripción" />
+                <Chip ok={status.llm} on="Comparación por significado" off={card?.type === 'TEST' || card?.type === 'COMPLETAR' ? 'Por reglas' : 'Sin modelo'} />
+              </>
+            )}
+          </div>
+        </div>
+      </header>
 
       <main className="flex-1 max-w-3xl w-full mx-auto px-4 py-6 flex flex-col gap-4">
         {(stage === 'setup' || stage === 'done') && (
-          <section className="border-t border-ink-700 py-3 flex flex-col gap-4">
+          <section className="rounded-2xl bg-ink-900 border border-ink-700 p-6 flex flex-col gap-4">
             {stage === 'done' && (
               <div data-testid="oral-summary">
                 <h2 className="font-display text-xl text-ink-100 mb-1">Repaso terminado</h2>
@@ -574,7 +587,7 @@ export function OralReviewPage() {
               </p>
             )}
             <div>
-              <Button onClick={start} data-testid="oral-start">{stage === 'done' ? 'Otra tanda' : 'Empezar'} <kbd>Intro</kbd></Button>
+              <Button onClick={start} data-testid="oral-start">{stage === 'done' ? 'Otra tanda' : 'Empezar'} <span className="opacity-60 text-xs">[Enter]</span></Button>
             </div>
             {error && <p className="text-sm text-rose-400" role="alert">{error}</p>}
           </section>
@@ -594,7 +607,7 @@ export function OralReviewPage() {
             </div>
 
             {card && (
-              <section className="border-t border-ink-700 py-3 flex flex-col gap-4" data-testid="oral-card">
+              <section className="rounded-2xl bg-ink-900 border border-ink-700 p-6 flex flex-col gap-4" data-testid="oral-card">
                 <div className="flex items-center gap-2 flex-wrap text-xs">
                   {card.subject && <span className="text-ink-400 bg-ink-800 rounded px-2 py-0.5">{card.subject}</span>}
                   {card.topic && <span className="text-ink-500 bg-ink-800 rounded px-2 py-0.5">{card.topic}</span>}
@@ -648,19 +661,19 @@ export function OralReviewPage() {
                     {result.feedback && result.feedback !== 'Correcto.' && <p className="text-sm text-ink-200">{result.feedback}</p>}
                     {(result.covered?.length ?? 0) > 0 && (
                       <div data-testid="oral-covered">
-                        <p className="text-xs text-sage-400 mb-1">Has acertado</p>
+                        <p className="text-xs uppercase tracking-widest text-sage-400 mb-1">Has acertado</p>
                         <ul className="list-disc pl-5 text-sm text-ink-200">{result.covered!.map((c, i) => <li key={i}>{c}</li>)}</ul>
                       </div>
                     )}
                     {(result.missing?.length ?? 0) > 0 && (
                       <div data-testid="oral-missing">
-                        <p className="text-xs text-rose-400 mb-1">Te ha faltado</p>
+                        <p className="text-xs uppercase tracking-widest text-rose-400 mb-1">Te ha faltado</p>
                         <ul className="list-disc pl-5 text-sm text-ink-200">{result.missing!.map((c, i) => <li key={i}>{c}</li>)}</ul>
                       </div>
                     )}
                     {result.expected && !result.covered?.includes(result.expected) && !result.missing?.includes(result.expected) && (
                       <div>
-                        <p className="text-xs text-ink-500 mb-1">Respuesta esperada</p>
+                        <p className="text-xs uppercase tracking-widest text-ink-500 mb-1">Respuesta esperada</p>
                         <p className="text-sm text-ink-300">{result.expected}</p>
                       </div>
                     )}
@@ -700,7 +713,7 @@ export function OralReviewPage() {
                     <Button onClick={() => void hear(card)} data-testid="oral-answer-now">Responder ahora <span className="opacity-60 text-xs">[Espacio]</span></Button>
                   )}
                   {stage === 'result' && result?.recorded && (
-                    <Button onClick={() => void advance()} data-testid="oral-next">Siguiente <kbd>Intro</kbd></Button>
+                    <Button onClick={() => void advance()} data-testid="oral-next">Siguiente <span className="opacity-60 text-xs">[Enter]</span></Button>
                   )}
                   {!settled && correction === null && !grading && (
                     <>

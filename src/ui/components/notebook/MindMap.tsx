@@ -156,7 +156,7 @@ export function MindMap({ root, onRefs }: MindMapProps) {
         </button>
         <span className="text-ink-600 ml-auto hidden sm:inline">Pulsa un nodo para abrirlo o cerrarlo</span>
       </div>
-      <div className="border-t border-ink-700 overflow-auto max-h-[70vh]">
+      <div className="overflow-auto rounded-xl border border-ink-700 bg-ink-900 max-h-[70vh]">
         <svg width={width} height={height} className="block font-body" role="tree" aria-label="Mapa mental">
           {/* Edges */}
           {nodes.map((n) => {

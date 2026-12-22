@@ -21,12 +21,15 @@ export function RoleSwitch({ compact = false, navigateOnTeacher = false }: { com
       onClick={() => pick(r)}
       aria-pressed={role === r}
       title={r === 'teacher' ? 'Modo Profesor: clases, exámenes, rúbricas y corrección' : 'Modo Estudiante'}
+      className={`px-2 sm:px-2.5 py-1 rounded-md text-xs font-medium font-body transition-all ${
+        role === r ? 'bg-amber-500 text-ink-900 shadow-sm' : 'text-ink-400 hover:text-ink-200'
+      }`}
     >
       {compact ? <><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{label}</span></> : label}
     </button>
   );
   return (
-    <div className="h-seg" role="group" aria-label="Rol">
+    <div className="inline-flex items-center gap-0.5 bg-ink-850 border border-ink-700 rounded-lg p-0.5" role="group" aria-label="Rol">
       {btn('student', 'Estudiante', 'Est.')}
       {btn('teacher', 'Profesor', 'Prof.')}
     </div>

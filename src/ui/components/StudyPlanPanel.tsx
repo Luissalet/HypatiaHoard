@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, EmptyState, Input } from '@/ui/components';
+import { Badge, Button, Input } from '@/ui/components';
 import { HoardError } from '@/data/hoardClient';
 import { clearStudyPlan, getStudyPlan, mockExamIds, type PlanDay, type StudyPlan } from '@/data/planClient';
 import { localIdsFor, serverIdFor } from '@/data/hoardSync';
@@ -31,6 +31,14 @@ const KIND_LABEL: Record<PlanDay['kind'], string> = {
   final: 'Repaso final',
   rest: 'Descanso',
   exam: 'Examen',
+};
+
+const KIND_COLOR: Record<PlanDay['kind'], 'amber' | 'sage' | 'rose' | 'ink' | 'blue'> = {
+  study: 'sage',
+  mock: 'blue',
+  final: 'amber',
+  rest: 'ink',
+  exam: 'rose',
 };
 
 interface Props {
@@ -181,87 +189,162 @@ export function StudyPlanPanel({ subjectId, examDate }: Props) {
   }, [plan, showAll]);
 
   return (
-    <div className="plan-estudio" data-testid="study-plan">
-      <div className="min-w-0">
-        {error && <p className="h-aviso" role="alert">{error}</p>}
-        {loading && <p className="p-3 text-ink-500">Calculando…</p>}
-        {!loading && !plan && !error && <EmptyState title="Sin fecha de examen" description="Con la fecha se reparten los repasos, lo que falta por ver y los simulacros." />}
-        {plan && (
-          <>
-            <div className="resumen px-3 pt-4 pb-3">
-              <div><b>{plan.daysLeft}</b><span>días, {plan.studyDays} de estudio</span></div>
-              <div><b>{plan.totals.seenPct}%</b><span>visto, faltan {plan.totals.unseen}</span></div>
-              <div><b>{plan.totals.dueNow}</b><span>para repasar hoy</span></div>
-              <div><b>{plan.totals.mocks}</b><span>simulacros</span></div>
-              <div><b>{plan.totals.peakMinutes}</b><span>min el día más cargado</span></div>
-            </div>
-            {plan.warnings.map((w, i) => <p key={i} className="h-aviso">{w}</p>)}
-            {plan.weakTopics.length > 0 && (
-              <p className="px-3 pb-3 text-ink-400">
-                Flojo en {plan.weakTopics.map((w) => `${w.topic}${w.accuracy !== null ? ` (${Math.round(w.accuracy * 100)}%)` : ''}`).join(', ')}
-              </p>
-            )}
-            {today && (
-              <section className="hoy" data-testid="plan-today">
-                <h2>Hoy, {KIND_LABEL[today.kind].toLowerCase()}{today.minutes > 0 ? `, ${today.minutes} min` : ''}</h2>
-                <ul>{today.tasks.map((t, i) => <li key={i}>{t}</li>)}</ul>
-                <div className="flex flex-wrap gap-2">
-                  {today.kind !== 'rest' && today.kind !== 'exam' && (
-                    <Button onClick={() => void startToday()} loading={busy === 'today'} disabled={plan.todayPlan.questionIds.length === 0}
-                      variant={today.kind === 'mock' ? 'secondary' : 'primary'}>
-                      Empezar, {plan.todayPlan.questionIds.length} preguntas
-                    </Button>
-                  )}
-                  <Button variant={today.kind === 'mock' ? 'primary' : 'secondary'} onClick={() => void startMock()}
-                    loading={busy === 'mock'} disabled={plan.totals.questions === 0}>
-                    Simulacro, {plan.settings.mockQuestions} en {plan.settings.mockMinutes} min
-                  </Button>
-                </div>
-              </section>
-            )}
-            <table className="h-tabla dias" aria-label="Próximos días">
-              <tbody>
-                {visibleDays.map((d) => (
-                  <tr key={d.date} className={d.kind === 'rest' ? 'text-ink-500' : ''}>
-                    <td>{d.weekday.slice(0, 3)} {formatDay(d.date)}</td>
-                    <td className={d.kind === 'exam' ? 'text-aviso' : ''}>{KIND_LABEL[d.kind]}</td>
-                    <td className="h-num">{d.minutes > 0 && <span className={d.overload ? 'text-aviso' : ''} title={d.overload ? 'Más de lo que tienes al día' : undefined}>{d.minutes} min</span>}</td>
-                    <td className="tareas" title={d.tasks.join(' ')}>{d.kind !== 'rest' && d.tasks.join(' ')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {plan.days.length - 1 > 14 && (
-              <button type="button" onClick={() => setShowAll((v) => !v)} className="h-btn h-btn-0 m-2">
-                {showAll ? 'Solo dos semanas' : `Los ${plan.days.length - 1} días`}
-              </button>
-            )}
-          </>
-        )}
-      </div>
-      <form className="ajustes" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <Input label="Fecha del examen" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        <Input label="Minutos al día" type="number" min={10} max={600} step={5} value={minutes} onChange={(e) => setMinutes(e.target.value)} />
-        <Input label="Preguntas por simulacro" type="number" min={5} max={100} value={mockN} onChange={(e) => setMockN(e.target.value)} />
-        <Input label="Minutos por simulacro" type="number" min={5} max={300} value={mockMin} onChange={(e) => setMockMin(e.target.value)} />
-        <fieldset>
-          <legend className="text-xs text-ink-500 mb-1">Descanso</legend>
-          <div className="h-seg">
+    <div className="flex flex-col gap-5" data-testid="study-plan">
+      {/* Settings */}
+      <section className="bg-ink-800 border border-ink-700 rounded-xl p-4 flex flex-col gap-4">
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="min-w-0">
+            <h2 className="font-display text-lg text-ink-100">Plan de estudio</h2>
+            <p className="text-xs text-ink-400 mt-0.5">
+              Cada día hasta el examen: repasos que tocan, tarjetas nuevas, simulacros cronometrados y repaso final.
+              Se recalcula con lo que vas estudiando.
+            </p>
+          </div>
+          {plan?.saved && (
+            <Button size="sm" variant="ghost" onClick={() => void forget()} loading={busy === 'clear'}>Olvidar plan</Button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Input label="Fecha del examen" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Input label="Minutos al día" type="number" min={10} max={600} step={5} value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+          <Input label="Preguntas por simulacro" type="number" min={5} max={100} value={mockN} onChange={(e) => setMockN(e.target.value)} />
+          <Input label="Minutos por simulacro" type="number" min={5} max={300} value={mockMin} onChange={(e) => setMockMin(e.target.value)} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-medium text-ink-400 uppercase tracking-widest">Días de descanso</span>
+          <div className="flex flex-wrap gap-1.5">
             {WEEK.map((w) => {
               const on = rest.includes(w.id);
               return (
-                <button key={w.id} type="button" aria-pressed={on} aria-label={w.name} title={on ? `El ${w.name} no se estudia` : `Descansar el ${w.name}`}
-                  onClick={() => setRest((r) => (on ? r.filter((x) => x !== w.id) : [...r, w.id].sort()))}>{w.short}</button>
+                <button
+                  key={w.id}
+                  type="button"
+                  aria-pressed={on}
+                  title={on ? `El ${w.name} no se estudia` : `Descansar el ${w.name}`}
+                  onClick={() => setRest((r) => (on ? r.filter((x) => x !== w.id) : [...r, w.id].sort()))}
+                  className={`w-9 h-9 rounded-lg text-sm font-medium border transition-all ${
+                    on ? 'bg-ink-600 text-ink-100 border-ink-500' : 'bg-ink-900 text-ink-400 border-ink-600 hover:border-amber-500/60'
+                  }`}
+                >
+                  {w.short}
+                </button>
               );
             })}
           </div>
-        </fieldset>
-        <div className="flex gap-2">
-          <Button type="submit" variant={plan ? 'secondary' : 'primary'} loading={busy === 'save'} disabled={!date}>{plan?.saved ? 'Actualizar' : 'Guardar'}</Button>
-          {plan?.saved && <Button type="button" variant="ghost" onClick={() => void forget()} loading={busy === 'clear'}>Olvidar</Button>}
         </div>
-        {!plan?.saved && plan && <p className="text-ink-500 text-xs">Sin guardar no sale en la agenda.</p>}
-      </form>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" onClick={() => void save()} loading={busy === 'save'} disabled={!date}>
+            {plan?.saved ? 'Actualizar plan' : 'Guardar plan'}
+          </Button>
+          {!plan?.saved && plan && (
+            <span className="text-xs text-ink-500">Vista previa: guárdalo para verlo también en la agenda de la familia.</span>
+          )}
+        </div>
+        {error && <p className="text-sm text-rose-400">{error}</p>}
+      </section>
+
+      {loading && <p className="text-sm text-ink-500">Calculando…</p>}
+      {!loading && !plan && !error && (
+        <p className="text-sm text-ink-400">Pon la fecha del examen y pulsa «Guardar plan».</p>
+      )}
+
+      {plan && (
+        <>
+          {/* Summary */}
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <Stat label="Días para el examen" value={String(plan.daysLeft)} hint={`${plan.studyDays} de estudio`} />
+            <Stat label="Banco visto" value={`${plan.totals.seenPct}%`} hint={`${plan.totals.unseen} sin ver de ${plan.totals.questions}`} />
+            <Stat label="Para repasar hoy" value={String(plan.totals.dueNow)} hint="tarjetas vencidas" />
+            <Stat label="Simulacros" value={String(plan.totals.mocks)} hint={`día más cargado: ${plan.totals.peakMinutes} min`} />
+          </section>
+
+          {plan.weakTopics.length > 0 && (
+            <section className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-ink-400">Temas flojos:</span>
+              {plan.weakTopics.map((w) => (
+                <Badge key={w.topicId} color="rose">
+                  {w.topic}{w.accuracy !== null ? ` · ${Math.round(w.accuracy * 100)}% acierto` : ''}
+                </Badge>
+              ))}
+            </section>
+          )}
+
+          {plan.warnings.length > 0 && (
+            <ul className="flex flex-col gap-1 text-sm text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">
+              {plan.warnings.map((w, i) => <li key={i}>{w}</li>)}
+            </ul>
+          )}
+
+          {/* Today */}
+          {today && (
+            <section className="bg-ink-800 border border-amber-500/40 rounded-xl p-4 flex flex-col gap-3" data-testid="plan-today">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-display text-base text-ink-100">Hoy</h3>
+                <Badge color={KIND_COLOR[today.kind]}>{KIND_LABEL[today.kind]}</Badge>
+                {today.minutes > 0 && <span className="text-xs text-ink-400">~{today.minutes} min</span>}
+              </div>
+              <ul className="list-disc pl-5 text-sm text-ink-200 flex flex-col gap-1">
+                {today.tasks.map((t, i) => <li key={i}>{t}</li>)}
+              </ul>
+              <div className="flex flex-wrap gap-2">
+                {today.kind !== 'rest' && today.kind !== 'exam' && (
+                  <Button size="sm" onClick={() => void startToday()} loading={busy === 'today'}
+                    disabled={plan.todayPlan.questionIds.length === 0}>
+                    Empezar la sesión de hoy ({plan.todayPlan.questionIds.length})
+                  </Button>
+                )}
+                <Button size="sm" variant={today.kind === 'mock' ? 'primary' : 'secondary'} onClick={() => void startMock()}
+                  loading={busy === 'mock'} disabled={plan.totals.questions === 0}>
+                  Simulacro cronometrado ({plan.settings.mockQuestions} preguntas · {plan.settings.mockMinutes} min)
+                </Button>
+              </div>
+            </section>
+          )}
+
+          {/* Days */}
+          <section className="flex flex-col gap-2">
+            <h3 className="text-xs font-medium text-ink-400 uppercase tracking-widest">Próximos días</h3>
+            <ol className="flex flex-col divide-y divide-ink-800 border border-ink-700 rounded-xl bg-ink-800/40">
+              {visibleDays.map((d) => (
+                <li key={d.date} className={`px-4 py-2.5 flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4 ${d.kind === 'rest' ? 'opacity-60' : ''}`}>
+                  <div className="sm:w-40 flex-shrink-0 flex items-center gap-2">
+                    <span className="text-sm text-ink-100 tabular-nums">{formatDay(d.date)}</span>
+                    <span className="text-xs text-ink-500">{d.weekday}</span>
+                  </div>
+                  <div className="flex-1 min-w-0 flex flex-col gap-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge color={KIND_COLOR[d.kind]}>{KIND_LABEL[d.kind]}</Badge>
+                      {d.minutes > 0 && (
+                        <span className={`text-xs ${d.overload ? 'text-rose-400' : 'text-ink-400'}`}>
+                          ~{d.minutes} min{d.overload ? ' · por encima de tu tiempo' : ''}
+                        </span>
+                      )}
+                    </div>
+                    {d.kind !== 'rest' && (
+                      <p className="text-xs text-ink-300 break-words">{d.tasks.join(' ')}</p>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {plan.days.length - 1 > 14 && (
+              <button type="button" onClick={() => setShowAll((v) => !v)} className="self-start text-xs text-ink-400 hover:text-amber-400">
+                {showAll ? 'Ver solo dos semanas' : `Ver los ${plan.days.length - 1} días`}
+              </button>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="bg-ink-800 border border-ink-700 rounded-xl px-4 py-3 min-w-0">
+      <p className="text-[11px] uppercase tracking-widest text-ink-500 truncate">{label}</p>
+      <p className="font-display text-2xl text-ink-100">{value}</p>
+      {hint && <p className="text-xs text-ink-500 truncate">{hint}</p>}
     </div>
   );
 }

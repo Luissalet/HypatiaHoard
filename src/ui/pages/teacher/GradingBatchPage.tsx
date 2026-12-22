@@ -1,4 +1,3 @@
-import { Icon } from '@/ui/components/Icon';
 /**
  * Una entrega (examen + clase): respuestas (rejilla, CSV, texto/PDF/foto), corrección
  * con IA contra la rúbrica, revisión lado a lado (respuesta | rúbrica | propuesta),
@@ -53,9 +52,9 @@ export function GradingBatchPage() {
   if (loading && !ctx) return <div className="min-h-screen bg-ink-950" />;
   if (!ctx) {
     return (
-      <div className="text-ink-100">
+      <div className="min-h-screen bg-ink-950 text-ink-100">
         <TeacherHeader title="Entrega" />
-        <p className="max-w-4xl p-3 text-sm text-ink-400">Esta entrega no existe (o su examen se borró).</p>
+        <p className="max-w-4xl mx-auto p-6 text-sm text-ink-400">Esta entrega no existe (o su examen se borró).</p>
       </div>
     );
   }
@@ -72,9 +71,9 @@ export function GradingBatchPage() {
   };
 
   return (
-    <div className="text-ink-100">
+    <div className="min-h-screen bg-ink-950 text-ink-100">
       <TeacherHeader title={ctx.batch.title} />
-      <main className="max-w-6xl px-3 py-3 flex flex-col gap-4">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge color="amber">{ctx.exam.title}</Badge>
           <Badge>{ctx.submissions.length} alumnos</Badge>
@@ -134,7 +133,7 @@ function AnswersTab({ ctx, caps }: { ctx: BatchContext; caps: ReturnType<typeof 
         <p className="text-xs text-ink-400 flex-1">Rejilla por número de pregunta impreso en la versión de cada alumno: test con letras («b», «a,c»), completar con «x; y». Las abiertas, con ✎.</p>
         <Button size="sm" variant="secondary" onClick={() => setCsv(true)}>Pegar CSV</Button>
       </div>
-      <div className="border-t border-ink-700 overflow-x-auto">
+      <div className="overflow-x-auto rounded-xl border border-ink-700">
         <table className="text-sm">
           <thead>
             <tr className="bg-ink-850 text-xs text-ink-400">
@@ -149,7 +148,7 @@ function AnswersTab({ ctx, caps }: { ctx: BatchContext; caps: ReturnType<typeof 
               return (
                 <tr key={sub.id} className="border-t border-ink-800">
                   <td className="sticky left-0 bg-ink-900 px-2 py-1 text-ink-200 text-xs whitespace-nowrap">
-                    {ctx.students[sub.studentId]?.displayName ?? '?'} {sub.confirmed && <Icon n="check" size={13} className="inline text-sage-400" />}
+                    {ctx.students[sub.studentId]?.displayName ?? '?'} {sub.confirmed && <span className="text-sage-400">✓</span>}
                   </td>
                   <td className="px-1">
                     <select aria-label="Versión" value={sub.version} onChange={(e) => { const version = e.target.value; void submissionRepo.update(sub.id, (fresh) => ({ ...fresh, version })); }}
@@ -309,7 +308,7 @@ function highlight(text: string, quotes: string[]): ReactNode {
     .map((q) => q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
   if (!parts.length) return text;
   const re = new RegExp(`(${parts.join('|')})`, 'gi');
-  return text.split(re).map((piece, i) => (i % 2 ? <mark key={i} className="bg-ink-600 text-ink-100 rounded px-0.5">{piece}</mark> : piece));
+  return text.split(re).map((piece, i) => (i % 2 ? <mark key={i} className="bg-amber-500/30 text-ink-100 rounded px-0.5">{piece}</mark> : piece));
 }
 
 function ReviewTab({ ctx }: { ctx: BatchContext }) {
@@ -322,7 +321,7 @@ function ReviewTab({ ctx }: { ctx: BatchContext }) {
           const res = submissionResult(ctx.exam, ctx.questions, s, ctx.scale);
           return (
             <button key={s.id} onClick={() => setSubId(s.id)}
-              className={`px-2.5 py-1 rounded-lg text-xs border ${s.id === subId ? 'border-amber-500 bg-ink-600 text-amber-200' : s.confirmed ? 'border-sage-600/50 text-sage-300' : 'border-ink-600 text-ink-300'}`}>
+              className={`px-2.5 py-1 rounded-lg text-xs border ${s.id === subId ? 'border-amber-500 bg-amber-500/15 text-amber-200' : s.confirmed ? 'border-sage-600/50 text-sage-300' : 'border-ink-600 text-ink-300'}`}>
               {ctx.students[s.studentId]?.displayName ?? '?'} {s.confirmed ? `· ${fmt(s.result?.grade)}` : res.pending.length ? `· ${res.pending.length} pend.` : '· listo'}
             </button>
           );
@@ -377,9 +376,9 @@ function StudentReview({ ctx, sub }: { ctx: BatchContext; sub: Submission }) {
         </div>
         {sub.confirmed && sub.feedback && (
           <div className="grid gap-2 sm:grid-cols-3 text-xs text-ink-300">
-            <div><p className="text-ink-400 mb-1">Bien</p>{sub.feedback.strengths.map((s) => <p key={s.questionId}>P{s.position} · {s.prompt}</p>)}</div>
-            <div><p className="text-ink-400 mb-1">Errores</p>{sub.feedback.mistakes.map((m) => <p key={m.questionId}>P{m.position} · {m.detail}</p>)}</div>
-            <div><p className="text-ink-400 mb-1">Repasar</p>{sub.feedback.review.map((t) => <p key={t.topicId ?? 'x'}>{t.topic ?? 'Sin tema'} ({Math.round(t.ratio * 100)} %){t.keyConcepts.length ? `: ${t.keyConcepts.map((k) => k.title).join(', ')}` : ''}</p>)}</div>
+            <div><p className="text-ink-400 uppercase tracking-widest mb-1">Bien</p>{sub.feedback.strengths.map((s) => <p key={s.questionId}>P{s.position} · {s.prompt}</p>)}</div>
+            <div><p className="text-ink-400 uppercase tracking-widest mb-1">Errores</p>{sub.feedback.mistakes.map((m) => <p key={m.questionId}>P{m.position} · {m.detail}</p>)}</div>
+            <div><p className="text-ink-400 uppercase tracking-widest mb-1">Repasar</p>{sub.feedback.review.map((t) => <p key={t.topicId ?? 'x'}>{t.topic ?? 'Sin tema'} ({Math.round(t.ratio * 100)} %){t.keyConcepts.length ? `: ${t.keyConcepts.map((k) => k.title).join(', ')}` : ''}</p>)}</div>
           </div>
         )}
       </Card>
@@ -391,7 +390,7 @@ function ObjectiveReview({ sub, q, pos, row }: { sub: Submission; q: Question; p
   const auto = row.auto;
   const label = auto?.result === 'CORRECT' ? 'Correcta' : auto?.result === 'WRONG' ? 'Incorrecta' : auto?.result === 'INVALID' ? 'Letra inválida' : 'En blanco';
   return (
-    <div className="border-t border-ink-700 py-2 flex flex-wrap items-center gap-2 text-sm">
+    <div className="rounded-lg border border-ink-700 bg-ink-800 px-3 py-2 flex flex-wrap items-center gap-2 text-sm">
       <span className="text-ink-400 text-xs">{pos}.</span><TypeBadge type={q.type} />
       <span className="text-ink-300 text-xs truncate max-w-[40ch]">{q.prompt}</span>
       <span className="text-xs text-ink-400">Respuesta: <span className="text-ink-200">{answerText(sub.answers?.[q.id]) || '—'}</span></span>
@@ -406,7 +405,7 @@ function ObjectiveReview({ sub, q, pos, row }: { sub: Submission; q: Question; p
           }}
           className="w-16 bg-ink-900 border border-ink-600 rounded px-2 py-0.5 text-ink-100" />
         <span className="text-ink-500">/ {fmt(row.maxPoints)}</span>
-        {row.decision && <span className="text-amber-300" title="Puntos cambiados a mano"><Icon n="pencil" /></span>}
+        {row.decision && <span className="text-amber-300" title="Puntos cambiados a mano">✎</span>}
       </div>
     </div>
   );
@@ -440,12 +439,12 @@ function OpenReview({ ctx, sub, q, pos, maxPoints, decision }: { ctx: BatchConte
       </div>
       <MdContent content={q.prompt} className="prose prose-invert prose-sm max-w-none text-ink-300" />
       <div className="grid gap-3 lg:grid-cols-3">
-        <div className="border-t border-ink-700 py-3">
-          <p className="text-xs text-ink-400 mb-1">Respuesta</p>
+        <div className="rounded-lg border border-ink-700 bg-ink-900/50 p-3">
+          <p className="text-xs text-ink-400 uppercase tracking-widest mb-1">Respuesta</p>
           <p className="text-sm text-ink-200 whitespace-pre-wrap">{text ? highlight(text, quotes) : <span className="text-ink-500">En blanco</span>}</p>
         </div>
-        <div className="border-t border-ink-700 py-3">
-          <p className="text-xs text-ink-400 mb-1">Rúbrica</p>
+        <div className="rounded-lg border border-ink-700 bg-ink-900/50 p-3">
+          <p className="text-xs text-ink-400 uppercase tracking-widest mb-1">Rúbrica</p>
           {!rubric && <p className="text-xs text-amber-300">Sin rúbrica: puntúa a mano o crea una en el examen.</p>}
           {rubric?.criteria.map((c) => (
             <div key={c.id} className="mb-2">
@@ -453,7 +452,7 @@ function OpenReview({ ctx, sub, q, pos, maxPoints, decision }: { ctx: BatchConte
               <div className="flex flex-col gap-1 mt-1">
                 {c.levels.map((l) => (
                   <button key={l.id} onClick={() => pick(c.id, l.id)} disabled={sub.confirmed}
-                    className={`text-left text-xs rounded px-2 py-1 border ${selected[c.id] === l.id ? 'border-amber-500 bg-ink-600 text-amber-200' : 'border-ink-700 text-ink-300 hover:border-ink-500'}`}>
+                    className={`text-left text-xs rounded px-2 py-1 border ${selected[c.id] === l.id ? 'border-amber-500 bg-amber-500/15 text-amber-200' : 'border-ink-700 text-ink-300 hover:border-ink-500'}`}>
                     <span className="text-ink-400">{fmt(l.points)}</span> · {l.descriptor}
                   </button>
                 ))}
@@ -461,8 +460,8 @@ function OpenReview({ ctx, sub, q, pos, maxPoints, decision }: { ctx: BatchConte
             </div>
           ))}
         </div>
-        <div className="border-t border-ink-700 py-3 flex flex-col gap-2">
-          <p className="text-xs text-ink-400">Propuesta del modelo</p>
+        <div className="rounded-lg border border-ink-700 bg-ink-900/50 p-3 flex flex-col gap-2">
+          <p className="text-xs text-ink-400 uppercase tracking-widest">Propuesta del modelo</p>
           {!proposal && <p className="text-xs text-ink-500">Sin propuesta (usa «Corregir con IA» o puntúa a mano).</p>}
           {proposal && (
             <>

@@ -1,4 +1,3 @@
-import { Icon } from '@/ui/components/Icon';
 import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
 /** Rúbricas por examen y la escala de notas (0-10, una decimal, bandas configurables). */
 
@@ -78,7 +77,7 @@ function ScaleEditor({ tick }: { tick: number }) {
         <Input label="Nota máxima" type="number" min={1} value={scale.max} onChange={(e) => setScale({ ...scale, max: Number(e.target.value) || 10 })} />
         <Input label="Decimales" type="number" min={0} max={3} value={scale.decimals} onChange={(e) => setScale({ ...scale, decimals: Math.max(0, Math.min(3, Number(e.target.value) || 0)) })} />
       </div>
-      <span className="text-xs font-medium text-ink-400">Bandas (desde)</span>
+      <span className="text-xs font-medium text-ink-400 uppercase tracking-widest">Bandas (desde)</span>
       {scale.bands.map((b, i) => (
         <div key={i} className="flex gap-2 items-center">
           <input aria-label="Nota mínima" type="number" step={0.1} min={0} value={b.min}
@@ -87,11 +86,11 @@ function ScaleEditor({ tick }: { tick: number }) {
           <input aria-label="Nombre de la banda" value={b.label}
             onChange={(e) => setScale({ ...scale, bands: scale.bands.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })}
             className="flex-1 min-w-0 bg-ink-800 border border-ink-600 rounded px-2 py-1 text-sm text-ink-100" />
-          <button className="text-xs text-ink-500 hover:text-rose-400" onClick={() => setScale({ ...scale, bands: scale.bands.filter((_, j) => j !== i) })}><Icon n="x" /></button>
+          <button className="text-xs text-ink-500 hover:text-rose-400" onClick={() => setScale({ ...scale, bands: scale.bands.filter((_, j) => j !== i) })}>✕</button>
         </div>
       ))}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="ghost" onClick={() => setScale({ ...scale, bands: [...scale.bands, { min: scale.max, label: 'Matrícula de Honor' }] })}>Banda</Button>
+        <Button size="sm" variant="ghost" onClick={() => setScale({ ...scale, bands: [...scale.bands, { min: scale.max, label: 'Matrícula de Honor' }] })}>+ Banda</Button>
         <Button size="sm" variant="ghost" onClick={() => setScale(DEFAULT_SCALE)}>Por defecto</Button>
         <Button size="sm" onClick={save}>Guardar</Button>
       </div>

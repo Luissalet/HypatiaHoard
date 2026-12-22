@@ -26,7 +26,8 @@ export function CalculatorNavigator({ calculators }: { calculators: readonly Des
   }
 
   return <section aria-labelledby={`${id}-title`} className="mb-6 border-b border-ink-700 pb-5">
-    <h2 id={`${id}-title`} className="sr-only">Calculadoras</h2>
+    <h2 id={`${id}-title`} className="font-display text-lg text-ink-100">Calculadoras</h2>
+    <p className="mt-1 text-sm text-ink-300">Localiza una operación y abre su formulario. Tus campos y las demás calculadoras permanecen disponibles.</p>
     <form onSubmit={open} className="mt-4 space-y-3">
       <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
         <Input id={`${id}-search`} type="search" label="Buscar calculadora" value={query} onChange={event => setQuery(event.target.value)} placeholder="Taylor, matrices, MCD…" />

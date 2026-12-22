@@ -103,7 +103,7 @@ export function TtsControls({
             <button
               onClick={onPlay}
               disabled={totalBlocks === 0}
-              className="p-2 bg-ink-600 text-amber-400 hover:bg-ink-600 hover:text-amber-300 disabled:bg-ink-800 disabled:text-ink-600 disabled:cursor-not-allowed rounded-full transition-all"
+              className="p-2 bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 hover:text-amber-300 disabled:bg-ink-800 disabled:text-ink-600 disabled:cursor-not-allowed rounded-full transition-all"
               title="Reproducir (Espacio)"
             >
               <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
@@ -113,7 +113,7 @@ export function TtsControls({
           ) : isLoading ? (
             <button
               disabled
-              className="p-2 bg-ink-600 text-amber-400 rounded-full transition-all animate-pulse"
+              className="p-2 bg-amber-500/20 text-amber-400 rounded-full transition-all animate-pulse"
               title="Cargando audio…"
             >
               {/* Spinner: tres puntos girando */}
@@ -127,7 +127,7 @@ export function TtsControls({
           ) : isPlaying ? (
             <button
               onClick={onPause}
-              className="p-2 bg-ink-600 text-amber-400 hover:bg-ink-600 hover:text-amber-300 rounded-full transition-all"
+              className="p-2 bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 hover:text-amber-300 rounded-full transition-all"
               title="Pausar (Espacio)"
             >
               <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
@@ -138,7 +138,7 @@ export function TtsControls({
           ) : (
             <button
               onClick={onResume}
-              className="p-2 bg-ink-600 text-amber-400 hover:bg-ink-600 hover:text-amber-300 rounded-full transition-all"
+              className="p-2 bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 hover:text-amber-300 rounded-full transition-all"
               title="Reanudar (Espacio)"
             >
               <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
@@ -191,7 +191,7 @@ export function TtsControls({
             {currentBlock + 1}/{totalBlocks}
           </span>
           {estimatedRemaining != null && estimatedRemaining > 0 && !isIdle && (
-            <span className="text-dato text-ink-500 font-mono leading-tight">
+            <span className="text-[10px] text-ink-500 font-mono leading-tight">
               {formatRemaining(estimatedRemaining)}
             </span>
           )}
@@ -216,7 +216,7 @@ export function TtsControls({
           >
             {voices.map((v) => (
               <option key={v.name} value={v.name}>
-                {v.quality === 'enhanced' ? '' : ''}{v.name.replace(/^(Google|Microsoft)\s*/i, '')}
+                {v.quality === 'enhanced' ? '⭐ ' : ''}{v.name.replace(/^(Google|Microsoft)\s*/i, '')}
               </option>
             ))}
           </select>

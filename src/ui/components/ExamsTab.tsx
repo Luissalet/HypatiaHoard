@@ -1,11 +1,8 @@
-import { hoardThing } from '@/ui/components/FamilyAddress';
-import { MenuButton } from '@/ui/components/Menu';
-import { Icon } from '@/ui/components/Icon';
 import { useEffect, useRef, useState } from 'react';
 import { changedFields } from '@/data/copilotCore';
 import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
 import { useNavigate } from 'react-router-dom';
-import { Button, TYPE_LABEL, Modal, Input, EmptyState, Badge, TypeBadge, Select } from '@/ui/components';
+import { Button, Card, Modal, Input, EmptyState, Badge, TypeBadge, Select } from '@/ui/components';
 import { QuestionPreviewContent } from '@/ui/components/QuestionPreview';
 import type { Exam, Question, Topic, QuestionType, QuestionOrigin } from '@/domain/models';
 import { exportExams, importExams, downloadJSON, parseImportFile } from '@/data/exportImport';
@@ -159,11 +156,34 @@ export function ExamsTab({ subjectId, exams, arrivedId, questions, topics, onCre
   };
 
   return (
-    <div className="flex flex-col">
-      <div className="h-herr">
-        <span className="text-ink-400 h-crece">{exams.length} {exams.length === 1 ? 'examen' : 'exámenes'}</span>
+    <div className="flex flex-col gap-4">
+      {/* ── Header bar ── */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <p className="text-ink-400 text-sm flex-1 min-w-0">
+          Crea exámenes personalizados seleccionando y ordenando preguntas del banco.
+        </p>
         <div className="flex gap-2 items-center flex-shrink-0">
-          <input ref={fileInputRef} type="file" accept=".json" className="hidden" onChange={handleImportFile} />
+          {/* Hidden file input for import */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json"
+            className="hidden"
+            onChange={handleImportFile}
+          />
+          <Button size="sm" variant="ghost" onClick={handleImportClick} title="Importar exámenes desde archivo JSON">
+            Importar
+          </Button>
+          {exams.length > 0 && !selectMode && (
+            <>
+              <Button size="sm" variant="ghost" onClick={() => setPdfExportOpen(true)} title="Exportar exámenes como PDF">
+                PDF
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelectMode(true)} title="Seleccionar exámenes para exportar JSON">
+                Seleccionar
+              </Button>
+            </>
+          )}
           {selectMode && (
             <>
               <Button size="sm" variant="ghost" onClick={toggleSelectAll} title={selectedIds.size === exams.length ? 'Deseleccionar todos' : 'Seleccionar todos'}>
@@ -178,23 +198,14 @@ export function ExamsTab({ subjectId, exams, arrivedId, questions, topics, onCre
             </>
           )}
           {!selectMode && (
-            <>
-              <Button variant="secondary" onClick={openCreate}><Icon n="plus" />Nuevo examen</Button>
-              <MenuButton label="Más acciones" items={[
-                { label: 'Importar exámenes', onSelect: handleImportClick },
-                ...(exams.length > 0 ? [
-                  { label: 'Exportar en PDF', onSelect: () => setPdfExportOpen(true) },
-                  { label: 'Elegir y exportar', onSelect: () => setSelectMode(true) },
-                ] : []),
-              ]} />
-            </>
+            <Button size="sm" onClick={openCreate}>+ Nuevo examen</Button>
           )}
         </div>
       </div>
 
       {/* ── Import result toast ── */}
       {importResult && (
-        <div className="h-aviso">
+        <div className={`rounded-xl border p-3 text-sm ${importResult.errors.length > 0 && importResult.examsAdded === 0 ? 'border-rose-500/30 bg-rose-500/10 text-rose-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-200'}`}>
           <div className="flex items-start justify-between gap-2">
             <div>
               {importResult.examsAdded > 0 && (
@@ -207,48 +218,100 @@ export function ExamsTab({ subjectId, exams, arrivedId, questions, topics, onCre
                 <p key={i} className="text-rose-400">{err}</p>
               ))}
             </div>
-            <button onClick={() => setImportResult(null)} className="text-ink-500 hover:text-ink-300 transition-colors"><Icon n="x" /></button>
+            <button onClick={() => setImportResult(null)} className="text-ink-500 hover:text-ink-300 transition-colors">✕</button>
           </div>
         </div>
       )}
 
       {exams.length === 0 ? (
-        <EmptyState title="Sin exámenes" description="Un examen es una lista de preguntas del banco, en el orden que elijas."
-          action={<Button onClick={openCreate}>Nuevo examen</Button>} />
+        <EmptyState
+          icon={<span>📝</span>}
+          title="Sin exámenes"
+          description="Crea un examen para organizar y practicar un set de preguntas curado."
+        />
       ) : (
-        <table className="h-tabla tabla-fija examenes">
-          <colgroup>{selectMode && <col style={{ width: 34 }} />}<col /><col style={{ width: 84 }} /><col className="solo-ancho" style={{ width: 230 }} /><col className="solo-ancho" style={{ width: 96 }} /><col style={{ width: 128 }} /></colgroup>
-          <thead><tr>{selectMode && <th />}<th>Examen</th><th className="h-num">Preguntas</th><th className="solo-ancho">Tipos</th><th className="solo-ancho">Creado</th><th /></tr></thead>
-          <tbody>
-            {exams.map((exam) => {
-              const found = exam.questionIds.map((id) => questions.find((q) => q.id === id)).filter(Boolean) as Question[];
-              const gone = exam.questionIds.length - found.length;
-              const chosen = selectedIds.has(exam.id);
-              const open = () => (selectMode ? toggleSelect(exam.id) : setPreviewExam(exam));
-              return (
-                <tr key={exam.id} className="cursor-pointer" aria-selected={chosen || undefined} {...hoardThing('exam', exam.id, exam.name)} onClick={open}>
-                  {selectMode && <td><input type="checkbox" aria-label={exam.name} checked={chosen} onChange={() => toggleSelect(exam.id)} onClick={(e) => e.stopPropagation()} /></td>}
-                  <td><button type="button" className="enlace" title={exam.description || exam.name} onClick={(e) => { e.stopPropagation(); open(); }}><b>{exam.name}</b>{exam.description && <span className="text-ink-500">{'  '}{exam.description}</span>}</button></td>
-                  <td className="h-num" title={gone > 0 ? `${gone} ya no están en el banco` : undefined}>{found.length}{gone > 0 && <span className="text-aviso"> −{gone}</span>}</td>
-                  <td className="solo-ancho text-ink-400">{[...new Set(found.map((q) => TYPE_LABEL[q.type]))].join(', ')}</td>
-                  <td className="solo-ancho text-ink-400">{new Date(exam.createdAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</td>
-                  <td className="h-num" onClick={(e) => e.stopPropagation()}>
-                    {!selectMode && (
-                      <span className="inline-flex gap-1">
-                        <Button size="sm" variant="secondary" onClick={() => handlePractice(exam)} disabled={found.length === 0}>Practicar</Button>
-                        <MenuButton label={`Acciones de ${exam.name}`} className="h-btn h-btn-0 h-btn-s h-btn-i" items={[
-                          { label: 'Editar', onSelect: () => openEdit(exam) },
-                          { label: 'Duplicar', onSelect: () => onDuplicate(exam.id) },
-                          { label: 'Eliminar', danger: true, onSelect: () => { if (confirm(`¿Eliminar «${exam.name}»?`)) onDelete(exam.id); } },
-                        ]} />
+        <div className="flex flex-col gap-3">
+          {exams.map((exam) => {
+            const resolvedQuestions = exam.questionIds
+              .map((id) => questions.find((q) => q.id === id))
+              .filter(Boolean) as Question[];
+            const deletedCount = exam.questionIds.length - resolvedQuestions.length;
+
+            const byType: Record<string, number> = {};
+            for (const q of resolvedQuestions) {
+              byType[q.type] = (byType[q.type] || 0) + 1;
+            }
+
+            const isSelected = selectedIds.has(exam.id);
+
+            return (
+              <Card
+                key={exam.id}
+                className={`group cursor-pointer ${isSelected ? 'ring-1 ring-amber-500/50' : ''}`}
+                onClick={() => selectMode ? toggleSelect(exam.id) : setPreviewExam(exam)}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  {/* Checkbox in select mode */}
+                  {selectMode && (
+                    <div className="flex items-center pt-1 flex-shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleSelect(exam.id)}
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-4 h-4 rounded border-ink-600 bg-ink-900 text-amber-500 focus:ring-amber-500 focus:ring-offset-0 cursor-pointer accent-amber-500"
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <h4 className="font-medium text-ink-100 break-words">{exam.name}</h4>
+                      <span className="text-xs text-ink-500">
+                        {resolvedQuestions.length} pregunta{resolvedQuestions.length !== 1 ? 's' : ''}
                       </span>
+                      {deletedCount > 0 && (
+                        <span className="text-xs text-rose-400" title="Preguntas eliminadas del banco">
+                          ({deletedCount} eliminada{deletedCount !== 1 ? 's' : ''})
+                        </span>
+                      )}
+                    </div>
+                    {exam.description && (
+                      <p className="text-sm text-ink-400 mb-2">{exam.description}</p>
                     )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {Object.entries(byType).map(([type]) => (
+                        <TypeBadge key={type} type={type as QuestionType} />
+                      ))}
+                      <span className="text-xs text-ink-600">
+                        {new Date(exam.createdAt).toLocaleDateString('es-ES')}
+                      </span>
+                    </div>
+                  </div>
+
+                  {!selectMode && (
+                    <div className="flex gap-2 items-center flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <Button
+                        size="sm"
+                        onClick={() => handlePractice(exam)}
+                        disabled={resolvedQuestions.length === 0}
+                      >
+                        Practicar
+                      </Button>
+                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Button size="sm" variant="ghost" onClick={() => openEdit(exam)} title="Editar">✎</Button>
+                        <Button size="sm" variant="ghost" onClick={() => onDuplicate(exam.id)} title="Duplicar">⧉</Button>
+                        <Button size="sm" variant="ghost" onClick={() => { if (confirm(`¿Eliminar "${exam.name}"?`)) onDelete(exam.id); }} title="Eliminar">
+                          <span className="text-rose-400">✕</span>
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
       )}
 
       {/* Modal preview examen — todas las preguntas resueltas */}
@@ -473,7 +536,7 @@ function ExamEditor({ initial, questions, topics, onSave, onCancel }: ExamEditor
               onClick={addAll}
               className="text-xs text-amber-400 hover:text-amber-300 transition-colors text-left"
             >
-              Añadir todas ({filteredQuestions.length})
+              + Añadir todas ({filteredQuestions.length})
             </button>
           )}
 
@@ -503,7 +566,7 @@ function ExamEditor({ initial, questions, topics, onSave, onCancel }: ExamEditor
                         <div className="flex items-center gap-2 mb-1">
                           <TypeBadge type={q.type} />
                           {topic && <span className="text-xs text-ink-500">{topic.title}</span>}
-                          {q.difficulty && <span className="text-xs text-ink-600">{`${q.difficulty}/5`}</span>}
+                          {q.difficulty && <span className="text-xs text-ink-600">{'★'.repeat(q.difficulty)}</span>}
                         </div>
                         <p className="text-sm text-ink-200 line-clamp-2">{q.prompt}</p>
                       </div>
@@ -513,7 +576,7 @@ function ExamEditor({ initial, questions, topics, onSave, onCancel }: ExamEditor
                         tabIndex={0}
                         onClick={() => addQuestion(q.id)}
                         onKeyDown={(e) => { if (e.key === 'Enter') addQuestion(q.id); }}
-                        className="px-4 py-3 cursor-pointer text-sm font-medium text-amber-500 hover:bg-ink-600 hover:text-amber-400 transition-colors border-l border-ink-800 self-stretch flex items-center"
+                        className="px-4 py-3 cursor-pointer text-sm font-medium text-amber-500 hover:bg-amber-500/10 hover:text-amber-400 transition-colors border-l border-ink-800 self-stretch flex items-center"
                       >
                         +
                       </div>
@@ -531,7 +594,7 @@ function ExamEditor({ initial, questions, topics, onSave, onCancel }: ExamEditor
         <div className="flex flex-col gap-3">
           {selectedIds.length > 0 && (
             <div className="flex justify-between items-center">
-              <p className="text-xs text-ink-500">Arrastra el tirador para reordenar</p>
+              <p className="text-xs text-ink-500">Arrastra ⠿ para reordenar</p>
               <button
                 onClick={() => setSelectedIds([])}
                 className="text-xs text-rose-400 hover:text-rose-300 transition-colors"
@@ -578,7 +641,7 @@ function ExamEditor({ initial, questions, topics, onSave, onCancel }: ExamEditor
                     onDragEnd={() => { setDragIdx(null); setDragOverIdx(null); }}
                     className={`rounded-xl border transition-all ${
                       isOver
-                        ? 'border-amber-500/60 bg-ink-600'
+                        ? 'border-amber-500/60 bg-amber-500/5'
                         : 'border-ink-800 bg-ink-900/50 hover:border-ink-700'
                     }`}
                   >
@@ -588,7 +651,7 @@ function ExamEditor({ initial, questions, topics, onSave, onCancel }: ExamEditor
                         className="text-ink-600 hover:text-ink-400 text-sm cursor-grab active:cursor-grabbing select-none"
                         title="Arrastra para reordenar"
                       >
-                        <Icon n="grip" />
+                        ⠿
                       </span>
                       <span className="text-ink-500 text-xs font-mono w-6 text-right">
                         {idx + 1}.
@@ -612,7 +675,7 @@ function ExamEditor({ initial, questions, topics, onSave, onCancel }: ExamEditor
                         className="text-sm text-ink-600 hover:text-rose-400 transition-colors px-2"
                         title="Quitar"
                       >
-                        <Icon n="x" />
+                        ✕
                       </button>
                     </div>
                   </div>
@@ -649,7 +712,7 @@ function ExamEditor({ initial, questions, topics, onSave, onCancel }: ExamEditor
                 </Badge>
               )}
               {previewQuestion.difficulty && (
-                <span className="text-xs text-ink-500">{`${previewQuestion.difficulty}/5`}</span>
+                <span className="text-xs text-ink-500">{'★'.repeat(previewQuestion.difficulty)}</span>
               )}
             </div>
 
@@ -664,7 +727,7 @@ function ExamEditor({ initial, questions, topics, onSave, onCancel }: ExamEditor
                     setPreviewQuestion(null);
                   }}
                 >
-                  Añadir al examen
+                  + Añadir al examen
                 </Button>
               ) : (
                 <Button
@@ -735,7 +798,7 @@ function ExamPreview({ exam, questions, topics, onPractice, onEdit, onClose }: E
                 )}
                 {topic && <span className="text-xs text-ink-500">{topic.title}</span>}
                 {q.difficulty && (
-                  <span className="text-xs text-ink-600">{`${q.difficulty}/5`}</span>
+                  <span className="text-xs text-ink-600">{'★'.repeat(q.difficulty)}</span>
                 )}
               </div>
 
@@ -759,7 +822,7 @@ function ExamPreview({ exam, questions, topics, onPractice, onEdit, onClose }: E
           Practicar
         </Button>
         <Button size="sm" variant="ghost" onClick={onEdit}>
-          Editar
+          ✎ Editar
         </Button>
         <Button size="sm" variant="ghost" onClick={onClose}>
           Cerrar

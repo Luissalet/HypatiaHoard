@@ -1,4 +1,3 @@
-import { Icon } from '@/ui/components/Icon';
 /**
  * AIReviewModal.tsx
  *
@@ -209,7 +208,7 @@ export function AIReviewModal({
 
         {/* ── Bulk topic assignment (fallback) ── */}
         <div className="flex items-center gap-3">
-          <label className="text-xs text-ink-400 whitespace-nowrap">
+          <label className="text-xs text-ink-400 uppercase tracking-widest whitespace-nowrap">
             Asignar todas a:
           </label>
           <select
@@ -267,7 +266,7 @@ export function AIReviewModal({
                     }`}
                     title={isAccepted ? 'Rechazar' : 'Aceptar'}
                   >
-                    <Icon n={isAccepted ? 'check' : 'x'} />
+                    {isAccepted ? '✓' : '✗'}
                   </button>
 
                   {/* Question number */}
@@ -322,7 +321,7 @@ export function AIReviewModal({
                     </div>
 
                     <div>
-                      <p className="text-xs text-ink-500 mb-2">
+                      <p className="text-xs text-ink-500 uppercase tracking-widest mb-2">
                         Enunciado
                       </p>
                       <MdContent
@@ -346,7 +345,7 @@ export function AIReviewModal({
                               }`}
                             >
                               <span className="font-medium">
-                                {isCorrect ? 'Correcta: ' : ''}{opt.id.toUpperCase()})
+                                {isCorrect ? '✓' : '○'} {opt.id.toUpperCase()})
                               </span>
                               <MdContent content={opt.text} className="inline text-sm" />
                             </div>
@@ -358,7 +357,7 @@ export function AIReviewModal({
                     {/* DESARROLLO / PRACTICO model answer */}
                     {(q.type === 'DESARROLLO' || q.type === 'PRACTICO') && q.modelAnswer && (
                       <div className="mt-3">
-                        <p className="text-xs text-ink-500 mb-1">
+                        <p className="text-xs text-ink-500 uppercase tracking-widest mb-1">
                           Respuesta modelo
                         </p>
                         <MdContent
@@ -371,7 +370,7 @@ export function AIReviewModal({
                     {/* COMPLETAR cloze */}
                     {q.type === 'COMPLETAR' && q.clozeText && (
                       <div className="mt-3">
-                        <p className="text-xs text-ink-500 mb-1">
+                        <p className="text-xs text-ink-500 uppercase tracking-widest mb-1">
                           Texto con huecos
                         </p>
                         <p className="text-sm text-ink-200">{q.clozeText}</p>
@@ -380,8 +379,8 @@ export function AIReviewModal({
 
                     {/* Explanation */}
                     {q.explanation && (
-                      <div className="mt-3 bg-ink-600 border border-amber-500/20 rounded-lg px-3 py-2">
-                        <p className="text-xs text-amber-400 mb-1">
+                      <div className="mt-3 bg-amber-500/5 border border-amber-500/20 rounded-lg px-3 py-2">
+                        <p className="text-xs text-amber-400 uppercase tracking-widest mb-1">
                           Explicación
                         </p>
                         <MdContent
@@ -411,7 +410,7 @@ export function AIReviewModal({
                       {/* Type + Difficulty + Topic */}
                       <div className="grid grid-cols-3 gap-3">
                         <div>
-                          <label className="text-xs text-ink-400">
+                          <label className="text-xs text-ink-400 uppercase tracking-widest">
                             Tipo
                           </label>
                           <select
@@ -428,7 +427,7 @@ export function AIReviewModal({
                           </select>
                         </div>
                         <div>
-                          <label className="text-xs text-ink-400">
+                          <label className="text-xs text-ink-400 uppercase tracking-widest">
                             Dificultad
                           </label>
                           <select
@@ -446,7 +445,7 @@ export function AIReviewModal({
                           </select>
                         </div>
                         <div>
-                          <label className="text-xs text-ink-400">
+                          <label className="text-xs text-ink-400 uppercase tracking-widest">
                             Tema
                           </label>
                           <select
@@ -465,7 +464,7 @@ export function AIReviewModal({
 
                       {/* Prompt */}
                       <div>
-                        <label className="text-xs text-ink-400">
+                        <label className="text-xs text-ink-400 uppercase tracking-widest">
                           Enunciado
                         </label>
                         <textarea
@@ -479,7 +478,7 @@ export function AIReviewModal({
                       {/* TEST: options editor */}
                       {q.type === 'TEST' && q.options && (
                         <div>
-                          <label className="text-xs text-ink-400">
+                          <label className="text-xs text-ink-400 uppercase tracking-widest">
                             Opciones (checkbox = correcta)
                           </label>
                           {q.options.map((opt, optIdx) => (
@@ -515,7 +514,7 @@ export function AIReviewModal({
 
                       {/* Explanation */}
                       <div>
-                        <label className="text-xs text-ink-400">
+                        <label className="text-xs text-ink-400 uppercase tracking-widest">
                           Explicación
                         </label>
                         <textarea
@@ -531,7 +530,7 @@ export function AIReviewModal({
                       {/* Model answer (DESARROLLO/PRACTICO) */}
                       {(q.type === 'DESARROLLO' || q.type === 'PRACTICO') && (
                         <div>
-                          <label className="text-xs text-ink-400">
+                          <label className="text-xs text-ink-400 uppercase tracking-widest">
                             Respuesta modelo
                           </label>
                           <textarea
@@ -547,7 +546,7 @@ export function AIReviewModal({
 
                       {/* Tags */}
                       <div>
-                        <label className="text-xs text-ink-400">
+                        <label className="text-xs text-ink-400 uppercase tracking-widest">
                           Tags (separados por coma)
                         </label>
                         <input

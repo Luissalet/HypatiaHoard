@@ -1,4 +1,3 @@
-import { PageHead } from '@/ui/components/PageHead';
 /**
  * Piezas comunes de las pantallas del Profesor: recarga al cambiar los datos
  * (escrituras locales o sincronización con Hypatia), cabecera, estado de modelos
@@ -12,6 +11,7 @@ import { useHoardMode } from '@/data/hoardMode';
 import { getCapabilities, type HoardCapabilities } from '@/data/hoardClient';
 import { FINAL_JOB, getJob, type TeacherJob } from '@/data/teacherClient';
 import { teacherSyncNow } from '@/data/teacherSync';
+import { RoleSwitch } from '@/ui/components/RoleSwitch';
 
 /** Contador que sube cuando cambian los datos del profesor (para recargar). */
 export function useTeacherTick(): number {
@@ -61,7 +61,18 @@ export function useModelCaps(): ModelCaps {
 export function TeacherHeader({ title, back = '/teacher', right }: { title: string; back?: string; right?: ReactNode }) {
   const navigate = useNavigate();
   return (
-    <PageHead title={title} onBack={back === '/' ? undefined : () => navigate(back)}>{right}</PageHead>
+    <header className="border-b border-ink-800 bg-ink-900/50 backdrop-blur-sm sticky top-0 z-10">
+      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
+        <button onClick={() => navigate(back)} className="text-ink-400 hover:text-ink-200 text-sm transition-colors shrink-0">
+          ← {back === '/' ? 'Inicio' : 'Profesor'}
+        </button>
+        <h1 className="font-display text-lg sm:text-xl text-ink-100 truncate flex-1 min-w-0">{title}</h1>
+        <div className="flex items-center gap-2 shrink-0">
+          {right}
+          <RoleSwitch compact />
+        </div>
+      </div>
+    </header>
   );
 }
 

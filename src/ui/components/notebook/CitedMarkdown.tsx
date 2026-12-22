@@ -29,8 +29,8 @@ export const NOTEBOOK_MD_CLASS = [
   '[&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-2 [&_li]:my-0.5',
   '[&_strong]:font-semibold [&_a]:text-amber-500 [&_a]:underline',
   '[&_blockquote]:border-l-2 [&_blockquote]:border-amber-500/40 [&_blockquote]:pl-3 [&_blockquote]:opacity-90',
-  '[&_code]:font-mono [&_code]:text-xs [&_code]:bg-ink-600 [&_code]:px-1 [&_code]:rounded',
-  '[&_pre]:bg-ink-600 [&_pre]:border [&_pre]:border-amber-500/15 [&_pre]:p-3 [&_pre]:rounded-lg [&_pre]:overflow-x-auto',
+  '[&_code]:font-mono [&_code]:text-xs [&_code]:bg-amber-500/10 [&_code]:px-1 [&_code]:rounded',
+  '[&_pre]:bg-amber-500/5 [&_pre]:border [&_pre]:border-amber-500/15 [&_pre]:p-3 [&_pre]:rounded-lg [&_pre]:overflow-x-auto',
   '[&_table]:w-full [&_table]:text-xs [&_table]:my-3 [&_th]:text-left [&_th]:font-semibold [&_th]:border-b [&_th]:border-amber-500/25 [&_th]:py-1 [&_th]:pr-2',
   '[&_td]:border-b [&_td]:border-amber-500/10 [&_td]:py-1 [&_td]:pr-2 [&_td]:align-top',
   '[&_hr]:border-amber-500/20 [&_hr]:my-4',
@@ -38,7 +38,7 @@ export const NOTEBOOK_MD_CLASS = [
 
 const MARKER = /\[(\d{1,3}(?:\s*[,;]\s*\d{1,3})*)\]/g;
 const CHIP_CLASS =
-  'hy-cite inline-flex items-center justify-center min-w-[1.25rem] px-1 mx-0.5 rounded text-dato leading-4 align-super font-mono font-medium bg-ink-600 text-amber-400 border border-amber-500/30 hover:bg-ink-600 cursor-pointer';
+  'hy-cite inline-flex items-center justify-center min-w-[1.25rem] px-1 mx-0.5 rounded text-[10px] leading-4 align-super font-mono font-medium bg-amber-500/15 text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 cursor-pointer';
 
 /** Replaces [n] markers in text nodes (outside code and KaTeX) with chip buttons. */
 function decorate(container: HTMLElement, known: Set<number>): void {

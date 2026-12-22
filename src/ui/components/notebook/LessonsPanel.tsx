@@ -1,4 +1,3 @@
-import { Icon } from '@/ui/components/Icon';
 /**
  * LessonsPanel.tsx
  *
@@ -38,7 +37,7 @@ const pct = (v: number) => `${Math.round(v * 100)} %`;
 function LevelBadge({ level }: { level: LessonLevel }) {
   const s = LEVEL_STYLE[level] ?? LEVEL_STYLE['sin ver'];
   return (
-    <span className={`inline-flex items-center gap-1.5 text-dato ${s.text}`}>
+    <span className={`inline-flex items-center gap-1.5 text-[11px] ${s.text}`}>
       <span className={`w-2 h-2 rounded-full ${s.dot}`} aria-hidden="true" />{level}
     </span>
   );
@@ -80,25 +79,31 @@ export function LessonsPanel({ sources }: { sources: NotebookSource[] }) {
     return <LessonView lessonId={openId} onBack={() => { setOpenId(null); refresh(); }} />;
   }
   return (
-    <div className="flex flex-col gap-6">
-      {error && <p role="alert" className="h-aviso">{error}</p>}
-      {rows === null && <p className="text-ink-500">Cargando…</p>}
-      {!!rows?.length && (
-        <table className="h-tabla tabla-fija" aria-label="Lecciones">
-          <colgroup><col /><col style={{ width: 86 }} /><col className="solo-ancho" style={{ width: 90 }} /><col style={{ width: 150 }} /></colgroup>
-          <thead><tr><th>Lección</th><th className="h-num">Secciones</th><th className="h-num solo-ancho">Conceptos</th><th className="h-num">Dominio</th></tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className="cursor-pointer" onClick={() => setOpenId(r.id)}>
-                <td title={r.source}><button type="button" className="enlace" onClick={() => setOpenId(r.id)}><b>{r.title}</b></button></td>
-                <td className="h-num">{r.sections}</td><td className="h-num solo-ancho">{r.concepts}</td>
-                <td><span className="medida"><span className="h-prog h-neutro" style={{ '--v': r.mastery } as React.CSSProperties} />{pct(r.mastery)}</span></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+    <div className="flex flex-col gap-5">
       <NewLesson sources={sources} subjectRef={ref} hasModel={caps.llm} onCreated={(l) => { refresh(); setOpenId(l.id); }} />
+      {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
+      <section aria-labelledby="lessons-list-h" className="flex flex-col gap-2">
+        <h2 id="lessons-list-h" className="text-xs font-medium text-ink-400 uppercase tracking-widest">Mis lecciones</h2>
+        {rows === null && <p className="text-sm text-ink-500">Cargando…</p>}
+        {rows?.length === 0 && (
+          <EmptyState title="Aún no hay lecciones" description="Pega un texto o elige un PDF arriba y Hypatia te armará una lección con preguntas." />
+        )}
+        <ul className="flex flex-col gap-2">
+          {rows?.map((r) => (
+            <li key={r.id}>
+              <button type="button" onClick={() => setOpenId(r.id)}
+                className="w-full text-left bg-ink-800 border border-ink-700 hover:border-amber-500/60 rounded-xl p-4 flex flex-col gap-2 min-h-[44px] focus:outline-none focus:ring-2 focus:ring-amber-500">
+                <span className="flex items-start justify-between gap-3">
+                  <span className="font-display text-ink-100 break-words min-w-0">{r.title}</span>
+                  <span className="text-xs text-ink-400 flex-shrink-0">{pct(r.mastery)}</span>
+                </span>
+                <MasteryBar value={r.mastery} label={`Dominio de ${r.title}`} />
+                <span className="text-[11px] text-ink-500">{r.sections} secciones · {r.concepts} conceptos · {r.source}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
@@ -164,14 +169,20 @@ function NewLesson({ sources, subjectRef, hasModel, onCreated }: { sources: Note
   };
 
   return (
-    <section aria-labelledby="new-lesson-h" className="flex flex-col gap-3 max-w-xl">
-      <h2 id="new-lesson-h" className="text-sm font-semibold">Nueva lección</h2>
+    <section aria-labelledby="new-lesson-h" className="bg-ink-800 border border-ink-700 rounded-xl p-4 flex flex-col gap-3">
+      <div>
+        <h2 id="new-lesson-h" className="font-display text-lg text-ink-100">Enséñame este documento</h2>
+        <p className="text-xs text-ink-500 mt-0.5">
+          {sourceId ? 'Lee un resumen con frases del original. Practica con hasta dos huecos por página o fragmento y vuelve al pasaje después de responder.'
+            : 'Hypatia prepara una pregunta por concepto a partir del documento.' + (hasModel ? '' : ' Se usarán definiciones y títulos.')}
+        </p>
+      </div>
       {(sources.length > 0 || sourceId) && (
         <div className="flex flex-col gap-1">
-          <label htmlFor={ids.source} className="text-xs font-medium text-ink-300">De qué</label>
+          <label htmlFor={ids.source} className="text-xs font-medium text-ink-300">Material de la lección</label>
           <select id={ids.source} value={sourceId} disabled={!!busy}
             onChange={(e) => { setSourceId(e.target.value); setPreview(null); setError(null); }}
-            className="h-sel w-full">
+            className="w-full min-w-0 bg-ink-900 border border-ink-600 rounded-lg px-3 min-h-[44px] text-sm text-ink-100">
             <option value="">Pegar texto o subir un archivo</option>
             <optgroup label="Fuentes del cuaderno">
               {sources.map(s => <option key={s.id} value={s.id}>{s.filename}</option>)}
@@ -182,31 +193,31 @@ function NewLesson({ sources, subjectRef, hasModel, onCreated }: { sources: Note
       )}
       {!sourceId && <>
         <div className="flex flex-col gap-1">
-          <label htmlFor={ids.file} className="text-xs font-medium text-ink-400">Archivo, PDF, TXT o MD</label>
+          <label htmlFor={ids.file} className="text-xs font-medium text-ink-400 uppercase tracking-widest">Fichero (PDF, TXT o MD)</label>
           <input id={ids.file} type="file" accept=".pdf,.txt,.md,.markdown,text/plain,application/pdf"
             onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }}
             className="text-sm text-ink-300 file:mr-3 file:rounded-lg file:border-0 file:bg-ink-700 file:px-3 file:py-2 file:text-ink-100 file:cursor-pointer" />
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor={ids.text} className="text-xs font-medium text-ink-400">O pega el texto</label>
+          <label htmlFor={ids.text} className="text-xs font-medium text-ink-400 uppercase tracking-widest">O pega el texto</label>
           <textarea id={ids.text} value={text} rows={7} onChange={(e) => { setText(e.target.value); setPreview(null); }}
             aria-describedby={`${ids.text}-hint`} placeholder="Pega aquí los apuntes, un capítulo, un artículo…"
-            className="h-campo" />
-          <p id={`${ids.text}-hint`} className={`text-dato ${tooLong ? 'text-amber-400' : 'text-ink-500'}`}>
-            {text.length.toLocaleString('es-ES')} caracteres{tooLong ? `, se usarán los primeros ${MAX_CHARS.toLocaleString('es-ES')}` : text.trim().length < 40 ? ', mínimo 40' : ''}
+            className="bg-ink-900 border border-ink-600 text-ink-100 rounded-lg px-3 py-2 text-sm font-body placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent" />
+          <p id={`${ids.text}-hint`} className={`text-[11px] ${tooLong ? 'text-amber-400' : 'text-ink-500'}`}>
+            {text.length.toLocaleString('es-ES')} caracteres{tooLong ? ` · solo se usarán los primeros ${MAX_CHARS.toLocaleString('es-ES')}` : ' · mínimo 40'}
           </p>
         </div>
       </>}
       <div className="flex flex-col gap-1 sm:w-80">
-        <label htmlFor={ids.title} className="text-xs font-medium text-ink-400">Título (opcional)</label>
+        <label htmlFor={ids.title} className="text-xs font-medium text-ink-400 uppercase tracking-widest">Título (opcional)</label>
         <input id={ids.title} value={title} disabled={!!busy} onChange={(e) => { setTitle(e.target.value); setPreview(null); }} maxLength={200}
-          className="h-campo" />
+          className="bg-ink-900 border border-ink-600 text-ink-100 rounded-lg px-3 py-2 text-sm font-body focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent" />
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" disabled={!ready || busy !== null} loading={busy === 'preview' || busy === 'read'} onClick={() => run(false)}>
+        <Button variant="secondary" disabled={!ready || busy !== null} loading={busy === 'preview' || busy === 'read'} onClick={() => run(false)} className="min-h-[44px] flex-1 sm:flex-none">
           {busy === 'read' ? 'Leyendo…' : 'Vista previa'}
         </Button>
-        <Button disabled={!ready || busy !== null} loading={busy === 'save'} onClick={() => run(true)}>
+        <Button disabled={!ready || busy !== null} loading={busy === 'save'} onClick={() => run(true)} className="min-h-[44px] flex-1 sm:flex-none">
           Crear lección
         </Button>
       </div>
@@ -221,12 +232,12 @@ function NewLesson({ sources, subjectRef, hasModel, onCreated }: { sources: Note
 function Preview({ result, onDiscard, onSave, saving }: { result: CreateLessonResult; onDiscard: () => void; onSave: () => void; saving: boolean }) {
   const { lesson } = result;
   return (
-    <div className="border-t border-ink-700 pt-3 flex flex-col gap-3" role="region" aria-label="Vista previa de la lección">
+    <div className="border border-amber-500/40 bg-ink-900/60 rounded-xl p-3 sm:p-4 flex flex-col gap-3" role="region" aria-label="Vista previa de la lección">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-display text-ink-100 break-words">{lesson.title}</h3>
-          <p className="text-dato text-ink-500">
-            {lesson.sections.length} secciones, {lesson.concepts.length} conceptos, sin guardar{lesson.model ? '' : ', hecha sin modelo'}
+          <p className="text-[11px] text-ink-500">
+            {lesson.sections.length} secciones · {lesson.concepts.length} conceptos · {lesson.model ? 'con modelo' : 'con reglas (sin modelo)'} · aún no guardada
           </p>
         </div>
       </div>
@@ -249,8 +260,8 @@ function Preview({ result, onDiscard, onSave, saving }: { result: CreateLessonRe
         ))}
       </ol>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={onSave} loading={saving}>Guardar y empezar</Button>
-        <Button variant="ghost" onClick={onDiscard}>Descartar</Button>
+        <Button onClick={onSave} loading={saving} className="min-h-[44px] flex-1 sm:flex-none">Guardar y empezar</Button>
+        <Button variant="ghost" onClick={onDiscard} className="min-h-[44px] flex-1 sm:flex-none">Descartar</Button>
       </div>
     </div>
   );
@@ -292,8 +303,8 @@ function LessonView({ lessonId, onBack }: { lessonId: string; onBack: () => void
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" onClick={onBack}><Icon n="back" />Lecciones</Button>
-        <Button variant="ghost" size="sm" onClick={remove}>Borrar</Button>
+        <Button variant="ghost" size="sm" onClick={onBack} className="min-h-[44px]">← Lecciones</Button>
+        <Button variant="ghost" size="sm" onClick={remove} className="min-h-[44px]">Borrar</Button>
       </div>
       {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
       {!lesson && !error && <p className="text-sm text-ink-500">Cargando…</p>}
@@ -307,27 +318,41 @@ function LessonView({ lessonId, onBack }: { lessonId: string; onBack: () => void
             </div>
           </header>
 
-          <nav aria-label="Secciones" className="h-seg" style={{ alignSelf: 'flex-start', maxWidth: '100%', overflowX: 'auto' }}>
-            {lesson.sections.map((s) => <button key={s.n} type="button" onClick={() => setSection(s.n)} aria-pressed={s.n === section} aria-current={s.n === section ? 'step' : undefined} title={s.title}>{s.n}</button>)}
+          <nav aria-label="Secciones" className="flex gap-1.5 overflow-x-auto pb-1">
+            {lesson.sections.map((s) => (
+              <button key={s.n} type="button" onClick={() => setSection(s.n)} aria-current={s.n === section ? 'step' : undefined}
+                className={`flex-shrink-0 min-h-[44px] min-w-[44px] px-3 rounded-lg text-sm border focus:outline-none focus:ring-2 focus:ring-amber-500 ${
+                  s.n === section ? 'bg-amber-500 text-ink-900 border-amber-500' : 'bg-ink-800 text-ink-300 border-ink-700 hover:border-ink-500'}`}
+                title={s.title}>
+                {s.n}
+              </button>
+            ))}
           </nav>
 
-          <article aria-labelledby="section-h" className="hoja flex flex-col gap-3">
-            <h3 id="section-h" className="text-base break-words">{section}. {view?.section.title ?? lesson.sections[section - 1]?.title}</h3>
+          <article aria-labelledby="section-h" className="bg-ink-800 border border-ink-700 rounded-xl p-4 flex flex-col gap-3">
+            <h3 id="section-h" className="font-display text-lg text-ink-100 break-words">{section}. {view?.section.title ?? lesson.sections[section - 1]?.title}</h3>
             {!view && <p className="text-sm text-ink-500">Cargando sección…</p>}
             {view && view.section.n === section && (
               <>
                 {view.section.summary ? (
-                  <details key={section} className="break-words">
-                    <summary className="cursor-pointer">Resumen y lectura</summary>
+                  <details key={section} className="text-sm leading-relaxed text-ink-200 break-words">
+                    <summary className="text-amber-300 cursor-pointer">Consultar resumen y lectura</summary>
                     <p className="mt-2">{view.section.summary}</p>
                     {view.section.text !== view.section.summary && (
-                      <p className="mt-3 whitespace-pre-wrap"><Bold text={view.section.text} /></p>
+                      <p className="mt-3 whitespace-pre-wrap text-ink-300"><Bold text={view.section.text} /></p>
                     )}
                   </details>
                 ) : (
                   <>
-                    <div className="whitespace-pre-wrap break-words"><Bold text={view.section.text} /></div>
-                    <p className="text-xs" style={{ fontFamily: 'var(--hoard-sans)', color: 'var(--hoard-tinta-3)' }}>{view.concepts.map((c) => `${c.name}, ${levels.get(c.id) ?? c.level}`).join('. ')}</p>
+                    <div className="text-sm text-ink-200 leading-relaxed whitespace-pre-wrap break-words font-body"><Bold text={view.section.text} /></div>
+                    <ul className="flex flex-wrap gap-2" aria-label="Conceptos de la sección">
+                      {view.concepts.map((c) => (
+                        <li key={c.id} className="bg-ink-900 border border-ink-700 rounded-lg px-2.5 py-1.5 flex flex-col gap-0.5 max-w-full" title={c.summary}>
+                          <span className="text-xs text-amber-300 break-words">{c.name}</span>
+                          <LevelBadge level={levels.get(c.id) ?? c.level} />
+                        </li>
+                      ))}
+                    </ul>
                   </>
                 )}
               </>
@@ -336,12 +361,12 @@ function LessonView({ lessonId, onBack }: { lessonId: string; onBack: () => void
 
           {view && view.section.n === section && view.flow.filter((s) => s.step === 'question').length > 0 && (
             <section aria-labelledby="questions-h" className="flex flex-col gap-3">
-              <h3 id="questions-h" className="text-xs font-medium text-ink-400">Comprueba lo que has leído</h3>
+              <h3 id="questions-h" className="text-xs font-medium text-ink-400 uppercase tracking-widest">Comprueba lo que has leído</h3>
               {view.flow.filter(s => s.step === 'question' && s.question).map((s, i) => {
                 const exercise = <QuestionCard key={s.question!.id} lessonId={lessonId} section={section} step={s} onReviewed={loadMastery} />;
                 return i > 0 && s.passage ? (
                   <details key={s.question!.id}>
-                    <summary className="cursor-pointer text-ink-400 py-2">Practicar otro ejemplo</summary>
+                    <summary className="cursor-pointer text-amber-300 text-sm py-3">Practicar otro ejemplo</summary>
                     {exercise}
                   </details>
                 ) : exercise;
@@ -350,8 +375,8 @@ function LessonView({ lessonId, onBack }: { lessonId: string; onBack: () => void
           )}
 
           <div className="flex justify-between gap-2">
-            <Button variant="secondary" disabled={section <= 1} onClick={() => setSection(section - 1)}>Anterior</Button>
-            <Button variant="secondary" disabled={section >= total} onClick={() => setSection(section + 1)}>Siguiente</Button>
+            <Button variant="secondary" disabled={section <= 1} onClick={() => setSection(section - 1)} className="min-h-[44px] flex-1 sm:flex-none">← Anterior</Button>
+            <Button variant="secondary" disabled={section >= total} onClick={() => setSection(section + 1)} className="min-h-[44px] flex-1 sm:flex-none">Siguiente →</Button>
           </div>
 
           {mastery && <MasteryPanel mastery={mastery} onGo={setSection} />}
@@ -427,16 +452,16 @@ function QuestionCard({ lessonId, section, step, onReviewed }: {
   const correctIds = new Set(answers?.correctOptionIds ?? []);
 
   return (
-    <div className="border-t border-ink-700 py-3 flex flex-col gap-3">
-      {step.concept && !isCloze && <p className="text-xs text-ink-500">{step.concept}</p>}
+    <div className="bg-ink-800 border border-ink-700 rounded-xl p-4 flex flex-col gap-3">
+      {step.concept && !isCloze && <p className="text-[11px] text-amber-300">Concepto: {step.concept}</p>}
       {isTest ? (
-        <fieldset className="flex flex-col" disabled={!!graded}>
+        <fieldset className="flex flex-col gap-2" disabled={!!graded}>
           <legend className="text-sm text-ink-100 mb-1 break-words">{q.prompt}</legend>
           {q.options!.map((o) => {
-            const state = graded ? (correctIds.has(o.id) ? 'bien' : picked.includes(o.id) ? 'mal' : undefined) : undefined;
+            const mark = graded ? (correctIds.has(o.id) ? 'border-sage-500' : picked.includes(o.id) ? 'border-rose-500' : 'border-ink-700') : 'border-ink-700';
             return (
-              <label key={o.id} className="respuesta" data-es={state}>
-                <input type="checkbox" className="h-cas" checked={picked.includes(o.id)}
+              <label key={o.id} className={`flex items-start gap-2 text-sm text-ink-200 bg-ink-900 border ${mark} rounded-lg px-3 py-2 min-h-[44px] cursor-pointer`}>
+                <input type="checkbox" className="mt-1 accent-amber-500" checked={picked.includes(o.id)}
                   onChange={(e) => setPicked((p) => (e.target.checked ? [...p, o.id] : p.filter((x) => x !== o.id)))} />
                 <span className="break-words min-w-0">{o.text}</span>
               </label>
@@ -447,18 +472,18 @@ function QuestionCard({ lessonId, section, step, onReviewed }: {
         <div className="flex flex-col gap-2">
           <label htmlFor={inputId} className="text-sm text-ink-100 break-words">{q.prompt}</label>
           <textarea id={inputId} value={text} rows={3} disabled={!!graded} onChange={(e) => setText(e.target.value)} placeholder={isCloze ? 'Completa el hueco' : 'Tu respuesta con tus palabras'}
-            className="h-campo" />
+            className="bg-ink-900 border border-ink-600 text-ink-100 rounded-lg px-3 py-2 text-sm font-body placeholder:text-ink-500 resize-y focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent" />
         </div>
       )}
 
       {!graded && (
-        <div><Button onClick={check} disabled={!answered} loading={busy}>Comprobar</Button></div>
+        <div><Button onClick={check} disabled={!answered} loading={busy} className="min-h-[44px] w-full sm:w-auto">Comprobar</Button></div>
       )}
 
       <div aria-live="polite" className="flex flex-col gap-2">
         {graded && (
           <>
-            {verdictText && <p className={`text-sm font-medium`}>{verdictText}{graded.feedback && graded.feedback.replace(/\.$/, '') !== verdictText ? `. ${graded.feedback}` : '.'}</p>}
+            {verdictText && <p className={`text-sm font-medium ${graded.verdict === 'correct' ? 'text-sage-300' : graded.verdict === 'partial' ? 'text-amber-300' : 'text-rose-300'}`}>{verdictText}{graded.feedback && graded.feedback.replace(/\.$/, '') !== verdictText ? `. ${graded.feedback}` : '.'}</p>}
             {graded.missing && graded.missing.length > 0 && <p className="text-xs text-ink-400">Te faltó: {graded.missing.join(', ')}</p>}
             {answers?.modelAnswer && <p className="text-sm text-ink-200 whitespace-pre-wrap break-words"><span className="text-ink-500">Respuesta modelo: </span>{answers.modelAnswer}</p>}
             {answers?.explanation && <p className="text-xs text-ink-400 break-words">{answers.explanation}</p>}
@@ -466,13 +491,13 @@ function QuestionCard({ lessonId, section, step, onReviewed }: {
             {!done && (
               <div role="group" aria-label="¿Cómo te ha ido?" className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-1">
                 {GRADES.map((g) => (
-                  <Button key={g.id} variant={g.id === graded.suggestedGrade ? 'primary' : 'secondary'} size="sm" disabled={busy} onClick={() => grade(g.id)}>
-                    {g.label}
+                  <Button key={g.id} variant={g.id === graded.suggestedGrade ? 'primary' : 'secondary'} size="sm" disabled={busy} onClick={() => grade(g.id)} className="min-h-[44px]">
+                    {g.label}{g.id === graded.suggestedGrade ? ' (sugerido)' : ''}
                   </Button>
                 ))}
               </div>
             )}
-            {done && <p className="text-xs text-ink-400">Apuntado: {GRADES.find((g) => g.id === done)?.label}</p>}
+            {done && <p className="text-xs text-sage-300">Registrado: {GRADES.find((g) => g.id === done)?.label}. El dominio se ha actualizado.</p>}
           </>
         )}
         {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
@@ -485,22 +510,38 @@ function QuestionCard({ lessonId, section, step, onReviewed }: {
 
 function MasteryPanel({ mastery, onGo }: { mastery: LessonMastery; onGo: (section: number) => void }) {
   const rows: ConceptMasteryRow[] = [...mastery.concepts].sort((a, b) => a.mastery - b.mastery || a.section - b.section);
+  const levelOrder: LessonLevel[] = ['dominado', 'en progreso', 'débil', 'sin ver'];
   return (
-    <section aria-labelledby="mastery-h">
-      <h3 id="mastery-h" className="text-sm font-semibold mb-1">Lo que dominas</h3>
-      <table className="h-tabla">
-        <thead><tr><th>Concepto</th><th>Nivel</th><th className="h-num">Dominio</th><th className="h-num solo-ancho">Respuestas</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.conceptId} className="cursor-pointer" onClick={() => onGo(r.section)}>
-              <td><button type="button" className="enlace" title={`Ir a la sección ${r.section}`} onClick={() => onGo(r.section)}>{r.concept}</button></td>
-              <td className="text-ink-400">{r.level}{r.dueNow && <span className="text-aviso">, toca repasar</span>}</td>
-              <td><span className="medida"><span className="h-prog h-neutro" style={{ '--v': r.mastery } as React.CSSProperties} />{pct(r.mastery)}</span></td>
-              <td className="h-num solo-ancho text-ink-400">{r.attempts}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <section aria-labelledby="mastery-h" className="bg-ink-800 border border-ink-700 rounded-xl p-4 flex flex-col gap-3">
+      <h3 id="mastery-h" className="font-display text-lg text-ink-100">Dominio por concepto</h3>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1" aria-label="Resumen por nivel">
+        {levelOrder.map((l) => (
+          <li key={l} className="text-xs text-ink-300"><LevelBadge level={l} /> <span className="text-ink-500">· {mastery.levels[l] ?? 0}</span></li>
+        ))}
+      </ul>
+      {mastery.weakest.length > 0 && (
+        <p className="text-xs text-ink-400"><span className="text-ink-500">Para repasar primero: </span>{mastery.weakest.slice(0, 3).join(', ')}</p>
+      )}
+      <ul className="flex flex-col gap-2">
+        {rows.map((r) => (
+          <li key={r.conceptId}>
+            <button type="button" onClick={() => onGo(r.section)}
+              className="w-full text-left bg-ink-900 border border-ink-700 hover:border-ink-500 rounded-lg px-3 py-2 flex flex-col gap-1.5 min-h-[44px] focus:outline-none focus:ring-2 focus:ring-amber-500">
+              <span className="flex items-start justify-between gap-2">
+                <span className="text-sm text-ink-100 break-words min-w-0">{r.concept}</span>
+                <span className="text-xs text-ink-400 flex-shrink-0">{pct(r.mastery)}</span>
+              </span>
+              <MasteryBar value={r.mastery} level={r.level} label={`Dominio de ${r.concept}`} />
+              <span className="flex flex-wrap items-center gap-x-3 text-[11px] text-ink-500">
+                <LevelBadge level={r.level} />
+                <span>sección {r.section}</span>
+                <span>{r.attempts} {r.attempts === 1 ? 'respuesta' : 'respuestas'}</span>
+                {r.dueNow && <span className="text-amber-400">toca repasar</span>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

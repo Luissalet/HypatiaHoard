@@ -105,13 +105,13 @@ export function OpenItemPage() {
 
   if (detection !== 'off' && supported && !currentError) {
     return (
-      <div className="flex items-center justify-center" role="status" aria-live="polite">
+      <div className="min-h-screen bg-ink-950 flex items-center justify-center" role="status" aria-live="polite">
         <p className="text-sm text-ink-500">{copy.opening}</p>
       </div>
     );
   }
   return (
-    <div className="text-ink-100 flex items-center justify-center px-4">
+    <div className="min-h-screen bg-ink-950 text-ink-100 flex items-center justify-center px-4">
       <EmptyState
         title={!supported ? copy.unsupported : currentError ? copy[currentError] : copy.failed}
         action={(

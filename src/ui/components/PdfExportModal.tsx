@@ -190,10 +190,10 @@ export function PdfExportModal<T>({
                       onClick={() => toggleGroupCollapse(group.label)}
                       className="flex-1 text-left flex items-center gap-2"
                     >
-                      <h4 className="text-xs font-medium text-ink-300">
+                      <h4 className="text-xs font-medium text-ink-300 uppercase tracking-wider">
                         {group.label}
                       </h4>
-                      <span className="text-dato text-ink-500">
+                      <span className="text-[10px] text-ink-500">
                         {selectedInGroup}/{group.items.length}
                       </span>
                     </button>
@@ -201,7 +201,7 @@ export function PdfExportModal<T>({
                     {/* Quick select/deselect text */}
                     <button
                       onClick={(e) => { e.stopPropagation(); toggleGroupSelection(group.items); }}
-                      className="text-dato text-amber-500/70 hover:text-amber-400 transition-colors flex-shrink-0"
+                      className="text-[10px] text-amber-500/70 hover:text-amber-400 transition-colors flex-shrink-0"
                     >
                       {allInGroupSelected ? 'ninguno' : 'todos'}
                     </button>
@@ -219,7 +219,7 @@ export function PdfExportModal<T>({
                           key={id}
                           className={`flex items-start gap-3 p-2 rounded-lg cursor-pointer transition-all border ${
                             checked
-                              ? 'bg-ink-600 border-amber-500/20'
+                              ? 'bg-amber-500/5 border-amber-500/20'
                               : 'bg-transparent border-transparent hover:bg-ink-800/50'
                           }`}
                         >

@@ -1,5 +1,3 @@
-import { MenuButton } from '@/ui/components/Menu';
-import { Icon } from '@/ui/components/Icon';
 /**
  * KeyConceptsTab.tsx
  *
@@ -9,7 +7,7 @@ import { Icon } from '@/ui/components/Icon';
  * packs JSON compatibles con ChatGPT y compartibles en GitHub.
  */
 
-import { useFamilyArrival, hoardThing } from '@/ui/components/FamilyAddress';
+import { useFamilyArrival } from '@/ui/components/FamilyAddress';
 import React, { useState, useMemo } from 'react';
 import { changedFields } from '@/data/copilotCore';
 import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
@@ -30,21 +28,21 @@ const CATEGORY_CONFIG: Record<
   formula: {
     label: 'Fórmula',
     plural: 'Fórmulas',
-    icon: 'ƒ',
+    icon: '📐',
     color: 'border-l-blue-500',
     badgeColor: 'blue',
   },
   definition: {
     label: 'Definición',
     plural: 'Definiciones',
-    icon: '§',
+    icon: '📖',
     color: 'border-l-amber-500',
     badgeColor: 'amber',
   },
   remark: {
     label: 'Observación',
     plural: 'Observaciones',
-    icon: '*',
+    icon: '💡',
     color: 'border-l-sage-500',
     badgeColor: 'sage',
   },
@@ -160,11 +158,12 @@ export function KeyConceptsTab({
     return (
       <>
         <EmptyState
+          icon={<span className="text-5xl">💡</span>}
           title="Sin conceptos clave"
           description="Añade fórmulas, definiciones y observaciones importantes para esta asignatura."
           action={
             <div className="flex gap-2">
-              <Button onClick={() => openCreate()}>Nuevo concepto</Button>
+              <Button onClick={() => openCreate()}>+ Nuevo concepto</Button>
               <Button variant="secondary" onClick={() => setImportModal(true)}>
                 Importar JSON
               </Button>
@@ -193,32 +192,81 @@ export function KeyConceptsTab({
   }
 
   return (
-    <div className="flex flex-col">
-      <div className="h-herr">
-        <input type="search" className="h-campo" style={{ width: 200 }} placeholder="Buscar" aria-label="Buscar conceptos" value={searchText} onChange={(e) => setSearchText(e.target.value)} />
-        <div className="h-seg" role="group" aria-label="Tipo">
-          <button type="button" aria-pressed={!filterCategory} onClick={() => setFilterCategory('')}>Todos</button>
-          {CATEGORIES.map((cat) => <button key={cat} type="button" aria-pressed={filterCategory === cat} onClick={() => setFilterCategory(cat)}>{CATEGORY_CONFIG[cat].plural}</button>)}
-        </div>
-        <span className="h-crece text-ink-500">{filterCategory || searchText ? `${totalFiltered} de ${concepts.length}` : ''}</span>
-        <Button variant="secondary" onClick={() => openCreate()}><Icon n="plus" />Nuevo concepto</Button>
-        <MenuButton label="Más acciones" items={[
-          { label: 'Importar JSON', onSelect: () => setImportModal(true) },
-          { label: 'Exportar JSON', onSelect: () => void handleExport() },
-          { label: 'Exportar en PDF', onSelect: () => setPdfExportOpen(true) },
-        ]} />
-      </div>
-      <div className="conceptos">
-        {CATEGORIES.map((cat) => grouped[cat].length > 0 && (
-          <section key={cat}>
-            <h2>{CATEGORY_CONFIG[cat].plural}</h2>
-            {grouped[cat].map((concept) => (
-              <ConceptRow key={concept.id} concept={concept} arrived={concept.id === arrivedId} topics={topics}
-                onEdit={() => openEdit(concept)} onDelete={() => handleDelete(concept.id)} />
+    <div className="space-y-4">
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" onClick={() => openCreate()}>
+          + Nuevo concepto
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => setImportModal(true)}>
+          Importar JSON
+        </Button>
+        <Button size="sm" variant="secondary" onClick={handleExport}>
+          Exportar JSON
+        </Button>
+        {concepts.length > 0 && (
+          <Button size="sm" variant="secondary" onClick={() => setPdfExportOpen(true)}>
+            PDF
+          </Button>
+        )}
+
+        <div className="ml-auto flex gap-2">
+          <select
+            value={filterCategory}
+            onChange={(e) => setFilterCategory(e.target.value as KeyConceptCategory | '')}
+            className="text-xs bg-ink-800 border border-ink-700 text-ink-200 rounded-lg px-2 py-1.5"
+          >
+            <option value="">Todas las categorías</option>
+            {CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>
+                {CATEGORY_CONFIG[cat].icon} {CATEGORY_CONFIG[cat].plural}
+              </option>
             ))}
-          </section>
-        ))}
+          </select>
+
+          <input
+            type="text"
+            placeholder="Buscar..."
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            className="text-xs bg-ink-800 border border-ink-700 text-ink-200 rounded-lg px-3 py-1.5 w-40"
+          />
+        </div>
       </div>
+
+      {/* Counter */}
+      <p className="text-xs text-ink-500">
+        {totalFiltered} concepto{totalFiltered !== 1 ? 's' : ''}
+        {filterCategory || searchText ? ' (filtrado)' : ''}
+      </p>
+
+      {/* Sections */}
+      {CATEGORIES.map((cat) => {
+        const items = grouped[cat];
+        if (items.length === 0) return null;
+        const cfg = CATEGORY_CONFIG[cat];
+        return (
+          <section key={cat} className="space-y-3">
+            <h3 className="font-display text-sm text-ink-300 flex items-center gap-2">
+              <span>{cfg.icon}</span>
+              {cfg.plural}
+              <span className="text-ink-600">({items.length})</span>
+            </h3>
+            <div className="space-y-2">
+              {items.map((concept) => (
+                <ConceptCard
+                  key={concept.id}
+                  concept={concept}
+                  arrived={concept.id === arrivedId}
+                  topics={topics}
+                  onEdit={() => openEdit(concept)}
+                  onDelete={() => handleDelete(concept.id)}
+                />
+              ))}
+            </div>
+          </section>
+        );
+      })}
 
       {totalFiltered === 0 && (
         <p className="text-center text-ink-500 text-sm py-8">
@@ -264,7 +312,7 @@ export function KeyConceptsTab({
                   {CATEGORY_CONFIG[c.category].label}
                 </Badge>
                 <span className="text-sm text-ink-100">{c.title}</span>
-                {topic && <span className="text-dato text-ink-500">{topic.title}</span>}
+                {topic && <span className="text-[10px] text-ink-500">{topic.title}</span>}
               </div>
               <p className="text-xs text-ink-400 mt-0.5 line-clamp-1">{c.content}</p>
             </div>
@@ -281,24 +329,67 @@ export function KeyConceptsTab({
 
 // ─── Concept Card ────────────────────────────────────────────────────────────
 
-function ConceptRow({ concept, arrived, topics, onEdit, onDelete }: {
-  concept: KeyConcept; arrived: boolean; topics: Topic[]; onEdit: () => void; onDelete: () => void;
+function ConceptCard({
+  concept,
+  arrived,
+  topics,
+  onEdit,
+  onDelete,
+}: {
+  concept: KeyConcept;
+  arrived: boolean;
+  topics: Topic[];
+  onEdit: () => void;
+  onDelete: () => void;
 }) {
-  const [target, setTarget] = useState<HTMLElement | null>(null);
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
   const announcement = useFamilyArrival(target, concept.title);
-  const topic = concept.topicId ? topics.find((t) => t.id === concept.topicId) : undefined;
+  const cfg = CATEGORY_CONFIG[concept.category];
+  const topic = concept.topicId
+    ? topics.find((t) => t.id === concept.topicId)
+    : undefined;
+
   return (
-    <article ref={arrived ? setTarget : undefined} tabIndex={arrived ? -1 : undefined} className="concepto" {...hoardThing('concept', concept.id, concept.title)}>
+    <div ref={arrived ? setTarget : undefined} tabIndex={arrived ? -1 : undefined}
+      className={`bg-ink-800 rounded-lg border border-ink-700 border-l-4 ${cfg.color} p-4 hover:border-ink-600 transition-colors`}
+    >
       {arrived && <span className="sr-only" role="status">{announcement}</span>}
-      <h3>{concept.title}</h3>
-      <div className="min-w-0">
-        <div className="prose"><MdContent content={concept.content} /></div>
-        {(topic || !!concept.tags?.length) && <p className="text-xs text-ink-500">{[topic?.title, ...(concept.tags ?? [])].filter(Boolean).join(', ')}</p>}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex-1 min-w-0 space-y-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h4 className="font-semibold text-ink-100 text-sm break-words">{concept.title}</h4>
+            {topic && (
+              <span className="text-[10px] bg-ink-700 text-ink-400 px-1.5 py-0.5 rounded">
+                {topic.title}
+              </span>
+            )}
+          </div>
+          <div className="prose prose-invert prose-sm max-w-none text-ink-300">
+            <MdContent content={concept.content} />
+          </div>
+          {concept.tags && concept.tags.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {concept.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="text-[10px] bg-ink-700 text-ink-400 px-1.5 py-0.5 rounded"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="flex gap-1 flex-shrink-0">
+          <Button size="sm" variant="ghost" onClick={onEdit}>
+            ✏️
+          </Button>
+          <Button size="sm" variant="ghost" className="text-rose-400 hover:text-rose-300" onClick={onDelete}>
+            🗑️
+          </Button>
+        </div>
       </div>
-      <MenuButton label={`Acciones de ${concept.title}`} className="h-btn h-btn-0 h-btn-s h-btn-i" items={[
-        { label: 'Editar', onSelect: onEdit }, { label: 'Eliminar', danger: true, onSelect: onDelete },
-      ]} />
-    </article>
+    </div>
   );
 }
 
@@ -439,8 +530,8 @@ function ConceptFormModal({
 
         {/* Live preview */}
         {content.trim() && (
-          <div className="border-t border-ink-700 py-3">
-            <p className="text-dato text-ink-500 mb-2">Vista previa</p>
+          <div className="border border-ink-700 rounded-lg p-3 bg-ink-900/50">
+            <p className="text-[10px] text-ink-500 mb-2 uppercase tracking-wide">Vista previa</p>
             <div className="prose prose-invert prose-sm max-w-none text-ink-300">
               <MdContent content={content} />
             </div>
@@ -610,7 +701,7 @@ function ImportConceptsModal({
             {/* Result view */}
             <div className="space-y-3">
               {result.alreadyImported ? (
-                <div className="bg-ink-600 border border-amber-700 rounded-lg p-3 text-sm text-amber-200">
+                <div className="bg-amber-900/20 border border-amber-700 rounded-lg p-3 text-sm text-amber-200">
                   Este pack ya fue importado anteriormente.
                 </div>
               ) : result.errors.length > 0 ? (

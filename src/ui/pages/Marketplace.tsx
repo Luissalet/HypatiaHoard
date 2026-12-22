@@ -1,5 +1,3 @@
-import { Icon } from '@/ui/components/Icon';
-import { PageHead } from '@/ui/components/PageHead';
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/ui/components';
@@ -169,14 +167,41 @@ export function MarketplacePage() {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div className="text-ink-100">
+    <div className="min-h-screen bg-ink-950 text-ink-100">
       {/* Header */}
-      <PageHead title="Marketplace">
-        <label className="h-btn">Importar ZIP<input type="file" accept=".zip" className="sr-only" onChange={handleFileImport} disabled={!!installing} /></label>
-        <button type="button" className="h-btn h-btn-0 h-btn-i" aria-label="Actualizar la lista" title="Actualizar la lista" onClick={() => loadData(true)} disabled={loading}><Icon n="sync" /></button>
-      </PageHead>
+      <header className="sticky top-0 z-30 bg-ink-950/95 backdrop-blur-sm border-b border-ink-800/60">
+        <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <button onClick={() => navigate('/')} className="text-ink-400 hover:text-ink-200 transition-colors">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clipRule="evenodd"/>
+              </svg>
+            </button>
+            <div>
+              <h1 className="font-display text-xl text-ink-100">Marketplace</h1>
+              <p className="text-xs text-ink-500">Paquetes de asignaturas disponibles</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="cursor-pointer">
+              <input type="file" accept=".zip" className="hidden" onChange={handleFileImport} disabled={!!installing} />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-ink-300 hover:text-ink-100 hover:bg-ink-800 border border-ink-700 transition-colors cursor-pointer">
+                <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clipRule="evenodd"/>
+                </svg>
+                Importar ZIP
+              </span>
+            </label>
+            <Button variant="ghost" size="sm" onClick={() => loadData(true)} disabled={loading}>
+              <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor" className={loading ? 'animate-spin' : ''}>
+                <path fillRule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clipRule="evenodd"/>
+              </svg>
+            </Button>
+          </div>
+        </div>
+      </header>
 
-      <main className="max-w-4xl px-3 py-3">
+      <main className="max-w-4xl mx-auto px-4 py-6">
         {/* Search */}
         <div className="mb-6">
           <input
@@ -190,7 +215,7 @@ export function MarketplacePage() {
 
         {/* Updates banner */}
         {updates.length > 0 && (
-          <div className="mb-6 p-4 rounded-xl bg-ink-600 border border-amber-500/30">
+          <div className="mb-6 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30">
             <p className="text-sm text-amber-300 font-medium">
               {updates.length} actualización{updates.length !== 1 ? 'es' : ''} disponible{updates.length !== 1 ? 's' : ''}
             </p>
@@ -249,7 +274,7 @@ export function MarketplacePage() {
         {/* Installed but not in registry */}
         {installed.filter(p => !registry.find(r => r.id === p.id)).length > 0 && (
           <>
-            <h2 className="text-xs font-medium text-ink-500 mt-8 mb-4">Instalados localmente</h2>
+            <h2 className="text-xs font-medium text-ink-500 uppercase tracking-widest mt-8 mb-4">Instalados localmente</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               {installed
                 .filter(p => !registry.find(r => r.id === p.id))
@@ -268,7 +293,7 @@ export function MarketplacePage() {
 
       {/* Install progress overlay */}
       {installProgress && installing && (
-        <div className="fixed inset-0 bg-ink-950/80 z-50 flex items-center justify-center">
+        <div className="fixed inset-0 bg-ink-950/80 backdrop-blur-sm z-50 flex items-center justify-center">
           <div className="bg-ink-900 border border-ink-800 rounded-2xl p-6 max-w-sm w-full mx-4 text-center">
             <svg className="animate-spin w-10 h-10 text-amber-500 mx-auto mb-4" viewBox="0 0 24 24" fill="none">
               <circle className="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
@@ -294,7 +319,7 @@ export function MarketplacePage() {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9999] px-4 py-3 rounded-xl shadow-2xl border border-ink-700 bg-ink-900/95 text-sm text-ink-200 max-w-md text-center">
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9999] px-4 py-3 rounded-xl shadow-2xl border border-ink-700 bg-ink-900/95 backdrop-blur-sm text-sm text-ink-200 max-w-md text-center">
           {toast}
         </div>
       )}
@@ -339,12 +364,12 @@ function PackageCard({
           <p className="text-xs text-ink-500">v{m.version} · {formatSize(entry.size)}</p>
         </div>
         {isInstalled && (
-          <span className="flex-shrink-0 text-dato font-medium px-2 py-0.5 rounded-full bg-ink-600 text-emerald-400 border border-emerald-500/30">
+          <span className="flex-shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
             Instalado
           </span>
         )}
         {hasUpdate && (
-          <span className="flex-shrink-0 text-dato font-medium px-2 py-0.5 rounded-full bg-ink-600 text-amber-400 border border-amber-500/30">
+          <span className="flex-shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">
             Actualización
           </span>
         )}
@@ -356,14 +381,14 @@ function PackageCard({
       )}
 
       {/* Stats */}
-      <div className="flex gap-3 mb-3 text-dato text-ink-500">
+      <div className="flex gap-3 mb-3 text-[11px] text-ink-500">
         <span>{m.stats.questions} preguntas</span>
         <span>{m.stats.topics} temas</span>
         {m.stats.keyConcepts > 0 && <span>{m.stats.keyConcepts} conceptos</span>}
       </div>
 
       {/* Meta */}
-      <div className="flex flex-wrap gap-x-3 gap-y-1 mb-3 text-dato text-ink-600">
+      <div className="flex flex-wrap gap-x-3 gap-y-1 mb-3 text-[11px] text-ink-600">
         {m.professor && <span>{m.professor}</span>}
         {m.credits && <span>{m.credits} ECTS</span>}
         {m.year && <span>{m.year}</span>}
@@ -419,7 +444,7 @@ function LocalPackageCard({
     <div className="rounded-xl border border-ink-800 bg-ink-900/30 p-4">
       <div className="flex items-start justify-between gap-2 mb-2">
         <h3 className="font-display text-sm text-ink-100 truncate">{pkg.name}</h3>
-        <span className="flex-shrink-0 text-dato font-medium px-2 py-0.5 rounded-full bg-ink-800 text-ink-400">
+        <span className="flex-shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-full bg-ink-800 text-ink-400">
           Local
         </span>
       </div>
