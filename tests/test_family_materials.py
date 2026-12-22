@@ -75,3 +75,16 @@ def test_sources_studio_deliverables_and_exams_are_things(app, tmp_path):
     assert client.get("/api/family/things/preview", params={"uri": f"hoard://hypatia/exam/{exam['id']}x"}).status_code == 404
     found = call_tool(svc, "notebook_search", {"subject": "Biología", "query": "membrana"})["passages"][0]
     assert call_tool(svc, "notebook_bookmark_save", {"source_id": found["sourceId"], "chunk_id": found["chunkId"]})
+
+
+def test_a_table_with_no_answer_column_keeps_every_column(app, tmp_path):
+    _, svc = app
+    table = tmp_path / "ventas.csv"
+    table.write_bytes("producto;unidades;ciudad\nCal;3;Logroño\nArena;12;Ávila\n".encode("cp1252"))
+    out = call_tool(svc, "cards_import", {"subject": "Ventas", "path": str(table), "save": False})
+    assert [(c["front"], c["back"]) for c in out["cards"]] == [("Cal", "unidades: 3\nciudad: Logroño"), ("Arena", "unidades: 12\nciudad: Ávila")]
+    table.write_text("\ufeff;Energía;\nMes;kWh punta;kWh valle\nenero;100,5;80,2\nfebrero;107,5;83,2\n", encoding="utf-8")
+    out = call_tool(svc, "cards_import", {"subject": "Consumo", "path": str(table), "save": False})
+    assert out["count"] == 2 and out["cards"][0] == {"front": "enero", "back": "kWh punta: 100,5\nkWh valle: 80,2", "topic": "Tarjetas", "tags": []}
+    one = call_tool(svc, "cards_import", {"subject": "Suelta", "text": '{"question": "¿Qué deja pasar la cal?", "answer": "El vapor"}', "save": False})
+    assert one["cards"][0]["back"] == "El vapor"

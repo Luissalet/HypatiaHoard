@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 from datetime import date
 from pathlib import Path
 from typing import Any, Literal
@@ -13,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from . import bank, origins
 from .hashing import normalize_text
+from .hoard_link.docs.textclean import decode_text
 from .hoard_link import fam_materials as fm
 from .tooling import Tool, ann
 
@@ -61,7 +63,7 @@ def _table(text: str, name: str = "") -> list[dict[str, str]]:
     body = text.lstrip("\ufeff").strip()
     if body[:1] in "[{" and not name.endswith((".csv", ".tsv")):
         data = json.loads(body)
-        found = data if isinstance(data, list) else next((data[k] for k in ("cards", "rows", "items", "data") if isinstance(data.get(k), list)), [])
+        found = data if isinstance(data, list) else next((data[k] for k in ("cards", "rows", "items", "data") if isinstance(data.get(k), list)), [data])
         return [{str(k): " ".join(map(str, v)) if isinstance(v, list) else str(v if v is not None else "") for k, v in r.items()} for r in found if isinstance(r, dict)]
     try:
         dialect: Any = csv.Sniffer().sniff(body[:8000], delimiters=",;\t|")
@@ -71,8 +73,29 @@ def _table(text: str, name: str = "") -> list[dict[str, str]]:
     if not lines:
         return []
     known = {normalize_text(c) for c in lines[0]} & {*FRONT, *BACK, *TOPIC, *TAGS}
-    header = lines[0] if known else [f"col{i + 1}" for i in range(len(lines[0]))]
-    return [dict(zip(header, [c.strip() for c in r])) for r in (lines[1:] if known else lines)]
+    lines = lines[_title_rows(lines):]
+    headed = bool(known) or _is_header(lines)
+    header = [c.strip() or f"col{i + 1}" for i, c in enumerate(lines[0])] if headed else [f"col{i + 1}" for i in range(len(lines[0]))]
+    return [dict(zip(header, [c.strip() for c in r])) for r in (lines[1:] if headed else lines)]
+
+
+def _figure(cell: str) -> bool:
+    return bool(re.fullmatch(r"[-+]?[\d.,\s]*\d[\d.,\s]*[%€$]?|\d{1,4}[-/]\d{1,2}[-/]\d{1,4}", cell.strip()))
+
+
+def _title_rows(lines: list[list[str]]) -> int:
+    """How many rows over the header only group columns (a spreadsheet's double header)."""
+    if len(lines) > 3 and any(not c.strip() for c in lines[0]) and all(c.strip() for c in lines[1]) and not any(_figure(c) for c in lines[0] + lines[1]):
+        return 1
+    return 0
+
+
+def _is_header(lines: list[list[str]]) -> bool:
+    """A first row with only words over columns of figures or dates."""
+    if len(lines) < 2 or any(_figure(c) for c in lines[0]) or len({c.strip() for c in lines[0]}) != len(lines[0]):
+        return False
+    below = lines[1:21]
+    return any(sum(_figure(r[i]) for r in below if i < len(r)) > len(below) / 2 for i in range(len(lines[0])))
 
 
 def _column(columns: list[str], asked: str | None, names: tuple[str, ...], fallback: int | None, taken: set[str]) -> str | None:
@@ -91,25 +114,32 @@ def _column(columns: list[str], asked: str | None, names: tuple[str, ...], fallb
 
 def read_cards(source: Path | str, asked: dict[str, Any]) -> tuple[list[dict], dict, int]:
     """``(cards, columns, skipped)`` of a table, in a file or as text. ``asked``: the columns and the topic somebody chose."""
-    table = _table(source.read_text(encoding="utf-8-sig", errors="replace"), source.name.lower()) if isinstance(source, Path) else _table(source)
+    table = _table(decode_text(source.read_bytes()), source.name.lower()) if isinstance(source, Path) else _table(source)
     if not table:
         raise ValueError("The table has no rows.")
     columns = list(table[0])
     front = _column(columns, asked.get("front"), FRONT, 0, set())
-    back = _column(columns, asked.get("back"), BACK, 0, {front} if front else set())
+    back = _column(columns, asked.get("back"), BACK, None, {front} if front else set())
+    rest = [c for c in columns if c != front]
+    several = back is None and len(rest) > 1                             # no column is the answer: all of them are, each with its name
+    back = back or (rest[0] if rest else None)
     if not front or not back:
         raise ValueError(f"Two columns are needed, one with the question and one with the answer. Columns: {', '.join(columns)}.")
     topic_column = None if asked.get("topic") else _column(columns, None, TOPIC, None, {front, back})
     tags_column = _column(columns, None, TAGS, None, {front, back})
+    rest = [c for c in rest if c not in (topic_column, tags_column)]
+    several = several and len(rest) > 1
     cards, skipped = [], 0
     for r in table:
         question, answer = (r.get(front) or "").strip(), (r.get(back) or "").strip()
+        if several:
+            answer = "\n".join(f"{c}: {r[c].strip()}" for c in rest if (r.get(c) or "").strip())
         if not question or not answer:
             skipped += 1
             continue
         cards.append({"front": question, "back": answer, "topic": asked.get("topic") or (r.get(topic_column) or "").strip() or "Tarjetas",
                       "tags": (r.get(tags_column) or "").split() if tags_column else []})
-    return cards, {"front": front, "back": back, "topic": topic_column}, skipped
+    return cards, {"front": front, "back": ", ".join(rest) if several else back, "topic": topic_column}, skipped
 
 
 def cards_import(services: Any, args: CardsImportArgs) -> dict:
