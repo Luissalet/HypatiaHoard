@@ -216,11 +216,11 @@ class Merger:
     def questions(self, remote_questions: list[dict]) -> None:
         c = self.count
         by_id: dict[str, dict] = {}
-        by_hash: dict[str, dict] = {}
+        by_hash: dict[tuple, dict] = {}  # the same question in two subjects is two questions
         for q in self._local("question"):
             by_id[q["id"]] = q
             if q.get("contentHash"):
-                by_hash[q["contentHash"]] = q
+                by_hash[q.get("subjectId"), q["contentHash"]] = q
         for remote in remote_questions:
             if self._blocked("question", remote):
                 c.skipped += 1
@@ -245,14 +245,15 @@ class Merger:
                 else:
                     self._merge_stats_into(local_by_id, remote)
                 continue
-            local_by_hash = by_hash.get(content_hash)
+            key = (remapped.get("subjectId"), content_hash)
+            local_by_hash = by_hash.get(key)
             if local_by_hash:
                 self.question_map[remote["id"]] = local_by_hash["id"]
                 self._merge_stats_into(local_by_hash, remote)
             else:
                 self.question_map[remote["id"]] = remote["id"]
                 self.store.put("question", remapped)
-                by_hash[content_hash] = remapped
+                by_hash[key] = remapped
                 by_id[remote["id"]] = remapped
                 c.added += 1
 
@@ -332,11 +333,11 @@ class Merger:
     def key_concepts(self, remote_concepts: list[dict]) -> None:
         c = self.count
         by_id: dict[str, dict] = {}
-        by_hash: dict[str, dict] = {}
+        by_hash: dict[tuple, dict] = {}
         for kc in self._local("keyConcept"):
             by_id[kc["id"]] = kc
             if kc.get("contentHash"):
-                by_hash[kc["contentHash"]] = kc
+                by_hash[kc.get("subjectId"), kc["contentHash"]] = kc
         for remote in remote_concepts:
             if self._blocked("keyConcept", remote):
                 c.skipped += 1
@@ -354,12 +355,12 @@ class Merger:
                     c.updated += 1
                 else:
                     c.skipped += 1
-            elif remote.get("contentHash") and remote["contentHash"] in by_hash:
+            elif remote.get("contentHash") and (remapped.get("subjectId"), remote["contentHash"]) in by_hash:
                 c.skipped += 1
             else:
                 self.store.put("keyConcept", remapped)
                 if remote.get("contentHash"):
-                    by_hash[remote["contentHash"]] = remapped
+                    by_hash[remapped.get("subjectId"), remote["contentHash"]] = remapped
                 by_id[remote["id"]] = remapped
                 c.added += 1
 

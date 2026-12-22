@@ -14,7 +14,7 @@ import { listSources, uploadSource, rescanSources, deleteSource, reindexSource, 
 import { uploadMissingPdfs, type PdfUploadProgress } from '@/data/hoardSync';
 import { useNotebook } from './NotebookContext';
 import { FamilyRelated } from './FamilyRelated';
-import { CopyFamilyAddress, familyAddress, familyCopy, useFamilyArrival } from '@/ui/components/FamilyAddress';
+import { CopyFamilyAddress, familyAddress, familyCopy, useFamilyArrival, hoardThing } from '@/ui/components/FamilyAddress';
 
 const ORIGIN_LABEL: Record<string, string> = {
   repo: 'Repositorio',
@@ -250,7 +250,7 @@ export function SourcesPanel({ onSources, focusSource, focusChunk, initialPassag
           {sources.map((s) => (
             <li key={s.id} id={`source-${s.id}`} tabIndex={-1}
               ref={focusSource === s.id && selected === s.id && passage?.sourceId !== s.id ? setTarget : undefined} data-selected={selected === s.id ? 'true' : undefined}
-              data-thing={`document/${s.id}`}>
+              {...hoardThing('document', s.id, s.title || s.filename)}>
               <div className="flex items-start gap-2">
                 <Icon n="file" className="mt-0.5 text-ink-500" />
                 <div className="min-w-0 flex-1">

@@ -50,7 +50,8 @@ export interface PendingDelete {
 }
 
 export const PENDING_DELETES_KEY = 'hypatia-pending-deletes';
-export const LAST_REV_KEY = 'hypatia-last-rev';
+// '-2': one whole pull brings back the questions that an older merge took for copies of another subject's
+export const LAST_REV_KEY = 'hypatia-last-rev-2';
 export const ID_MAP_KEY = 'hypatia-id-map';
 
 export function deleteKey(kind: string, id: string): string {

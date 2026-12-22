@@ -1,3 +1,4 @@
+import { hoardThing } from '@/ui/components/FamilyAddress';
 import { MenuButton } from '@/ui/components/Menu';
 import { Icon } from '@/ui/components/Icon';
 import { useEffect, useRef, useState } from 'react';
@@ -225,7 +226,7 @@ export function ExamsTab({ subjectId, exams, arrivedId, questions, topics, onCre
               const chosen = selectedIds.has(exam.id);
               const open = () => (selectMode ? toggleSelect(exam.id) : setPreviewExam(exam));
               return (
-                <tr key={exam.id} className="cursor-pointer" aria-selected={chosen || undefined} data-thing={`exam/${exam.id}`} onClick={open}>
+                <tr key={exam.id} className="cursor-pointer" aria-selected={chosen || undefined} {...hoardThing('exam', exam.id, exam.name)} onClick={open}>
                   {selectMode && <td><input type="checkbox" aria-label={exam.name} checked={chosen} onChange={() => toggleSelect(exam.id)} onClick={(e) => e.stopPropagation()} /></td>}
                   <td><button type="button" className="enlace" title={exam.description || exam.name} onClick={(e) => { e.stopPropagation(); open(); }}><b>{exam.name}</b>{exam.description && <span className="text-ink-500">{'  '}{exam.description}</span>}</button></td>
                   <td className="h-num" title={gone > 0 ? `${gone} ya no están en el banco` : undefined}>{found.length}{gone > 0 && <span className="text-aviso"> −{gone}</span>}</td>

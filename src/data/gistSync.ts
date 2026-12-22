@@ -502,6 +502,9 @@ async function mergeTopics(
 
 // ─── Question merge (dedup by contentHash) ────────────────────────────────────
 
+/** The same question in two subjects is two questions: they are only compared inside one. */
+const hashKey = (subjectId: string, hash: string) => `${subjectId} ${hash}`;
+
 async function mergeQuestions(
   remoteQuestions: Question[],
   subjectIdMap: Map<string, string>,
@@ -515,7 +518,7 @@ async function mergeQuestions(
   const byHash = new Map<string, Question>();
   for (const q of allLocal) {
     byId.set(q.id, q);
-    if (q.contentHash) byHash.set(q.contentHash, q);
+    if (q.contentHash) byHash.set(hashKey(q.subjectId, q.contentHash), q);
   }
 
   for (const remote of remoteQuestions) {
@@ -561,7 +564,7 @@ async function mergeQuestions(
       }
     } else {
       // Distinto ID — comprobar por contentHash
-      const localByHash = byHash.get(hash);
+      const localByHash = byHash.get(hashKey(localSubjectId, hash));
 
       if (localByHash) {
         // Duplicado por contenido → mapear remoteId → localId
@@ -577,7 +580,7 @@ async function mergeQuestions(
         // Realmente nueva — identidad directa
         questionIdMap.set(remote.id, remote.id);
         await db.questions.add(remapped);
-        byHash.set(hash, remapped);
+        byHash.set(hashKey(localSubjectId, hash), remapped);
         byId.set(remote.id, remapped);
         added++;
       }
@@ -643,7 +646,7 @@ async function mergeKeyConcepts(
   const byHash = new Map<string, KeyConcept>();
   for (const kc of allLocal) {
     byId.set(kc.id, kc);
-    if (kc.contentHash) byHash.set(kc.contentHash, kc);
+    if (kc.contentHash) byHash.set(hashKey(kc.subjectId, kc.contentHash), kc);
   }
 
   for (const remote of remoteConcepts) {
@@ -665,13 +668,13 @@ async function mergeKeyConcepts(
       } else {
         skipped++;
       }
-    } else if (remote.contentHash && byHash.has(remote.contentHash)) {
+    } else if (remote.contentHash && byHash.has(hashKey(localSubjectId, remote.contentHash))) {
       // Duplicado por hash — skip
       skipped++;
     } else {
       // Nuevo
       await db.keyConcepts.add(remapped);
-      if (remote.contentHash) byHash.set(remote.contentHash, remapped);
+      if (remote.contentHash) byHash.set(hashKey(localSubjectId, remote.contentHash), remapped);
       byId.set(remote.id, remapped);
       added++;
     }

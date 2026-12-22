@@ -115,3 +115,27 @@ def test_only_the_words_that_changed_move():
     fields, why = origins.rewrite({"prompt": "¿Cuántos ATP rinde la glucólisis?", "modelAnswer": "38 ATP por glucosa"}, pairs)
     assert fields == {"modelAnswer": "32 ATP por glucosa"} and why == [pairs[0][1]]
     assert origins.rewrite({"prompt": "¿Cuántos años tiene?", "modelAnswer": "38"}, pairs) == ({}, [])
+
+
+def test_the_original_is_asked_with_the_key_of_this_app_and_only_its_owner_can_say_it_is_gone(monkeypatch):
+    import io
+
+    from hypatia.hoard_link import fam_gestures
+
+    asked = []
+
+    def hub(status, body):
+        def ask(method, path, **_):
+            asked.append((method, path))
+            return status, {}, None if body is None else io.BytesIO(body)
+        monkeypatch.setattr(fam_gestures, "ask_hub", ask)
+
+    hub(200, b"front,back\n")
+    assert origins._get("/api/things/material?x=1") == b"front,back\n" and asked == [("GET", "/api/things/material?x=1")]
+    hub(404, b'{"ok": false, "reason": "not_found"}')
+    with pytest.raises(origins.Gone):
+        origins._get("/x")
+    for status, body in ((404, b'{"ok": false, "error": "not found"}'), (401, b"{}"), (502, b"{}"), (0, None)):
+        hub(status, body)
+        with pytest.raises(origins.Away):
+            origins._get("/x")

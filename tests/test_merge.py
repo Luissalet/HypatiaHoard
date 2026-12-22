@@ -273,3 +273,12 @@ def test_tombstoned_records_are_not_resurrected_unless_edited_later(merge, store
 def test_bad_backup_rejected(merge):
     with pytest.raises(ValueError):
         merge({"kind": "bank"})
+
+
+def test_the_same_question_in_two_subjects_is_two_questions(merge, store):
+    local = question("q-one")
+    local["contentHash"] = compute_content_hash(local)
+    store.put("question", local)
+    other = {**question("q-two"), "subjectId": "s2", "topicId": "t2"}
+    r = merge(backup(subjects=[{"id": "s2", "name": "Otra", "createdAt": T0, "updatedAt": T0}], questions=[other]))
+    assert r["idMap"]["questions"] == {} and store.get("question", "q-two")["subjectId"] == "s2"

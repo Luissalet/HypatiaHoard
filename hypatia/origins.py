@@ -12,16 +12,14 @@ import re
 import tempfile
 import threading
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from . import bank
 from .hashing import normalize_text
-from .hoard_link import _hubclient
+from .hoard_link import fam_gestures
 from .hoard_link import fam_materials as fm
 from .hoard_link.fam_proposals import sentences
 
@@ -75,17 +73,16 @@ def remember(services: Any, subject_id: str, uri: str, title: str, how: str, con
 
 # ---------- reading the original again ----------
 
-def _get(url: str) -> bytes:
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    try:
-        with opener.open(url, timeout=60) as answer:  # noqa: S310 - the Hub of this machine
-            return answer.read(MAX_BYTES + 1)
-    except urllib.error.HTTPError as error:
-        if error.code in (404, 410):
-            raise Gone from None
-        raise Away from None
-    except OSError:
-        raise Away from None
+def _get(path: str) -> bytes:
+    status, _, answer = fam_gestures.ask_hub("GET", path, timeout=60)
+    if answer is None:
+        raise Away
+    with answer:
+        body = answer.read(MAX_BYTES + 1)
+    if status == 200:
+        return body
+    # only the owner saying that the thing is not there counts as gone: a closed app or an older Hub does not
+    raise Gone if status in (404, 410) and b'"not_found"' in body else Away
 
 
 def read_original(services: Any, record: dict) -> Any:
@@ -104,7 +101,7 @@ def read_original(services: Any, record: dict) -> Any:
     if ref:
         type_ = record["type"] or ("table/csv" if record["how"] == "table" else "text/markdown")
         query = urllib.parse.urlencode({"uri": record["uri"], "type": type_, "raw": 1})
-        body = _get(f"{_hubclient.hub_url()}/api/things/material?{query}")
+        body = _get(f"/api/things/material?{query}")
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder) / f"original.{fm.suffix_of(type_) or 'txt'}"
             file.write_bytes(body)

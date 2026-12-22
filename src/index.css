@@ -100,6 +100,7 @@ del { color: var(--hoard-quitado); text-decoration-thickness: 1px; }
 ins { text-decoration: none; background: var(--hoard-acento-velo); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .preguntas td > ins { background: none; color: var(--hoard-acento-tinta); }
 .enlace { border: 0; background: none; padding: 0; cursor: pointer; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+dd .enlace { display: inline; white-space: normal; }
 .enlace:hover { text-decoration: underline; }
 .tirador { display: inline-flex; color: var(--hoard-tinta-off); cursor: grab; }
 .tirador:hover { color: var(--hoard-tinta-2); }

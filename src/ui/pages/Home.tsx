@@ -1,3 +1,4 @@
+import { hoardThing } from '@/ui/components/FamilyAddress';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '@/ui/store';
@@ -115,7 +116,7 @@ export function HomePage() {
                   const pct = right(n?.seen ?? 0, n?.correct ?? 0);
                   const when = exams[s.id];
                   return (
-                    <tr key={s.id} tabIndex={0} aria-selected={subject?.id === s.id} onKeyDown={(e) => move(e, at)} data-thing={`subject/${s.id}`}
+                    <tr key={s.id} tabIndex={0} aria-selected={subject?.id === s.id} onKeyDown={(e) => move(e, at)} {...hoardThing('subject', s.id, s.name)}
                       onClick={() => (matchMedia('(max-width:760px)').matches ? navigate(`/subject/${s.id}`) : setChosen(s.id))} onDoubleClick={() => navigate(`/subject/${s.id}`)}
                       onContextMenu={(e) => { e.preventDefault(); setChosen(s.id); setMenu({ x: e.clientX, y: e.clientY, subject: s }); }}>
                       <td><span className="nombre"><i className="h-canal" data-look="data" style={{ background: s.color }} /><b>{s.name}</b></span></td>

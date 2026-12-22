@@ -9,7 +9,7 @@ import { Icon } from '@/ui/components/Icon';
  * packs JSON compatibles con ChatGPT y compartibles en GitHub.
  */
 
-import { useFamilyArrival } from '@/ui/components/FamilyAddress';
+import { useFamilyArrival, hoardThing } from '@/ui/components/FamilyAddress';
 import React, { useState, useMemo } from 'react';
 import { changedFields } from '@/data/copilotCore';
 import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
@@ -288,7 +288,7 @@ function ConceptRow({ concept, arrived, topics, onEdit, onDelete }: {
   const announcement = useFamilyArrival(target, concept.title);
   const topic = concept.topicId ? topics.find((t) => t.id === concept.topicId) : undefined;
   return (
-    <article ref={arrived ? setTarget : undefined} tabIndex={arrived ? -1 : undefined} className="concepto" data-thing={`concept/${concept.id}`}>
+    <article ref={arrived ? setTarget : undefined} tabIndex={arrived ? -1 : undefined} className="concepto" {...hoardThing('concept', concept.id, concept.title)}>
       {arrived && <span className="sr-only" role="status">{announcement}</span>}
       <h3>{concept.title}</h3>
       <div className="min-w-0">

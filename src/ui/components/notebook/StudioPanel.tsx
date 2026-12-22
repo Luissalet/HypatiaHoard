@@ -7,7 +7,7 @@ import { Icon } from '@/ui/components/Icon';
  * every 2 s until done/error) and browse the generated items.
  */
 
-import { CopyFamilyAddress, familyAddress, familyCopy, useFamilyArrival } from '@/ui/components/FamilyAddress';
+import { CopyFamilyAddress, familyAddress, familyCopy, useFamilyArrival, hoardThing } from '@/ui/components/FamilyAddress';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Select, EmptyState } from '@/ui/components';
 import {
@@ -156,7 +156,7 @@ export function StudioPanel({ focusItem }: StudioPanelProps = {}) {
         {!!items?.length && <h2>Hecho</h2>}
         <div data-testid="studio-items">
           {items?.map((it) => (
-            <button key={it.id} type="button" className="h-fila" data-studio-item={it.id} data-thing={`studio/${it.id}`}
+            <button key={it.id} type="button" className="h-fila" data-studio-item={it.id} {...hoardThing('studio', it.id, it.title || studioKindLabel(it.kind))}
               onClick={() => setSelectedId(it.id)} aria-current={it.id === selectedId ? 'true' : undefined}>
               <span className="h-crece">{it.title || studioKindLabel(it.kind)}</span>
               <small className={it.status === 'error' ? 'text-rose-400' : ''}>{it.status === 'error' ? 'Error' : it.status !== 'done' ? 'Haciendo…' : studioKindLabel(it.kind)}</small>
