@@ -1,5 +1,5 @@
 import { serverIdFor } from '@/data/hoardSync';
-import { CopyFamilyAddress, familyAddress, useFamilyArrival } from '@/ui/components/FamilyAddress';
+import { CopyFamilyAddress, familyAddress, useFamilyArrival, hoardThing } from '@/ui/components/FamilyAddress';
 import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
 import { useEffect, useRef, useState, useCallback, lazy, Suspense } from 'react';
 import { changedFields } from '@/data/copilotCore';
@@ -847,7 +847,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                 ←
               </button>
               <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: subject.color ?? '#f59e0b' }} />
-              <h1 ref={arrivedSubject ? setArrivalTarget : undefined} tabIndex={arrivedSubject ? -1 : undefined}
+              <h1 ref={arrivedSubject ? setArrivalTarget : undefined} tabIndex={arrivedSubject ? -1 : undefined} {...hoardThing('subject', subject.id, subject.name)} data-hoard-drag="off"
                 className="font-display text-lg sm:text-xl text-ink-100 truncate">{subject.name}</h1>
               <span className="sr-only" role="status">{announcement}</span>
             </div>
@@ -1190,7 +1190,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                   const topic = subjectTopics.find((t) => t.id === q.topicId);
                   return (
                     <div
-                      key={q.id}
+                      key={q.id} {...hoardThing('question', q.id, q.prompt.slice(0, 120))}
                       className={`flex items-center gap-2 px-3 py-2 rounded-lg border border-transparent hover:border-ink-700 hover:bg-ink-800/40 cursor-pointer transition-all text-sm group ${selectMode && selectedIds.has(q.id) ? 'bg-amber-500/10 border-amber-500/30' : ''}`}
                       onClick={() => selectMode ? setSelectedIds((prev) => { const next = new Set(prev); next.has(q.id) ? next.delete(q.id) : next.add(q.id); return next; }) : setPreviewQuestion(q)}
                     >
@@ -1221,7 +1221,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                     ? q.topicIds.filter((id) => id !== q.topicId).map((id) => subjectTopics.find((t) => t.id === id)).filter(Boolean)
                     : [];
                   return (
-                    <Card key={q.id} className="group cursor-pointer" onClick={() => selectMode ? setSelectedIds((prev) => { const next = new Set(prev); next.has(q.id) ? next.delete(q.id) : next.add(q.id); return next; }) : setPreviewQuestion(q)}>
+                    <Card key={q.id} {...hoardThing('question', q.id, q.prompt.slice(0, 120))} className="group cursor-pointer" onClick={() => selectMode ? setSelectedIds((prev) => { const next = new Set(prev); next.has(q.id) ? next.delete(q.id) : next.add(q.id); return next; }) : setPreviewQuestion(q)}>
                        <div className="flex items-start gap-3">
                         {/* C2: Selection checkbox */}
                         {selectMode && (

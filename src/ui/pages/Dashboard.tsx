@@ -1,3 +1,4 @@
+import { hoardThing } from '@/ui/components/FamilyAddress';
 import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -946,7 +947,7 @@ export function Dashboard() {
                   const extra = extraInfo[s.id];
                   return (
                     <Card
-                      key={s.id}
+                      key={s.id} {...hoardThing('subject', s.id, s.name)}
                       hover
                       onClick={() => navigate(`/subject/${s.id}`)}
                       className="group relative overflow-hidden"
@@ -1206,7 +1207,7 @@ export function Dashboard() {
                           : null;
                         return (
                           <div
-                            key={d.id}
+                            key={d.id} {...hoardThing('deliverable', d.id, d.name)}
                             onClick={() => navigate('/deliverables')}
                             className="flex items-center gap-3 p-3 bg-ink-900 border border-ink-700 rounded-xl hover:border-ink-600 cursor-pointer transition-colors"
                           >
@@ -1283,7 +1284,7 @@ export function Dashboard() {
                       : null;
                     return (
                       <div
-                        key={d.id}
+                        key={d.id} {...hoardThing('deliverable', d.id, d.name)}
                         onClick={() => navigate('/deliverables')}
                         className="flex items-center gap-3 p-3 bg-ink-900 border border-ink-700 rounded-xl hover:border-ink-600 cursor-pointer transition-colors"
                       >

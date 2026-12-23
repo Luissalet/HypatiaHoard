@@ -8,7 +8,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useFamilyArrival } from '@/ui/components/FamilyAddress';
+import { useFamilyArrival, hoardThing } from '@/ui/components/FamilyAddress';
 import { v4 as uuidv4 } from 'uuid';
 import { Button } from '@/ui/components';
 import { deliverableRepo, gradingConfigRepo } from '@/data/deliverableRepo';
@@ -482,7 +482,7 @@ function DeliverableRow({
   // ── Normal mode ─────────────────────────────────────────────────────────────
   return (
     <div
-      ref={arrived ? setTarget : undefined} tabIndex={arrived ? -1 : undefined}
+      ref={arrived ? setTarget : undefined} tabIndex={arrived ? -1 : undefined} {...hoardThing('deliverable', d.id, d.name)}
       className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all group ${
         completed
           ? 'bg-ink-900/40 border border-ink-800/30'

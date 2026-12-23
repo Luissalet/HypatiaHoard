@@ -1,3 +1,4 @@
+import { hoardThing } from '@/ui/components/FamilyAddress';
 import { useEffect, useRef, useState } from 'react';
 import { changedFields } from '@/data/copilotCore';
 import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
@@ -246,7 +247,7 @@ export function ExamsTab({ subjectId, exams, arrivedId, questions, topics, onCre
 
             return (
               <Card
-                key={exam.id}
+                key={exam.id} {...hoardThing('exam', exam.id, exam.name)}
                 className={`group cursor-pointer ${isSelected ? 'ring-1 ring-amber-500/50' : ''}`}
                 onClick={() => selectMode ? toggleSelect(exam.id) : setPreviewExam(exam)}
               >

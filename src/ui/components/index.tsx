@@ -165,11 +165,12 @@ interface CardProps {
   hover?: boolean;
 }
 
-export function Card({ children, className = '', onClick, hover = false }: CardProps) {
+export function Card({ children, className = '', onClick, hover = false, ...marks }: CardProps) {
   return (
     <div
       className={`bg-ink-800 border border-ink-700 rounded-xl p-5 ${hover ? 'cursor-pointer hover:border-ink-500 hover:bg-ink-750 transition-all duration-150' : ''} ${className}`}
       onClick={onClick}
+      {...marks}
     >
       {children}
     </div>

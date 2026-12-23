@@ -12,7 +12,7 @@ import { listSources, uploadSource, rescanSources, deleteSource, reindexSource, 
 import { uploadMissingPdfs, type PdfUploadProgress } from '@/data/hoardSync';
 import { useNotebook } from './NotebookContext';
 import { FamilyRelated } from './FamilyRelated';
-import { CopyFamilyAddress, familyAddress, familyCopy, useFamilyArrival } from '@/ui/components/FamilyAddress';
+import { CopyFamilyAddress, familyAddress, familyCopy, useFamilyArrival, hoardThing } from '@/ui/components/FamilyAddress';
 
 const ORIGIN_LABEL: Record<string, string> = {
   repo: 'Repositorio',
@@ -267,7 +267,7 @@ export function SourcesPanel({ onSources, focusSource, focusChunk, initialPassag
       {sources && sources.length > 0 && (
         <ul className="min-w-0 flex flex-col divide-y divide-ink-800 border border-ink-700 rounded-xl bg-ink-800/50">
           {sources.map((s) => (
-            <li key={s.id} id={`source-${s.id}`} tabIndex={-1}
+            <li key={s.id} id={`source-${s.id}`} tabIndex={-1} {...hoardThing('document', s.id, s.title || s.filename)}
               ref={focusSource === s.id && selected === s.id && passage?.sourceId !== s.id ? setTarget : undefined} data-selected={selected === s.id ? 'true' : undefined}
               className={`px-4 py-3 ${selected === s.id ? 'bg-ink-800/80' : ''}`}>
               <div className="flex items-start gap-3">

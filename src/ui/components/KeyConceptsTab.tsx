@@ -7,7 +7,7 @@
  * packs JSON compatibles con ChatGPT y compartibles en GitHub.
  */
 
-import { useFamilyArrival } from '@/ui/components/FamilyAddress';
+import { useFamilyArrival, hoardThing } from '@/ui/components/FamilyAddress';
 import React, { useState, useMemo } from 'react';
 import { changedFields } from '@/data/copilotCore';
 import { useCopilotDraft } from '@/ui/hooks/useCopilotDraft';
@@ -350,7 +350,7 @@ function ConceptCard({
     : undefined;
 
   return (
-    <div ref={arrived ? setTarget : undefined} tabIndex={arrived ? -1 : undefined}
+    <div ref={arrived ? setTarget : undefined} tabIndex={arrived ? -1 : undefined} {...hoardThing('concept', concept.id, concept.title)}
       className={`bg-ink-800 rounded-lg border border-ink-700 border-l-4 ${cfg.color} p-4 hover:border-ink-600 transition-colors`}
     >
       {arrived && <span className="sr-only" role="status">{announcement}</span>}

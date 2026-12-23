@@ -6,7 +6,7 @@
  * every 2 s until done/error) and browse the generated items.
  */
 
-import { CopyFamilyAddress, familyAddress, familyCopy, useFamilyArrival } from '@/ui/components/FamilyAddress';
+import { CopyFamilyAddress, familyAddress, familyCopy, useFamilyArrival, hoardThing } from '@/ui/components/FamilyAddress';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Select, EmptyState } from '@/ui/components';
 import {
@@ -212,7 +212,7 @@ export function StudioPanel({ focusItem }: StudioPanelProps = {}) {
               const active = it.id === selectedId;
               const running = it.status === 'queued' || it.status === 'running';
               return (
-                <li key={it.id} data-studio-item={it.id} className="flex-shrink-0 md:flex-shrink">
+                <li key={it.id} data-studio-item={it.id} {...hoardThing('studio', it.id, it.title || studioKindLabel(it.kind))} className="flex-shrink-0 md:flex-shrink">
                   <button
                     type="button"
                     onClick={() => setSelectedId(it.id)}
