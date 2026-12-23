@@ -24,6 +24,8 @@ import { savePdfBlob, savePdfToServer, getPdfBlobUrl, listStoredPdfs, deleteStor
 import { checkStorageQuota, isFsaSupported } from '@/data/fsaStorage';
 import type { Topic, Question, QuestionOrigin, QuestionType, Exam } from '@/domain/models';
 import { ExamsTab } from '@/ui/components/ExamsTab';
+import { OriginName, originSource, OriginsList, useOrigins } from '@/ui/components/Origins';
+import { ProposalsPanel } from '@/ui/components/Proposals';
 import { slugify } from '@/domain/normalize';
 import { getResourceBlobUrl,loadCategoryFromDB } from '@/data/resourceFromDB';
 import { loadPdfMapping, getPdfUrl, resourcesUrl, loadSubjectExtraInfo } from '@/data/resourceLoader';
@@ -310,6 +312,7 @@ export function SubjectView() {
     ? subjects.find((item) => item.id === subjectId)?.name
     : topics.find((item) => item.id === arrivedItem && item.subjectId === subjectId)?.title;
   const announcement = useFamilyArrival(arrivalTarget, titleAtArrival || '');
+  const origins = useOrigins(subjectId, hoard);
 
   const [filterTopic, setFilterTopic] = useState('');
   const [filterType, setFilterType] = useState('');
@@ -425,6 +428,14 @@ export function SubjectView() {
       loadKeyConcepts(subjectId);
       loadExams(subjectId);
     }
+  }, [subjectId]);
+
+  // What the server brings (a kept change, among others) is read again where it shows.
+  useEffect(() => {
+    if (!subjectId) return;
+    const read = () => { loadTopics(subjectId); loadQuestions(subjectId); loadKeyConcepts(subjectId); loadExams(subjectId); };
+    window.addEventListener('hypatia-synced', read);
+    return () => window.removeEventListener('hypatia-synced', read);
   }, [subjectId]);
 
   // Carga lista de PDFs y sincroniza bidireccional: DB → index.json y index.json → DB
@@ -874,6 +885,8 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
 
       <main className="flex-1 flex flex-col max-w-5xl mx-auto w-full px-4 sm:px-6 py-4 sm:py-6 gap-4">
 
+        {hoard && <ProposalsPanel subjectId={subjectId} enabled={hoard} />}
+
         {/* TEMAS */}
         {tab === 'topics' && (
           <div className="flex flex-col gap-4">
@@ -1046,6 +1059,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                 })}
               </div>
             )}
+            {hoard && <OriginsList origins={origins} />}
           </div>
         )}
 
@@ -1850,6 +1864,9 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                 <span className="text-xs text-ink-500">{'★'.repeat(previewQuestion.difficulty)}</span>
               )}
             </div>
+            {origins.of(previewQuestion.id) && (
+              <p className="text-xs text-ink-400">{originSource()} <OriginName origin={origins.of(previewQuestion.id)!} /></p>
+            )}
             <QuestionPreviewContent
               question={previewQuestion}
               onExplanationGenerated={(explanation) => {

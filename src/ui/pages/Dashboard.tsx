@@ -9,6 +9,7 @@ import type { Subject, SubjectExtraInfo, ExternalLink } from '@/domain/models';
 import { db, getSettings } from '@/data/db';
 import { migrateOrphanSubjects, assignMissingSubjectColors, repairOrphanRecords } from '@/data/packageManager';
 import { CalendarWidget } from '@/ui/components/CalendarWidget';
+import { TodayPanel } from '@/ui/components/TodayPanel';
 import { ActiveSessionsSidebar } from '@/ui/components/ActiveSessionsSidebar';
 import { deliverableRepo } from '@/data/deliverableRepo';
 import type { Deliverable } from '@/domain/models';
@@ -737,6 +738,10 @@ export function Dashboard() {
               )}
               </div>
             </div>
+
+            {hoard && <TodayPanel subjects={subjects} due={subjects.reduce((n, s) => n + (dueToday[s.id] ?? 0), 0)} busy={startingSelection}
+              onReview={(ids) => void import('@/data/hoardSync').then(({ serverIdFor }) => practiseSelection(ids.map((id) => serverIdFor('question', id))))} />}
+            {hoard && selectionError && !globalSearch && <p role="alert" className="mb-4 text-sm text-rose-400">{english ? 'Could not open the review.' : 'No se ha podido abrir el repaso.'}</p>}
 
             {hoard && ExactMathPanel && <Suspense fallback={null}><ExactMathPanel /></Suspense>}
 
