@@ -1416,6 +1416,8 @@ export const EN: Record<string, string> = {
   "Dom": "Sun",
   "Próximos": "Next",
   "Próximos días": "Coming days",
+  "pendiente": "pending",
+  "pendientes": "pending",
   "error al sincronizar": "sync error",
   "conectando…": "connecting…",
   "sincronizado ahora": "synced now",
