@@ -7,6 +7,7 @@ import { decryptPackage } from '@/data/packageCrypto';
 import { getSettings, saveSettings } from '@/data/db';
 import type { RegistryEntry, InstalledPackage, PackageManifest } from '@/domain/models';
 import type { InstallProgress } from '@/data/packageManager';
+import { DATES } from '@/ui/spoken/say';
 
 export function MarketplacePage() {
   const navigate = useNavigate();
@@ -470,7 +471,7 @@ function formatSize(bytes?: number): string {
 
 function formatDate(iso: string): string {
   try {
-    return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+    return new Date(iso).toLocaleDateString(DATES, { day: 'numeric', month: 'short', year: 'numeric' });
   } catch {
     return iso;
   }

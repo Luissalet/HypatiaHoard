@@ -13,6 +13,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '@/data/db';
 import type { PracticeSession, Subject } from '@/domain/models';
+import { DATES } from '@/ui/spoken/say';
 
 interface ActiveSession {
   session: PracticeSession;
@@ -320,5 +321,5 @@ function formatRelativeDate(isoDate: string): string {
   const diffD = Math.floor(diffH / 24);
   if (diffD === 1) return 'Ayer';
   if (diffD < 7) return `Hace ${diffD} días`;
-  return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  return date.toLocaleDateString(DATES, { day: 'numeric', month: 'short' });
 }

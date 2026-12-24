@@ -11,6 +11,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { deliverableRepo } from '@/data/deliverableRepo';
 import type { Deliverable, Subject, DeliverableStatus } from '@/domain/models';
 import { isDeliverableCompleted } from '@/domain/models';
+import { DATES } from '@/ui/spoken/say';
 
 interface CalendarWidgetProps {
   subjects: Subject[];
@@ -205,7 +206,7 @@ export function CalendarWidget({ subjects }: CalendarWidgetProps) {
       {selectedDay && selectedAllDeliverables.length > 0 && (
         <div className="border-t border-ink-800 px-3 py-3 flex flex-col gap-2">
           <p className="text-xs text-ink-500 font-medium mb-1">
-            {new Date(selectedDay + 'T12:00:00').toLocaleDateString('es-ES', {
+            {new Date(selectedDay + 'T12:00:00').toLocaleDateString(DATES, {
               weekday: 'short', day: 'numeric', month: 'short'
             })}
           </p>

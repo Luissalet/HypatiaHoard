@@ -27,6 +27,7 @@ import {
   answerOralAudio, answerOralText, confirmOralGrade, getOralStatus, nextOralCard, oralAudioSrc,
   type OralAudio, type OralCard, type OralNext, type OralResult, type OralStatus,
 } from '@/data/oralClient';
+import { DATES } from '@/ui/spoken/say';
 
 type Stage = 'setup' | 'loading' | 'asking' | 'listening' | 'waiting' | 'thinking' | 'result' | 'done';
 type Heard = { blob: Blob | null; reason: 'speech' | 'silence' | 'nomic' | 'cancelled' };
@@ -59,7 +60,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 function formatDay(iso: string | null | undefined): string {
   if (!iso) return '';
   const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(DATES, { day: 'numeric', month: 'long' });
 }
 
 function Transcript({ result }: { result: OralResult }) {

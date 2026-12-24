@@ -17,6 +17,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { HoardError, questionEvidence, type NotebookSource } from '@/data/hoardClient';
 import { useNotebook } from './NotebookContext';
+import { DATES } from '@/ui/spoken/say';
 
 const MAX_CHARS = 60_000;
 
@@ -204,7 +205,7 @@ function NewLesson({ sources, subjectRef, hasModel, onCreated }: { sources: Note
             aria-describedby={`${ids.text}-hint`} placeholder="Pega aquí los apuntes, un capítulo, un artículo…"
             className="bg-ink-900 border border-ink-600 text-ink-100 rounded-lg px-3 py-2 text-sm font-body placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent" />
           <p id={`${ids.text}-hint`} className={`text-[11px] ${tooLong ? 'text-amber-400' : 'text-ink-500'}`}>
-            {text.length.toLocaleString('es-ES')} caracteres{tooLong ? ` · solo se usarán los primeros ${MAX_CHARS.toLocaleString('es-ES')}` : ' · mínimo 40'}
+            {text.length.toLocaleString(DATES)} caracteres{tooLong ? ` · solo se usarán los primeros ${MAX_CHARS.toLocaleString(DATES)}` : ' · mínimo 40'}
           </p>
         </div>
       </>}

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Button, Input } from '@/ui/components';
 import { hoardJson } from '@/data/hoardClient';
 import { useStore } from '@/ui/store';
+import { DATES } from '@/ui/spoken/say';
 
 type CalendarEvent = { id: string; name: string; subject: string; date: string; time: string | null; type: string; status: string };
 type Calendar = {
@@ -10,7 +11,7 @@ type Calendar = {
   completed_skipped: number; outside_range: number;
 };
 const localDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-const dayLabel = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
+const dayLabel = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString(DATES,{day:'numeric',month:'long',year:'numeric'});
 const statusLabel: Record<string,string> = {pending:'Pendiente',in_progress:'En progreso',done:'Hecho',submitted:'Entregado'};
 
 export function StudyCalendarPanel({subjectId, subjectName}: {subjectId: string; subjectName: string}) {
@@ -83,7 +84,7 @@ export function StudyCalendarPanel({subjectId, subjectName}: {subjectId: string;
         <summary className="text-sm text-amber-400 cursor-pointer">{result.excluded.length} {result.excluded.length===1?'elemento no exportable':'elementos no exportables'}</summary>
         <ul className="mt-2 space-y-2 text-sm text-ink-200">{result.excluded.map(item=><li key={item.id} className="break-words">{item.name} · {item.subject}: {item.reason}</li>)}</ul>
       </details>}
-      <p className="text-xs text-ink-400">{result.completed_skipped} hechos/entregados omitidos · {result.outside_range} fuera del periodo. Vista preparada {new Date(result.generated_at).toLocaleString('es-ES')}. Es una instantánea; no se actualiza automáticamente en tu calendario.</p>
+      <p className="text-xs text-ink-400">{result.completed_skipped} hechos/entregados omitidos · {result.outside_range} fuera del periodo. Vista preparada {new Date(result.generated_at).toLocaleString(DATES)}. Es una instantánea; no se actualiza automáticamente en tu calendario.</p>
     </section>}
   </details>;
 }

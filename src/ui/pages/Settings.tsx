@@ -28,6 +28,7 @@ import {
   migrateAllPdfsToFolder,
   type MigrationResult,
 } from '@/data/fsaStorage';
+import { DATES } from '@/ui/spoken/say';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -109,7 +110,7 @@ export function SettingsPage() {
   const [syncLog, setSyncLog] = useState<{ ts: string; msg: string; ok: boolean }[]>([]);
   const syncLogEndRef = useRef<HTMLDivElement>(null);
   const addLog = (msg: string, ok = true) => {
-    const ts = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const ts = new Date().toLocaleTimeString(DATES, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     setSyncLog((prev) => [...prev.slice(-49), { ts, msg, ok }]);
   };
   useEffect(() => {
@@ -621,7 +622,7 @@ export function SettingsPage() {
               {settings.lastSyncAt && (
                 <div className="flex items-center gap-2 text-xs text-ink-500">
                   <span className="w-2 h-2 rounded-full bg-sage-500 flex-shrink-0" />
-                  Última sincronización: {new Date(settings.lastSyncAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}
+                  Última sincronización: {new Date(settings.lastSyncAt).toLocaleString(DATES, { dateStyle: 'short', timeStyle: 'short' })}
                 </div>
               )}
 
@@ -1248,7 +1249,7 @@ export function SettingsPage() {
               {entry.subjectNames.join(', ')} · {entry.questionCount} preguntas
             </p>
             <p className="text-xs text-ink-700">
-              {new Date(entry.importedAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}
+              {new Date(entry.importedAt).toLocaleString(DATES, { dateStyle: 'short', timeStyle: 'short' })}
             </p>
           </div>
           <button
@@ -1541,7 +1542,7 @@ export function SettingsPage() {
                 <div className="flex-1">
                   <p className="text-sm text-ink-500 uppercase tracking-widest">Exportado</p>
                   <p className="text-base text-ink-100 font-medium">
-                    {new Date(packPreview.exportedAt).toLocaleDateString('es-ES')}
+                    {new Date(packPreview.exportedAt).toLocaleDateString(DATES)}
                   </p>
                 </div>
               </div>

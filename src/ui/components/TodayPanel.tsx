@@ -7,6 +7,7 @@ import { db } from '@/data/db';
 import { familyLanguage } from './FamilyAddress';
 import { Button } from './index';
 import type { Subject } from '@/domain/models';
+import { DATES } from '@/ui/spoken/say';
 
 interface AgendaItem { id: string; title: string; start: string; kind: string; url?: string }
 interface Waiting { uri: string; title: string; counts: { pending: number } }
@@ -19,7 +20,7 @@ const COPY = {
 };
 
 function dayText(value: string, lang: 'es' | 'en') {
-  return new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString(lang === 'en' ? 'en-GB' : 'es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+  return new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString(DATES, { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 /** Ids of up to 60 questions due now: the overdue first, then the ones never seen. */

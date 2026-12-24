@@ -11,6 +11,7 @@ import { questionRepo, topicRepo } from '@/data/repos';
 import type { QuestionType, Topic } from '@/domain/models';
 import type { ExamSource, TeacherClass, TeacherExam } from '@/domain/teacher';
 import { TYPE_SHORT, useLoad, useModelCaps, useTeacherTick } from './shared';
+import { DATES } from '@/ui/spoken/say';
 
 export function TeacherExamsTab() {
   const tick = useTeacherTick();
@@ -32,7 +33,7 @@ export function TeacherExamsTab() {
           return (
             <Card key={e.id} hover onClick={() => navigate(`/teacher/exam/${e.id}`)} className="!p-4">
               <p className="text-sm text-ink-100 font-medium">{e.title}</p>
-              <p className="text-xs text-ink-500 mb-2">{names.get(e.subjectId) ?? 'Asignatura borrada'} · {new Date(e.createdAt).toLocaleDateString('es-ES')}</p>
+              <p className="text-xs text-ink-500 mb-2">{names.get(e.subjectId) ?? 'Asignatura borrada'} · {new Date(e.createdAt).toLocaleDateString(DATES)}</p>
               <div className="flex flex-wrap gap-1">
                 <Badge>{e.items.length} preguntas</Badge>
                 <Badge>{e.versions.length || 1} {e.versions.length === 1 ? 'versión' : 'versiones'}</Badge>

@@ -4,6 +4,7 @@ import { db } from '@/data/db';
 import { subjectRepo } from '@/data/repos';
 import { Button, Card, Select } from '@/ui/components';
 import type { Subject, PracticeSession, SessionMode } from '@/domain/models';
+import { DATES } from '@/ui/spoken/say';
 
 const MODE_LABELS: Record<string, string> = {
   random: 'Aleatorio',
@@ -125,7 +126,7 @@ export function SessionHistoryPage() {
                         onClick={() => navigate(`/results/${s.id}`)}
                       >
                         <td className="py-2.5 text-ink-300">
-                          {new Date(s.createdAt).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })}
+                          {new Date(s.createdAt).toLocaleDateString(DATES, { day: '2-digit', month: 'short', year: 'numeric' })}
                         </td>
                         <td className="py-2.5">
                           {s.subjectIds && s.subjectIds.length > 1 ? (

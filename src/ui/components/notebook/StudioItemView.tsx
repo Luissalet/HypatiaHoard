@@ -17,6 +17,7 @@ import { useNotebook } from './NotebookContext';
 import { CitedMarkdown } from './CitedMarkdown';
 import { CitationList } from './CitationChip';
 import { MindMap, toMindMapRoot } from './MindMap';
+import { DATES } from '@/ui/spoken/say';
 
 export const STUDIO_KINDS: { kind: StudioKind; label: string; hint: string }[] = [
   { kind: 'study_guide', label: 'Guía de estudio', hint: 'Conceptos clave, explicaciones y preguntas de repaso' },
@@ -195,7 +196,7 @@ export function StudioItemView({ item, onDelete }: StudioItemViewProps) {
           <p className="text-[11px] uppercase tracking-widest text-amber-400">{studioKindLabel(item.kind)}</p>
           <h2 className="font-display text-xl text-ink-100 break-words">{item.title || studioKindLabel(item.kind)}</h2>
           <p className="text-xs text-ink-500 mt-0.5">
-            {date ? new Date(date).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }) : ''}
+            {date ? new Date(date).toLocaleString(DATES, { dateStyle: 'medium', timeStyle: 'short' }) : ''}
             {item.model ? ` · ${item.model}` : ''}
           </p>
         </div>

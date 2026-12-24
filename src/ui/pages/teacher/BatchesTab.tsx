@@ -7,6 +7,7 @@ import { db } from '@/data/db';
 import { batchRepo, classRepo, teacherExamRepo } from '@/data/teacherRepo';
 import type { GradingBatch, Submission, TeacherClass, TeacherExam } from '@/domain/teacher';
 import { useLoad, useTeacherTick } from './shared';
+import { DATES } from '@/ui/spoken/say';
 
 const STATUS: Record<GradingBatch['status'], string> = { open: 'Abierta', grading: 'Corrigiendo', review: 'En revisión', closed: 'Cerrada' };
 
@@ -47,7 +48,7 @@ export function BatchesTab() {
           return (
             <Card key={b.id} hover onClick={() => navigate(`/teacher/batch/${b.id}`)} className="!p-4">
               <p className="text-sm text-ink-100 font-medium">{b.title}</p>
-              <p className="text-xs text-ink-500 mb-2">{new Date(b.createdAt).toLocaleDateString('es-ES')}</p>
+              <p className="text-xs text-ink-500 mb-2">{new Date(b.createdAt).toLocaleDateString(DATES)}</p>
               <div className="flex flex-wrap gap-1">
                 <Badge color={b.status === 'closed' ? 'sage' : b.status === 'review' ? 'amber' : 'ink'}>{STATUS[b.status]}</Badge>
                 <Badge>{done}/{subs.length} notas confirmadas</Badge>

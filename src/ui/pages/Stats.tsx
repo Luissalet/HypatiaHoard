@@ -7,6 +7,7 @@ import { LeitnerBoxes } from '@/ui/components/LeitnerBoxes';
 import { KnowledgeMap } from '@/ui/components/KnowledgeMap';
 import { generateStudyGuide, downloadMarkdown } from '@/data/exportStudyGuide';
 import type { Subject, Topic, Question, PracticeSession } from '@/domain/models';
+import { DATES } from '@/ui/spoken/say';
 
 export function StatsPage() {
   const { subjectId } = useParams<{ subjectId: string }>();
@@ -359,7 +360,7 @@ export function StatsPage() {
                       return (
                         <tr key={s.id} className="border-b border-ink-800 last:border-0 hover:bg-ink-800/30">
                           <td className="py-2 text-ink-300">
-                            {new Date(s.finishedAt!).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })}
+                            {new Date(s.finishedAt!).toLocaleDateString(DATES, { day: '2-digit', month: 'short', year: 'numeric' })}
                           </td>
                           <td className="py-2">
                             <span className="text-xs bg-ink-800 text-ink-400 px-2 py-0.5 rounded">

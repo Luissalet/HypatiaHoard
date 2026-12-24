@@ -14,6 +14,7 @@ import { HoardError } from '@/data/hoardClient';
 import { clearStudyPlan, getStudyPlan, mockExamIds, type PlanDay, type StudyPlan } from '@/data/planClient';
 import { localIdsFor, serverIdFor } from '@/data/hoardSync';
 import { db } from '@/data/db';
+import { DATES } from '@/ui/spoken/say';
 
 const WEEK = [
   { id: 0, short: 'L', name: 'lunes' },
@@ -48,7 +49,7 @@ interface Props {
 }
 
 function formatDay(iso: string): string {
-  return new Date(`${iso}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  return new Date(`${iso}T12:00:00`).toLocaleDateString(DATES, { day: 'numeric', month: 'short' });
 }
 
 export function StudyPlanPanel({ subjectId, examDate }: Props) {

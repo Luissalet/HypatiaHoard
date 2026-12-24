@@ -116,7 +116,7 @@ function dueDateLabel(dueDate: string | undefined, status: DeliverableStatus): s
   today.setHours(0, 0, 0, 0);
   const due = new Date(dueDate);
   const diff = Math.ceil((due.getTime() - today.getTime()) / 86400000);
-  const formatted = due.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  const formatted = due.toLocaleDateString(DATES, { day: 'numeric', month: 'short' });
   if (completed) return formatted;
   if (diff < 0) return `${formatted} · vencido`;
   if (diff === 0) return `${formatted} · hoy`;
@@ -735,6 +735,7 @@ function AddDeliverableForm({ subjectId, defaultTestPoints, onAdd, onClose, init
 
 // db import needed for CSV import helper
 import { db } from '@/data/db';
+import { DATES } from '@/ui/spoken/say';
 
 export function DeliverablesPage() {
   const hoard = useHoardMode();

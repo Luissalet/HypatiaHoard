@@ -6,7 +6,7 @@ A local study app with spaced repetition, a notebook over your own sources, exac
 
 ## What it is
 
-Hypatia's Hoard runs the Exam Coach study app as a PWA with a local Python server (`hypatia/`) at `http://127.0.0.1:5187` by default. The server keeps study data in SQLite and syncs it with the app's IndexedDB. It adds assistant control over MCP, a teacher role, a notebook over your sources and an exact-math engine. The study interface is primarily in Spanish.
+Hypatia's Hoard runs the Exam Coach study app as a PWA with a local Python server (`hypatia/`) at `http://127.0.0.1:5187` by default. The server keeps study data in SQLite and syncs it with the app's IndexedDB. It adds assistant control over MCP, a teacher role, a notebook over your sources and an exact-math engine. The study interface is written in Spanish and comes in English when the browser is set to English (`src/ui/lang-en.ts` holds the English of each sentence).
 
 The server uses the configured models through Hoard Link (vendored in `hypatia/hoard_link/`) and reports when a required model is unavailable. The browser's question extraction also supports separately configured providers. Prospero's Hoard provides podcast voices, Borges's Hoard supplies notebook embeddings and Kafka's Hoard reads scanned PDFs for the notebook. Notebook search can use text matching when embeddings are unavailable.
 

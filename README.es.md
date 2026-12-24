@@ -6,7 +6,7 @@ Aplicación de estudio local con repaso espaciado, un cuaderno sobre tus propias
 
 ## Qué es
 
-Hypatia's Hoard ejecuta la aplicación de estudio Exam Coach como PWA con un servidor local en Python (`hypatia/`) en `http://127.0.0.1:5187` por defecto. El servidor guarda los datos de estudio en SQLite y los sincroniza con el IndexedDB de la app. Añade control por asistente vía MCP, un rol de profesor, un cuaderno sobre tus fuentes y un motor de matemáticas exactas. La interfaz de estudio está principalmente en castellano.
+Hypatia's Hoard ejecuta la aplicación de estudio Exam Coach como PWA con un servidor local en Python (`hypatia/`) en `http://127.0.0.1:5187` por defecto. El servidor guarda los datos de estudio en SQLite y los sincroniza con el IndexedDB de la app. Añade control por asistente vía MCP, un rol de profesor, un cuaderno sobre tus fuentes y un motor de matemáticas exactas. La interfaz de estudio está escrita en castellano y sale en inglés si el navegador está en inglés (`src/ui/lang-en.ts` guarda el inglés de cada frase).
 
 El servidor usa los modelos configurados a través de Hoard Link (incluido en `hypatia/hoard_link/`) y avisa cuando falta un modelo necesario. La extracción de preguntas en el navegador también admite proveedores configurados por separado. Prospero's Hoard pone las voces del pódcast, Borges's Hoard proporciona los embeddings del cuaderno y Kafka's Hoard lee los PDF escaneados para el cuaderno. La búsqueda del cuaderno puede usar coincidencias de texto cuando no hay embeddings.
 

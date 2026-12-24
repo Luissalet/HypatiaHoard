@@ -13,7 +13,7 @@ process.env.VITE_HOARD ??= '1'
 
 export default defineConfig({
   plugins: [
-    react(),
+    react({ jsxImportSource: '@/ui/spoken' }),
     initResourcesPlugin(),
     VitePWA({
       registerType: 'autoUpdate',

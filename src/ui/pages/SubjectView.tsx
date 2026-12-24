@@ -36,6 +36,7 @@ import { exportToAnkiTsv, downloadAnkiFile } from '@/utils/ankiExport';
 import { getTopicWavCacheKey, getResourceWavCacheKey, hasWavEntry } from '@/utils/backgroundSynthesis';
 import type { SynthesisProgress } from '@/utils/backgroundSynthesis';
 import { useHoardMode, isHoardMode } from '@/data/hoardMode';
+import { DATES } from '@/ui/spoken/say';
 type TabId = 'topics' | 'questions' | 'practice' | 'plan' | 'exams' | 'resources' | 'concepts' | 'chatbots' | 'ia';
 
 // Plan de estudio: computed by the local server, so it only exists in the Hoard build.
@@ -1544,7 +1545,7 @@ const handleResourceDelete = async (categorySlug: string, filename: string) => {
                   <div className="flex-1">
                     <p className="text-sm text-ink-500 uppercase tracking-widest">Exportado</p>
                     <p className="text-base text-ink-100 font-medium">
-                      {new Date(subjectPackPreview.exportedAt).toLocaleDateString('es-ES')}
+                      {new Date(subjectPackPreview.exportedAt).toLocaleDateString(DATES)}
                     </p>
                   </div>
                 </div>

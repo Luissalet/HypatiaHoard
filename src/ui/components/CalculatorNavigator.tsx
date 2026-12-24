@@ -38,7 +38,7 @@ export function CalculatorNavigator({ calculators }: { calculators: readonly Des
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={!destination}>Abrir calculadora</Button>
         {query && <Button type="button" variant="secondary" onClick={() => setQuery('')}>Ver todas</Button>}
-        <p role="status" className="text-sm text-ink-300">{matches.length} de {calculators.length} calculadoras</p>
+        <p role="status" className="text-sm text-ink-300">{`${matches.length} de ${calculators.length} calculadoras`}</p>
       </div>
       {!matches.length && <p className="text-sm text-ink-200">Prueba otro nombre o pulsa Ver todas. También puedes recorrer las calculadoras de abajo.</p>}
     </form>

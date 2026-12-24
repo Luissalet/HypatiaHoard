@@ -9,6 +9,7 @@ import type { Exam, Question, Topic, QuestionType, QuestionOrigin } from '@/doma
 import { exportExams, importExams, downloadJSON, parseImportFile } from '@/data/exportImport';
 import { PdfExportModal } from '@/ui/components/PdfExportModal';
 import { generateExamsPDF, downloadBlob } from '@/utils/pdfExport';
+import { DATES } from '@/ui/spoken/say';
 
 // ── Props ────────────────────────────────────────────────────────────────────
 
@@ -285,7 +286,7 @@ export function ExamsTab({ subjectId, exams, arrivedId, questions, topics, onCre
                         <TypeBadge key={type} type={type as QuestionType} />
                       ))}
                       <span className="text-xs text-ink-600">
-                        {new Date(exam.createdAt).toLocaleDateString('es-ES')}
+                        {new Date(exam.createdAt).toLocaleDateString(DATES)}
                       </span>
                     </div>
                   </div>
@@ -777,7 +778,7 @@ function ExamPreview({ exam, questions, topics, onPractice, onEdit, onClose }: E
       )}
       <div className="flex items-center gap-3 text-xs text-ink-500">
         <span>{resolvedQuestions.length} pregunta{resolvedQuestions.length !== 1 ? 's' : ''}</span>
-        <span>Creado: {new Date(exam.createdAt).toLocaleDateString('es-ES')}</span>
+        <span>Creado: {new Date(exam.createdAt).toLocaleDateString(DATES)}</span>
       </div>
 
       {/* All questions */}

@@ -15,6 +15,7 @@ import {
 } from '@/data/hoardClient';
 import { useNotebook } from './NotebookContext';
 import { StudioItemView, STUDIO_KINDS, studioKindLabel } from './StudioItemView';
+import { DATES } from '@/ui/spoken/say';
 
 function sortItems(items: StudioItem[]): StudioItem[] {
   return [...items].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
@@ -224,7 +225,7 @@ export function StudioPanel({ focusItem }: StudioPanelProps = {}) {
                     <span className="block text-[10px] uppercase tracking-widest text-ink-500">{studioKindLabel(it.kind)}</span>
                     <span className="block text-sm text-ink-100 truncate">{it.title || studioKindLabel(it.kind)}</span>
                     <span className={`block text-[11px] ${it.status === 'error' ? 'text-rose-400' : running ? 'text-amber-400' : 'text-ink-500'}`}>
-                      {it.status === 'error' ? 'Error' : running ? 'Generando…' : it.createdAt ? new Date(it.createdAt).toLocaleDateString('es-ES') : ''}
+                      {it.status === 'error' ? 'Error' : running ? 'Generando…' : it.createdAt ? new Date(it.createdAt).toLocaleDateString(DATES) : ''}
                     </span>
                   </button>
                 </li>

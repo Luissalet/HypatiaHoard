@@ -7,6 +7,7 @@ import { Button, TypeBadge, Badge, Modal } from '@/ui/components';
 import type { PracticeSession, Question, UserAnswer, Topic } from '@/domain/models';
 import { QuestionForm } from '@/ui/components/QuestionForm';
 import { renderMd } from '@/utils/renderMd';
+import { DATES } from '@/ui/spoken/say';
 
 export function ResultsPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -122,7 +123,7 @@ export function ResultsPage() {
             ← Volver
           </button>
           <span className="text-sm text-ink-500 flex-shrink-0">
-            {new Date(session.createdAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}
+            {new Date(session.createdAt).toLocaleDateString(DATES, { day: 'numeric', month: 'long', year: 'numeric' })}
           </span>
         </div>
       </header>
