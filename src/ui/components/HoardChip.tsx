@@ -55,7 +55,7 @@ export function HoardChip() {
           bad ? 'bg-rose-500' : syncing ? 'bg-amber-500 animate-pulse-soft' : 'bg-sage-500'
         }`}
       />
-      <span className="font-semibold text-ink-200">Hypatia</span>
+      <span className="hidden sm:inline font-semibold text-ink-200">Hypatia</span>
       <span className="hidden sm:inline text-ink-500">·</span>
       <span className="hidden sm:inline">{label}</span>
     </button>

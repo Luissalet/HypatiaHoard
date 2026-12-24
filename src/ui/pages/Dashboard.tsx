@@ -435,16 +435,14 @@ export function Dashboard() {
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <header className="border-b border-ink-800 bg-ink-900/50 backdrop-blur-sm flex-shrink-0 z-10">
-        <div className="px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-y-2">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-amber-500 flex items-center justify-center">
-              <span className="text-ink-900 font-display font-bold text-sm">S</span>
-            </div>
+            <img src="/pwa-192x192.png" alt="" width={32} height={32} className="w-8 h-8 rounded-lg" />
             <span className="font-display text-xl text-ink-100">Hypatia</span>
           </div>
 
           {/* Nav: accesos rápidos + info + hamburger (todos los tamaños) */}
-          <div className="flex items-center gap-1">
+          <div className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-0 sm:gap-1 max-sm:[&>button]:!px-2 max-sm:[&_button]:!px-2">
             <div className="hidden sm:block"><RoleSwitch compact /></div>
             {hoard && HoardChip && (
               <Suspense fallback={null}>
@@ -698,7 +696,7 @@ export function Dashboard() {
             )}
 
             {/* Título */}
-            <div className="mb-6 sm:mb-8 flex items-end justify-between gap-4">
+            <div className="mb-6 sm:mb-8 flex flex-wrap items-end justify-between gap-4">
               <div>
                 <h1 className="font-display text-2xl sm:text-3xl text-ink-100 mb-1">Mis asignaturas</h1>
                 <p className="text-ink-500 text-sm">
