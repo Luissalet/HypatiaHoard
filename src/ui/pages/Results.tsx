@@ -1,3 +1,4 @@
+import { findSynced } from '@/data/findSynced';
 import { familyCopy, useFamilyArrival } from '@/ui/components/FamilyAddress';
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -34,7 +35,7 @@ export function ResultsPage() {
   useEffect(() => {
     if (!sessionId) return;
     (async () => {
-      const s = await sessionRepo.getById(sessionId);
+      const s = await findSynced(() => sessionRepo.getById(sessionId));
       if (!s) { navigate('/'); return; }
       // Support multi-subject (global) sessions
       const subjectIds = s.subjectIds ?? [s.subjectId];

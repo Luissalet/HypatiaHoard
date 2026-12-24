@@ -1,3 +1,4 @@
+import { findSynced } from '@/data/findSynced';
 import { familyCopy, useFamilyArrival } from '@/ui/components/FamilyAddress';
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -128,7 +129,7 @@ export function PracticeSessionPage() {
   useEffect(() => {
     if (!sessionId) return;
     (async () => {
-      const s = await sessionRepo.getById(sessionId);
+      const s = await findSynced(() => sessionRepo.getById(sessionId));
       if (!s) { navigate('/'); return; }
       const qs = await questionRepo.getManyByIds(s.questionIds);
       // Keep original order

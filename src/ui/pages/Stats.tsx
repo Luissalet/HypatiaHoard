@@ -1,3 +1,4 @@
+import { findSynced } from '@/data/findSynced';
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { db, getSettings, saveSettings } from '@/data/db';
@@ -23,7 +24,7 @@ export function StatsPage() {
   useEffect(() => {
     if (!subjectId) return;
     (async () => {
-      const s = await subjectRepo.getById(subjectId);
+      const s = await findSynced(() => subjectRepo.getById(subjectId));
       if (!s) {
         navigate('/');
         return;
